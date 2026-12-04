@@ -39,7 +39,7 @@ var bus_mm: MultiMesh
 var route_q: Array = []                # citizens waiting for a route to be computed
 var day_n = -1
 const SHOW_DIST := 260.0
-const HIDDEN := Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
+var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
 
 const JOBS := ["nurse", "teacher", "software developer", "electrician", "barista", "accountant", "construction worker", "retail clerk", "chef", "paramedic", "lawyer", "plumber", "graphic designer", "bus driver", "engineer", "pharmacist", "carpenter", "dental hygienist", "warehouse associate", "real estate agent", "line cook", "mechanic", "student", "bank teller", "social worker"]
 const ICON := {"home": "🏠", "work": "💼", "school": "🎓", "uni": "🎓", "shop": "🛒", "grocer": "🥖", "cafe": "☕", "gym": "🏋", "cinema": "🎬", "restaurant": "🍜", "clinic": "➕", "park": "🌳", "library": "📚", "marina": "⚓", "boat": "⛵", "deliver": "📦"}
