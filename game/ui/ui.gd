@@ -20,6 +20,14 @@ const BLUE := Color("#5aa9e6")
 static func make_theme() -> Theme:
 	var t = Theme.new()
 	t.default_font_size = 15
+	# Inter (SIL Open Font Licence), fetched by the build; the built-in font otherwise
+	if ResourceLoader.exists("res://assets/ext/font/Inter.ttf"):
+		var f = load("res://assets/ext/font/Inter.ttf")
+		if f is FontFile:
+			var fv = FontVariation.new()
+			fv.base_font = f
+			fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 460}
+			t.default_font = fv
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = PANEL
 	t.set_stylebox("panel", "PanelContainer", panel)

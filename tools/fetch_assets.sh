@@ -9,8 +9,11 @@ UA="Mozilla/5.0 (rails-or-roads build)"
 kenney() {  # kenney <asset page slug> <dir>
   local page="https://kenney.nl/assets/$1"
   local url
-  url=$(curl -fsSL -A "$UA" "$page" | grep -oE "https://kenney.nl/media/pages/assets/$1/[^\"']+\.zip" | head -1)
-  if [ -z "$url" ]; then echo "ASSET MISS kenney $1"; return; fi
+  local html
+  html=$(curl -sSL -A "$UA" -w "\nHTTP %{http_code}" "$page")
+  url=$(echo "$html" | grep -oE "(https://kenney.nl)?/media/pages/assets/[^\"' ]+\.zip" | head -1)
+  [ -n "$url" ] && [ "${url:0:1}" = "/" ] && url="https://kenney.nl$url"
+  if [ -z "$url" ]; then echo "ASSET MISS kenney $1 $(echo "$html" | tail -1) $(echo "$html" | grep -oiE '[^\"]*\.zip[^\"]*' | head -3 | tr '\n' ' ')"; return; fi
   curl -fsSL -A "$UA" -o "/tmp/fa/$1.zip" "$url" || { echo "ASSET MISS kenney $1 download"; return; }
   mkdir -p "$OUT/$2"
   unzip -q -o "/tmp/fa/$1.zip" -d "/tmp/fa/$1"

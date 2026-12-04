@@ -183,6 +183,9 @@ func _shader_mat(code: String) -> ShaderMaterial:
 func _materials() -> void:
 	bld_mat = _shader_mat(Shaders.BUILDING)
 	road_mat = _shader_mat(Shaders.ROAD)
+	if ResourceLoader.exists("res://assets/ext/asphalt/Diffuse.jpg"):
+		road_mat.set_shader_parameter("asphalt", load("res://assets/ext/asphalt/Diffuse.jpg"))
+		road_mat.set_shader_parameter("has_tex", 1.0)
 	line_mat = _shader_mat(Shaders.LINE)
 	ghost_mat = _shader_mat(Shaders.LINE)
 	ghost_mat.set_shader_parameter("ghost", 1.0)
@@ -338,6 +341,7 @@ var water_polys: Array = []   # [{poly, rect}] for keeping new towers out of lak
 
 
 const GROUND := Color("#7d9163")   # farmland and lawns
+var ground_tint = GROUND
 
 
 func _ground() -> void:
@@ -347,6 +351,19 @@ func _ground() -> void:
 	g.mesh = pm
 	g.position = Vector3(700, 0, 600)
 	var gm = _mat(GROUND, false)
+	# CC0 grass texture from Poly Haven (fetched by the build), tiled in world space
+	if ResourceLoader.exists("res://assets/ext/grass/Diffuse.jpg"):
+		gm.albedo_texture = load("res://assets/ext/grass/Diffuse.jpg")
+		ground_tint = Color(1.05, 1.12, 0.95)
+		gm.albedo_color = ground_tint
+		gm.uv1_triplanar = true
+		gm.uv1_world_triplanar = true
+		gm.uv1_scale = Vector3(.35, .35, .35)
+		gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if ResourceLoader.exists("res://assets/ext/grass/nor_gl.jpg"):
+			gm.normal_enabled = true
+			gm.normal_texture = load("res://assets/ext/grass/nor_gl.jpg")
+			gm.normal_scale = .6
 	ground_mat = gm
 	g.material_override = gm
 	root.add_child(g)
@@ -1318,7 +1335,7 @@ func _update_weather(delta: float) -> void:
 	# light haze that thins as you zoom out, so the whole region stays readable
 	var haze = 0.12 / (dist * 1.3 + 80.0)
 	env.fog_density = lerpf(env.fog_density, haze + w_on * 0.004, minf(1.0, delta * 2.0))
-	ground_mat.albedo_color = ground_mat.albedo_color.lerp(GROUND.lerp(Color("#e6eaee"), snow * .85), delta * .3)
+	ground_mat.albedo_color = ground_mat.albedo_color.lerp(ground_tint.lerp(Color("#e6eaee") * (2.4 if ground_tint != GROUND else 1.0), snow * .85), delta * .3)
 	if wx.emitting:
 		var sz = clampf(dist, 1.0, 120.0)
 		wx.position = target + Vector3(0, sz * .9, 0)
