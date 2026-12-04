@@ -48,7 +48,40 @@ func _run() -> void:
 	if not m.city3d.visible:
 		await m._toggle_3d()
 	await _wait(10)
-	print("smoke: 3D built ", m.city3d.built, " cars ", m.city3d.cars.size(), " trains ", m.city3d.trains.size())
+	print("smoke: 3D built ", m.city3d.built, " trains ", m.city3d.trains.size())
+	var cz = m.city3d.citizens
+	print("smoke: citizens ", cz.people.size(), " graph ", cz.gpos.size(), " bus routes ", cz.routes.size(), " rails ", cz.rails.size(), " marinas ", cz.marinas.size())
+	var t0 = Time.get_ticks_msec()
+	for k in 300:
+		m.city3d.ct += 6.0
+		m.city3d.tod = fposmod(m.city3d.tod0 + m.city3d.ct * 24.0 / m.city3d.DAY_SECONDS, 24.0)
+		cz.update(6.0, m.city3d.target, 100.0)
+	var modes = {}
+	var moving = 0
+	for p in cz.people:
+		if p.state == "move":
+			moving += 1
+			var t: String = p.legs[p.leg].type
+			modes[t] = modes.get(t, 0) + 1
+	print("smoke: citizens sim 300 steps ms ", Time.get_ticks_msec() - t0, " tod ", m.city3d.tod, " moving ", moving, " ", modes)
+	var any = -1
+	for i in cz.people.size():
+		if cz.people[i].state == "move":
+			any = i
+			break
+	if any >= 0:
+		m.city3d.follow_citizen(any)
+		await _wait(5)
+		print("smoke: following\n", cz.describe(any))
+	m.city3d.follow_random_citizen()
+	m._cycle_city_clock()
+	await _wait(5)
+	print("smoke: clock ", m.clock_btn.text)
+	var boaters = 0
+	for p in cz.people:
+		if p.get("boat"):
+			boaters += 1
+	print("smoke: boat owners ", boaters)
 	m.city3d.follow_next()
 	await _wait(10)
 	m.city3d.stop_follow()

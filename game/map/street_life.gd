@@ -1,7 +1,8 @@
 extends Node3D
 ## Street-level life around the camera: people walking the sidewalks between
 ## shops, cafés, schools, gyms and cinemas (going inside for a while, then
-## heading somewhere else), plus local cars on side streets. Only the area near
+## heading somewhere else), plus cars parked along side streets (moving traffic is all real
+## people from citizens.gd). Only the area near
 ## the camera is populated, so it costs nothing when zoomed out.
 
 const World := preload("res://map/world.gd")
@@ -157,9 +158,9 @@ func _populate(c: Vector2) -> void:
 	for i in nc:
 		var w = drive[rng.randi() % drive.size()]
 		var dir = 1.0 if rng.randf() < .5 else -1.0
-		lcars.append({"w": w, "s": rng.randf() * w.len, "dir": dir, "v": rng.randf_range(.25, .45), "park": rng.randf() < .35})
+		lcars.append({"w": w, "s": rng.randf() * w.len, "dir": dir, "v": 0.0, "park": true})
 		car_mm.set_instance_color(i, city.CAR_COLS[rng.randi() % city.CAR_COLS.size()])
-		car_mm.set_instance_custom_data(i, Color(1.0, 0.92, 0.75, 1) if dir > 0 else Color(1.0, 0.12, 0.08, 1))
+		car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	car_mm.visible_instance_count = nc
 
 

@@ -48,6 +48,12 @@ var loading: Label
 var mapwrap: Control
 var city3d: SubViewportContainer
 var ride_btn: Button
+var follow_btn: Button
+var clock_btn: Button
+var person_card: PanelContainer
+var person_lbl: Label
+var person_i = -1
+var person_t = 0.0
 var audio: Node
 var chat_t = 3.0
 var last_urgent = {}
@@ -126,6 +132,7 @@ func _build_layout() -> void:
 	city3d.zone_hovered.connect(_on_hover)
 	city3d.zone_clicked.connect(_on_zone_click)
 	city3d.ground_clicked.connect(_on_map_click)
+	city3d.citizen_clicked.connect(_on_citizen)
 	mapwrap.add_child(_map_tools())
 	banner = UI.label("", 16, UI.HEAD_INK)
 	var bs = StyleBoxFlat.new()
@@ -143,6 +150,28 @@ func _build_layout() -> void:
 	tip.visible = false
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mapwrap.add_child(tip)
+	person_card = PanelContainer.new()
+	person_card.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .92)))
+	person_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	person_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	person_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	person_card.position = Vector2(-12, -12)
+	person_card.custom_minimum_size.x = 380
+	var pv = VBoxContainer.new()
+	person_card.add_child(pv)
+	var ph = HBoxContainer.new()
+	pv.add_child(ph)
+	var pt = UI.label("👤 Following", 13, UI.MUT)
+	pt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ph.add_child(pt)
+	ph.add_child(UI.button("Someone else", func(): city3d.follow_random_citizen()))
+	ph.add_child(UI.button("✕", func(): city3d.stop_follow(); person_card.visible = false; person_i = -1))
+	person_lbl = UI.label("", 14)
+	person_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	person_lbl.custom_minimum_size.x = 360
+	pv.add_child(person_lbl)
+	person_card.visible = false
+	mapwrap.add_child(person_card)
 	toast_box = VBoxContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	toast_box.position = Vector2(12, -12)
@@ -289,7 +318,36 @@ func _map_tools() -> Control:
 	ride_btn.tooltip_text = "Follow a train in 3D (or click one)"
 	ride_btn.visible = false
 	h.add_child(ride_btn)
+	follow_btn = UI.button("👤 Follow someone", func(): city3d.follow_random_citizen())
+	follow_btn.tooltip_text = "Everyone you see is a real person with a home and plans. Follow one through their day (or click a person, car or boat)"
+	follow_btn.visible = false
+	h.add_child(follow_btn)
+	clock_btn = UI.button("🕒", _cycle_city_clock)
+	clock_btn.tooltip_text = "Time of day in the city. Click to speed up the street clock (1x, 4x, 16x)"
+	clock_btn.visible = false
+	h.add_child(clock_btn)
 	return p
+
+
+func _cycle_city_clock() -> void:
+	var m = {1.0: 4.0, 4.0: 16.0, 16.0: 1.0}.get(float(city3d.clock_mul), 1.0)
+	city3d.set_clock(m)
+	_update_city_clock()
+
+
+func _update_city_clock() -> void:
+	if clock_btn == null:
+		return
+	var h = float(city3d.tod)
+	var hh = int(h) % 12
+	clock_btn.text = "🕒 %d:%02d %s  ×%d" % [12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), "AM" if h < 12 else "PM", int(city3d.clock_mul)]
+
+
+func _on_citizen(i: int) -> void:
+	person_i = i
+	person_t = 0.0
+	person_card.visible = true
+	person_lbl.text = city3d.citizens.describe(i)
 
 
 # ================================================================ clock
@@ -302,6 +360,16 @@ func set_speed(i: int) -> void:
 func _process(delta: float) -> void:
 	if sim == null or lbl_clock == null:
 		return
+	if city3d.visible and city3d.built:
+		person_t -= delta
+		if person_t <= 0:
+			person_t = .5
+			_update_city_clock()
+			if person_i >= 0 and city3d.follow_p == person_i:
+				person_lbl.text = city3d.citizens.describe(person_i)
+			elif person_card.visible:
+				person_card.visible = false
+				person_i = -1
 	if debounce > 0:
 		debounce -= delta
 		if debounce <= 0:
@@ -1679,6 +1747,10 @@ func _toggle_3d() -> void:
 	city3d.visible = on
 	map.visible = not on
 	ride_btn.visible = on
+	follow_btn.visible = on
+	clock_btn.visible = on
+	if not on:
+		person_card.visible = false
 	if on:
 		city3d.set_quality(int(_settings().quality))
 		city3d.daynight = _settings().daynight

@@ -39,7 +39,7 @@ jobs:
 
       - name: Smoke test (open the app and play a few years)
         run: |
-          timeout 300 godot --headless --path game -s res://tools/smoke.gd 2>&1 | tee smoke.log
+          timeout 600 godot --headless --path game -s res://tools/smoke.gd 2>&1 | tee smoke.log
           grep -q "SMOKE OK" smoke.log
           ! grep -E "SCRIPT ERROR" smoke.log
 
@@ -47,9 +47,21 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+          pip install -q pillow || true
           mkdir -p shots
           timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/shots.gd -- "$PWD/shots" 2>&1 | grep -E "shot|ERROR|Vulkan|OpenGL|device" | head -40 || true
           ls -la shots
+          for f in shots/*.png; do
+            python3 -c "
+          import sys,base64
+          from PIL import Image
+          im=Image.open(sys.argv[1]).convert('RGB'); im.thumbnail((1280,720))
+          import io; b=io.BytesIO(); im.save(b,'JPEG',quality=78)
+          d=base64.b64encode(b.getvalue()).decode()
+          n=sys.argv[1].split('/')[-1]
+          for i in range(0,len(d),3000): print('SHOTB64',n,d[i:i+3000])
+          " "$f" || true
+          done
 
       - uses: actions/upload-artifact@v4
         with:

@@ -401,7 +401,37 @@ func line_status(l: Dictionary) -> String:
 	return s if s != "" else l.status
 
 
+## The Trent-Severn Waterway: channel, lakes, locks and lift locks.
+func _draw_waterway(c: Node2D) -> void:
+	var WW = load("res://map/waterway.gd")
+	for lk in WW.LAKES:
+		var ctr = P(lk[1][0], lk[1][1])
+		var hx: float = lk[2][0] / KM_PER_UNIT
+		var hy: float = lk[2][1] / KM_PER_UNIT
+		var ring = PackedVector2Array()
+		for k in 32:
+			var a = TAU * k / 32.0
+			ring.append(ctr + Vector2(cos(a) * hx, sin(a) * hy).rotated(deg_to_rad(lk[3])))
+		c.draw_colored_polygon(ring, PAL.lake)
+	var pts = PackedVector2Array()
+	for q in WW.ROUTE:
+		pts.append(P(q[0], q[1]))
+	c.draw_polyline(pts, PAL.lakeEdge, px(3.2), true)
+	c.draw_polyline(pts, PAL.river, px(2), true)
+	if zl >= 1.5:
+		for lk in WW.LOCKS:
+			var p = P(lk[1][0], lk[1][1])
+			var big = lk[2] != "lock"
+			c.draw_circle(p, px(4.5 if big else 3), Color("#1d5fb8") if big else Color("#3f7fb0"))
+			c.draw_arc(p, px(4.5 if big else 3), 0, TAU, 12, Color.WHITE, px(1.2), true)
+			if big or zl >= 3.2:
+				_text(c, p - Vector2(0, px(11)), String(lk[0]), 11 if big else 10, Color("#1d4f7a"))
+	if zl < 3:
+		_text(c, P(-78.6, 44.62), "Trent-Severn Waterway", 12, Color("#1d4f7a"))
+
+
 func _draw_transit(c: Node2D) -> void:
+	_draw_waterway(c)
 	var zk = LineLayer.interp([[0, .8], [2, 1], [4, 1.5], [6, 2.4], [7, 3.2]], zl)
 	var order = ["bus", "go", "up", "brt", "streetcar", "lrt", "subway", "hsr"]
 	var lines = sim.LINES.duplicate()

@@ -69,6 +69,30 @@ func _run() -> void:
 	_place(m, -79.385, 43.648, 10, -25, 35, 10.0)
 	await _wait(40)
 	await _shot(m, "7_snow")
+	c.set_weather("clear", 1)
+	# a summer morning rush hour, with everybody out and about
+	m.sim.st.clock.day = 190
+	_place(m, -79.385, 43.648, 3, -30, 32, 7.0)
+	c.citizens.day_n = -1
+	for k in 120:
+		c.ct += 5.0
+		c.tod = 7.0 + (k + 1) * 5.0 * 24.0 / c.DAY_SECONDS
+		c.citizens.update(5.0, c.target, c.dist)
+	c.tod0 = c.tod - c.ct * 24.0 / c.DAY_SECONDS
+	c.daynight = true
+	c.clock_mul = 1.0
+	await _shot(m, "10_rush_hour")
+	c.follow_random_citizen()
+	c.t_dist = 2.5
+	c.dist = 2.5
+	await _wait(30)
+	await _shot(m, "11_follow_person")
+	c.stop_follow()
+	c.daynight = false
+	_place(m, -78.3005, 44.308, 5, 20, 35, 11.0)
+	await _shot(m, "12_peterborough_lift_lock")
+	_place(m, -78.4, 44.45, 120, 0, 55, 11.0)
+	await _shot(m, "13_kawarthas")
 	m.tabs.visible = true
 	_place(m, -79.385, 43.66, 40, -20, 50, 14.0)
 	await _shot(m, "8_ui")

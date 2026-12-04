@@ -12,9 +12,12 @@ signal train_followed(name: String)
 signal zone_hovered(i: int)
 signal zone_clicked(i: int)
 signal ground_clicked(world_pos: Vector2, screen_pos: Vector2)
+signal citizen_clicked(i: int)
 
 const World := preload("res://map/world.gd")
 const StreetLife := preload("res://map/street_life.gd")
+const Citizens := preload("res://map/citizens.gd")
+const WW := preload("res://map/waterway.gd")
 const M_PER_UNIT := 140.1
 const H_EXAG := 1.5          # buildings a little taller than life so the skyline reads
 
@@ -44,8 +47,16 @@ var water_mat: ShaderMaterial
 var veh_mat: ShaderMaterial
 
 # time of day in hours; one full day passes in DAY_SECONDS real seconds
-const DAY_SECONDS := 300.0
+# The city clock: one city day takes DAY_SECONDS real seconds at normal speed
+# (24 minutes), so a car at 50 km/h really does cover 50 km in an hour of city time.
+const DAY_SECONDS := 1440.0
+const SPU := (86400.0 / DAY_SECONDS) / 3600.0 * 1000.0 / M_PER_UNIT   # map units per real second per km/h
+var ct = 0.0                 # city seconds elapsed (real seconds x clock_mul)
+var clock_mul = 1.0          # 1x, 4x, 16x
+var tod0 = 10.5
 var tod = 10.5
+var citizens: Node3D
+var follow_p = -1            # citizen being followed, or -1
 var daynight = true
 var night = 0.0
 var quality = 2              # 0 low, 1 medium, 2 high
@@ -143,13 +154,18 @@ func ensure_built() -> void:
 	root.add_child(overlay_root)
 	draft_root = Node3D.new()
 	root.add_child(draft_root)
-	_vehicles_setup()
+	_waterway()
 	_growth_setup()
 	_weather_setup()
 	street = StreetLife.new()
 	root.add_child(street)
 	street.setup(self)
+	citizens = Citizens.new()
+	root.add_child(citizens)
+	citizens.setup(self)
+	citizens.said.connect(_citizen_said)
 	refresh()
+	citizens.populate([2500, 5000, 8000][clampi(quality, 0, 2)])
 	growth_update(false)
 	set_quality(quality)
 
@@ -260,8 +276,6 @@ func set_quality(q: int) -> void:
 	sun.shadow_enabled = q >= 1
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
-	if car_mm:
-		car_mm.visible_instance_count = cars.size() if q >= 1 else mini(cars.size(), 1200)
 
 
 static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> StandardMaterial3D:
@@ -625,7 +639,8 @@ func refresh() -> void:
 		lb.no_depth_test = true
 		label_root.add_child(lb)
 	refresh_overlay()
-	_cars_retune()
+	if citizens:
+		citizens.set_rails()
 
 
 func _pylon(st: SurfaceTool, p: Vector2, y: float) -> void:
@@ -748,7 +763,7 @@ static func _along(pts: PackedVector3Array, L: float, u: float) -> Array:
 
 func train_pos(k: int) -> Vector3:
 	var t = trains[k]
-	var u: float = t.u + t_anim * (t.speed / 360.0 * 1000.0 / M_PER_UNIT) / t.len
+	var u: float = t.u + ct * (t.speed * SPU) / t.len
 	return _along(t.pts, t.len, u)[0]
 
 
@@ -756,8 +771,7 @@ func _update_trains() -> void:
 	if not train_mm:
 		return
 	for t in trains:
-		var du: float = (t.speed / 360.0 * 1000.0 / M_PER_UNIT) / t.len
-		var u: float = t.u + t_anim * du
+		var u: float = t.u + ct * (t.speed * SPU) / t.len
 		var back = fposmod(u, 2.0) > 1.0
 		for j in int(t.cars):
 			# cars trail behind the head in the direction of travel
@@ -769,134 +783,7 @@ func _update_trains() -> void:
 
 
 # ---------------------------------------------------------------- traffic
-func _vehicles_setup() -> void:
-	var roads: Array = world.osm.roads.r
-	for c in [0, 1, 2]:
-		for a in roads[c]:
-			var pts: PackedVector2Array = world._dec(a, 1, 10)
-			if pts.size() < 2:
-				continue
-			var p3 = PackedVector3Array()
-			var cum = PackedFloat32Array()
-			var L = 0.0
-			for i in pts.size():
-				if i > 0:
-					L += pts[i].distance_to(pts[i - 1])
-				p3.append(V(pts[i], .07))
-				cum.append(L)
-			if L < 1.0:
-				continue
-			var mid: Vector2 = pts[int(pts.size() / 2)]
-			ways.append({"pts": p3, "cum": cum, "len": L, "cls": c, "z": world._nearest_xy(mid)})
-	car_mm = MultiMesh.new()
-	car_mm.transform_format = MultiMesh.TRANSFORM_3D
-	car_mm.use_colors = true
-	car_mm.use_custom_data = true
-	var bm = BoxMesh.new()
-	bm.size = Vector3(.028, .022, .05)
-	car_mm.mesh = bm
-	bus_mm = MultiMesh.new()
-	bus_mm.transform_format = MultiMesh.TRANSFORM_3D
-	bus_mm.use_colors = true
-	bus_mm.use_custom_data = true
-	var bb = BoxMesh.new()
-	bb.size = Vector3(.03, .03, .09)
-	bus_mm.mesh = bb
-	var bmi = MultiMeshInstance3D.new()
-	bmi.multimesh = bus_mm
-	bmi.material_override = veh_mat
-	bmi.name = "Buses"
-	root.add_child(bmi)
-	car_mmi = MultiMeshInstance3D.new()
-	car_mmi.multimesh = car_mm
-	car_mmi.material_override = veh_mat
-	car_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(car_mmi)
-
-
 const CAR_COLS := [Color("#d8dde2"), Color("#2b2f33"), Color("#8f969c"), Color("#b3262b"), Color("#1f4f8f"), Color("#e8e4d8"), Color("#4d5f4a"), Color("#c9a227")]
-
-
-## Rebuild the car list so traffic matches each area's congestion.
-func _cars_retune() -> void:
-	var r = RandomNumberGenerator.new()
-	r.seed = int(sim.st.year)
-	cars = []
-	var cap = 9000
-	var dens = [3.2, 2.4, 0.9]
-	for wi in ways.size():
-		var w = ways[wi]
-		var tti: float = sim.st.tti[w.z]
-		var n = int(w.len * dens[w.cls] * clampf((tti - 0.95) * 3.0, 0.4, 3.5))
-		for k in n:
-			var dir = 1 if r.randf() < .5 else -1
-			cars.append({"w": wi, "s": r.randf() * w.len, "dir": dir, "lane": (.06 if w.cls <= 1 else .03) * dir, "v": (2.2 if w.cls <= 1 else 1.0) / pow(maxf(1.0, tti), 3.0) * r.randf_range(.85, 1.15), "seg": 1})
-		if cars.size() >= cap:
-			break
-	# buses on the arterials, more where the region runs more bus service
-	buses = []
-	var bus_k: float = 0.9 * float(sim.st.pol.get("go", 100.0)) / 100.0
-	for wi in ways.size():
-		var w = ways[wi]
-		if w.cls != 2 or w.len < 2.0:
-			continue
-		var nb = int(w.len * .35 * bus_k + r.randf())
-		for k in nb:
-			var dir = 1 if r.randf() < .5 else -1
-			var s0 = r.randf() * w.len
-			buses.append({"w": wi, "s": s0, "dir": dir, "lane": .034 * dir, "v": .8 / pow(maxf(1.0, sim.st.tti[w.z]), 2.0), "seg": 1, "next": s0 + .6 * dir, "wait": 0.0})
-		if buses.size() > 1500:
-			break
-	bus_mm.instance_count = buses.size()
-	for i in buses.size():
-		bus_mm.set_instance_color(i, [Color("#d92b2b"), Color("#2b8a3e"), Color("#1d5fb8"), Color("#f0b429")][r.randi() % 4])
-		bus_mm.set_instance_custom_data(i, Color(1.0, 0.95, 0.8, 1))
-	car_mm.instance_count = cars.size()
-	for i in cars.size():
-		car_mm.set_instance_color(i, CAR_COLS[r.randi() % CAR_COLS.size()])
-		car_mm.set_instance_custom_data(i, Color(1.0, 0.92, 0.75, 1) if cars[i].dir > 0 else Color(1.0, 0.12, 0.08, 1))
-	set_quality(quality)
-
-
-func _update_cars(delta: float) -> void:
-	var n = car_mm.visible_instance_count if car_mm.visible_instance_count >= 0 else cars.size()
-	_move_list(cars, car_mm, mini(n, cars.size()), delta, false)
-	_move_list(buses, bus_mm, buses.size(), delta, true)
-
-
-func _move_list(list: Array, mm: MultiMesh, n: int, delta: float, stops: bool) -> void:
-	for i in n:
-		var c = list[i]
-		if stops:
-			if c.wait > 0:
-				c.wait -= delta
-				continue
-			if (c.s - c.next) * c.dir >= 0:
-				c.wait = 1.6
-				c.next = c.s + .6 * c.dir
-		var w = ways[c.w]
-		var L: float = w.len
-		var s: float = c.s + c.dir * c.v * delta
-		if s < 0 or s > L:
-			s = fposmod(s, L)
-			if stops:
-				c.next = s + .6 * c.dir
-		c.s = s
-		var cum: PackedFloat32Array = w.cum
-		var k: int = clampi(c.seg, 1, cum.size() - 1)
-		while k < cum.size() - 1 and cum[k] < s:
-			k += 1
-		while k > 1 and cum[k - 1] > s:
-			k -= 1
-		c.seg = k
-		var a: Vector3 = w.pts[k - 1]
-		var b: Vector3 = w.pts[k]
-		var seg = maxf(cum[k] - cum[k - 1], 1e-5)
-		var p = a.lerp(b, clampf((s - cum[k - 1]) / seg, 0, 1))
-		var d = (b - a).normalized() * c.dir
-		var side = Vector3(-d.z, 0, d.x) * absf(c.lane)
-		var bs = Basis.looking_at(d, Vector3.UP) if d.length() > .1 else Basis()
-		mm.set_instance_transform(i, Transform3D(bs, p + side))
 
 
 # ---------------------------------------------------------------- growth
@@ -1192,6 +1079,7 @@ func say(zone: int, text: String) -> void:
 # ---------------------------------------------------------------- camera
 func focus(p: Vector2, d: float) -> void:
 	follow = -1
+	follow_p = -1
 	t_target = V(p)
 	t_dist = d
 
@@ -1206,6 +1094,7 @@ func follow_next() -> void:
 
 func stop_follow() -> void:
 	follow = -1
+	follow_p = -1
 	train_followed.emit("")
 
 
@@ -1213,15 +1102,14 @@ func _process(delta: float) -> void:
 	if not built or not is_visible_in_tree():
 		return
 	t_anim += delta
+	ct += delta * clock_mul
 	if daynight:
-		tod = fposmod(tod + delta * 24.0 / DAY_SECONDS, 24.0)
+		tod = fposmod(tod0 + ct * 24.0 / DAY_SECONDS, 24.0)
+	else:
+		tod0 = fposmod(tod - ct * 24.0 / DAY_SECONDS, 24.0)
 	_apply_daylight()
 	_update_trains()
-	var close = dist < 160
-	car_mmi.visible = close
-	root.get_node("Buses").visible = close
-	if close:
-		_update_cars(delta)
+	citizens.update(delta, target, dist)
 	street.update(delta, target, dist)
 	_update_weather(delta)
 	for sp in spinners:
@@ -1240,6 +1128,8 @@ func _process(delta: float) -> void:
 		rising = keep
 	if follow >= 0 and follow < trains.size():
 		t_target = train_pos(follow)
+	elif follow_p >= 0:
+		t_target = citizens.pos_of(follow_p)
 	# keyboard pan and rotate
 	if has_focus():
 		var mv = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
@@ -1343,8 +1233,13 @@ func _gui_input(e: InputEvent) -> void:
 		pitch = clampf(pitch + e.delta.y * .02, deg_to_rad(14), deg_to_rad(88))
 
 
-## Click a train to ride along with it; otherwise pick the place under the mouse.
+## Click a person, car or boat to follow them; a train to ride along; otherwise pick the place.
 func _click(sp: Vector2) -> void:
+	if dist < 60:
+		var who = citizens.pick(cam, sp)
+		if who >= 0:
+			follow_citizen(who)
+			return
 	var best = -1
 	var bd = 22.0
 	for k in trains.size():
@@ -1356,6 +1251,7 @@ func _click(sp: Vector2) -> void:
 			bd = d
 			best = k
 	if best >= 0:
+		follow_p = -1
 		follow = best
 		t_dist = minf(t_dist, 5.0)
 		train_followed.emit(trains[best].name)
@@ -1574,3 +1470,171 @@ func add_landmark(kind: String, animate := true) -> void:
 			var t2 = create_tween()
 			t2.tween_interval(.4 + k * .4)
 			t2.tween_callback(firework.bind(V(p, randf_range(2.0, 4.0)) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), [Color(1, .85, .3), Color(.4, .8, 1), Color(1, .4, .6)][k % 3]))
+
+
+# ---------------------------------------------------------------- people
+func follow_citizen(i: int) -> void:
+	follow = -1
+	follow_p = i
+	t_dist = minf(t_dist, 3.0)
+	citizen_clicked.emit(i)
+
+
+## Follow somebody who is out and about right now (for the "Follow a person" button).
+func follow_random_citizen() -> void:
+	var opts = []
+	for i in citizens.people.size():
+		if citizens.people[i].state == "move":
+			opts.append(i)
+	if opts.size():
+		follow_citizen(opts[randi() % opts.size()])
+
+
+func set_clock(mul: float) -> void:
+	clock_mul = mul
+
+
+func _citizen_said(i: int, text: String) -> void:
+	if dist > 80:
+		return
+	var p = citizens.pos_of(i)
+	if p.distance_to(target) > dist * .8:
+		return
+	_bubble(p + Vector3(0, .15, 0), "%s: %s" % [citizens.people[i].name, text], .5)
+
+
+func _bubble(base: Vector3, text: String, rise: float) -> void:
+	var lb = Label3D.new()
+	lb.text = text
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.fixed_size = true
+	lb.pixel_size = 0.0009
+	lb.font_size = 22
+	lb.outline_size = 10
+	lb.width = 420
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.modulate = Color(1, 1, 1, 0)
+	lb.outline_modulate = Color(0.08, 0.12, 0.18, 0)
+	lb.no_depth_test = true
+	lb.position = base
+	fx_root.add_child(lb)
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lb, "modulate:a", 1.0, .4)
+	tw.tween_property(lb, "outline_modulate:a", .9, .4)
+	tw.tween_property(lb, "position", base + Vector3(0, rise, 0), 6.0)
+	tw.chain().tween_property(lb, "modulate:a", 0.0, .8)
+	tw.tween_property(lb, "outline_modulate:a", 0.0, .8)
+	tw.chain().tween_callback(lb.queue_free)
+
+
+# ---------------------------------------------------------------- Trent-Severn Waterway
+## The canal channel, the lakes it crosses, its locks, the two hydraulic lift
+## locks (Peterborough and Kirkfield) and the Big Chute marine railway.
+func _waterway() -> void:
+	var ww = Node3D.new()
+	ww.name = "Waterway"
+	root.add_child(ww)
+	var pts = PackedVector2Array()
+	for q in WW.ROUTE:
+		pts.append(World.P(q[0], q[1]))
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ribbon(st, pts, .45, .012, Color(0.16, 0.34, 0.48))
+	for lk in WW.LAKES:
+		var c = World.P(lk[1][0], lk[1][1])
+		var hx: float = lk[2][0] * 1000.0 / M_PER_UNIT
+		var hy: float = lk[2][1] * 1000.0 / M_PER_UNIT
+		var ang = deg_to_rad(lk[3])
+		var ring = []
+		for k in 40:
+			var a = TAU * k / 40.0
+			var e = Vector2(cos(a) * hx * (1 + .08 * sin(a * 3 + 1)), sin(a) * hy * (1 + .1 * cos(a * 5)))
+			ring.append(c + e.rotated(ang))
+		st.set_normal(Vector3.UP)
+		for k in 40:
+			st.set_color(Color(0.16, 0.34, 0.48))
+			st.add_vertex(V(c, .011))
+			st.add_vertex(V(ring[(k + 1) % 40], .011))
+			st.add_vertex(V(ring[k], .011))
+	_mesh(st, water_mat, false, ww)
+	var stone = SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for lk in WW.LOCKS:
+		var p = World.P(lk[1][0], lk[1][1])
+		# direction of the channel here
+		var dir = Vector2.RIGHT
+		var bd = 1e18
+		for i in range(1, pts.size()):
+			var q = Geometry2D.get_closest_point_to_segment(p, pts[i - 1], pts[i])
+			if q.distance_to(p) < bd:
+				bd = q.distance_to(p)
+				dir = (pts[i] - pts[i - 1]).normalized()
+		var side = Vector2(-dir.y, dir.x)
+		var h: float = lk[3] / M_PER_UNIT * H_EXAG
+		match lk[2]:
+			"lift":
+				# two great chambers side by side on rams, with towers between
+				for sgn in [-1.0, 1.0]:
+					var cc = p + side * sgn * .16
+					_box(stone, cc, dir, .55, .12, h * (0.5 if sgn < 0 else 1.0), .1, Color(0.55, 0.57, 0.6))
+				_box(stone, p, dir, .14, .1, h + .12, 0, Color(0.72, 0.7, 0.66))
+				_box(stone, p - dir * .3, dir, .1, .44, .05, h + .05, Color(0.45, 0.47, 0.5))
+			"railway":
+				# a ramp over the hill with a carriage
+				_box(stone, p, dir, .9, .16, .02, 0, Color(0.42, 0.4, 0.38))
+				for k in 6:
+					_box(stone, p + dir * (-.4 + k * .16), dir, .03, .2, h * (1.0 - absf(k - 2.5) / 3.0), 0, Color(0.35, 0.33, 0.3))
+				_box(stone, p, dir, .18, .14, .05, h * .9, Color(0.85, 0.6, 0.2))
+			_:
+				# a lock chamber with gates
+				for sgn in [-1.0, 1.0]:
+					_box(stone, p + side * sgn * .09, dir, .42, .04, .05 + h * .02, 0, Color(0.6, 0.6, 0.58))
+				for sgn in [-1.0, 1.0]:
+					_box(stone, p + dir * sgn * .2, dir, .03, .18, .06, 0, Color(0.32, 0.22, 0.14))
+		var lb = Label3D.new()
+		lb.text = ("🚢 " if lk[2] != "lock" else "⚓ ") + String(lk[0])
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.fixed_size = true
+		lb.pixel_size = 0.0008
+		lb.font_size = 22
+		lb.outline_size = 8
+		lb.modulate = Color(0.75, 0.9, 1.0)
+		lb.outline_modulate = Color(0.04, 0.08, 0.14, .85)
+		lb.position = V(p, .6 + h)
+		ww.add_child(lb)
+		lb.set_meta("ww_label", true)
+	stone.generate_normals()
+	var sm = _mat()
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(stone, sm, true, ww)
+	var lb2 = Label3D.new()
+	lb2.text = "Trent-Severn Waterway"
+	lb2.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb2.fixed_size = true
+	lb2.pixel_size = 0.0011
+	lb2.font_size = 26
+	lb2.outline_size = 10
+	lb2.modulate = Color(0.6, 0.85, 1.0)
+	lb2.outline_modulate = Color(0.04, 0.08, 0.14, .85)
+	lb2.position = V(World.P(-78.6, 44.6), 3.0)
+	ww.add_child(lb2)
+
+
+## An oriented box: centre p, along dir (length) and across (width), from y0 up by h.
+func _box(st: SurfaceTool, p: Vector2, dir: Vector2, length: float, width: float, h: float, y0: float, col: Color) -> void:
+	var a = dir * length * .5
+	var b = Vector2(-dir.y, dir.x) * width * .5
+	var c = [p - a - b, p + a - b, p + a + b, p - a + b]
+	st.set_color(col)
+	var lo = []
+	var hi = []
+	for q in c:
+		lo.append(V(q, y0))
+		hi.append(V(q, y0 + h))
+	for k in 4:
+		var k2 = (k + 1) % 4
+		st.add_vertex(lo[k]); st.add_vertex(hi[k]); st.add_vertex(hi[k2])
+		st.add_vertex(lo[k]); st.add_vertex(hi[k2]); st.add_vertex(lo[k2])
+	st.add_vertex(hi[0]); st.add_vertex(hi[2]); st.add_vertex(hi[1])
+	st.add_vertex(hi[0]); st.add_vertex(hi[3]); st.add_vertex(hi[2])
