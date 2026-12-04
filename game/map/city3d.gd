@@ -216,7 +216,7 @@ func _environment() -> void:
 	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.82
+	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
@@ -231,8 +231,8 @@ func _environment() -> void:
 	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.15
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.22
-	env.adjustment_contrast = 1.14
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.06
 	var we = WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
@@ -279,11 +279,39 @@ func _apply_daylight() -> void:
 		m.set_shader_parameter("night", night)
 
 
+## A miniature-city look up close: soft blur in front of and behind what you're looking at.
+## Shadows reach as far as the view needs.
+var cam_attr: CameraAttributesPractical
+
+
+func _tilt_shift() -> void:
+	if cam_attr == null:
+		cam_attr = CameraAttributesPractical.new()
+		cam.attributes = cam_attr
+	var on = quality >= 1 and dist < 30.0 and tilt_shift
+	cam_attr.dof_blur_far_enabled = on
+	cam_attr.dof_blur_near_enabled = on and dist > 2.5
+	if on:
+		var d = cam.position.distance_to(target)
+		cam_attr.dof_blur_far_distance = d * 1.25
+		cam_attr.dof_blur_far_transition = d * 1.4
+		cam_attr.dof_blur_near_distance = d * 0.55
+		cam_attr.dof_blur_near_transition = d * 0.35
+		cam_attr.dof_blur_amount = 0.06
+	sun.directional_shadow_max_distance = clampf(dist * 3.0, 20.0, 220.0)
+
+
+var tilt_shift = true
+
+
 func set_quality(q: int) -> void:
 	quality = q
 	if not env:
 		return
-	env.ssao_enabled = q >= 2
+	env.ssao_enabled = q >= 1
+	env.ssil_enabled = q >= 2
+	env.ssil_radius = 1.2
+	env.ssil_intensity = 0.8
 	env.glow_enabled = q >= 1
 	sun.shadow_enabled = q >= 1
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -477,6 +505,15 @@ func _roads() -> void:
 		for a in roads[c]:
 			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1])
 	_mesh(st, road_mat)
+	# sidewalks along city streets, and a yellow centre line on main streets
+	var sw = SurfaceTool.new()
+	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c in [2, 3]:
+		for a in roads[c]:
+			ribbon(sw, world._dec(a, 1, 10), spec[c][0] + (.045 if c == 2 else .03), spec[c][2] - .002, Color(0.74, 0.72, 0.68, 0.0))
+	for a in roads[2]:
+		ribbon(sw, world._dec(a, 1, 10), .007, spec[2][2] + .0015, Color(0.93, 0.78, 0.25, 0.0))
+	_mesh(sw, road_mat)
 	var rv = SurfaceTool.new()
 	rv.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for a in world.osm.rivers:
@@ -511,12 +548,40 @@ func _buildings() -> void:
 		var tone = r.randf()
 		var wall: Color
 		if tall:
-			wall = Color(0.62, 0.70, 0.78).lerp(Color(0.80, 0.82, 0.80), tone * 0.6)
+			wall = TOWER_COLS[r.randi() % TOWER_COLS.size()].lerp(Color(0.85, 0.86, 0.86), tone * 0.25)
+		elif hm >= 20:
+			wall = MID_COLS[r.randi() % MID_COLS.size()].lerp(Color(0.9, 0.88, 0.84), tone * 0.2)
 		else:
-			wall = Color(0.86, 0.80, 0.70).lerp(Color(0.72, 0.55, 0.45), tone * 0.7)
-		var roof: Color = wall.darkened(0.25) if tall else Color(0.55, 0.52, 0.50).lerp(Color(0.40, 0.38, 0.40), tone)
+			wall = LOW_COLS[r.randi() % LOW_COLS.size()].lerp(Color(0.92, 0.9, 0.86), tone * 0.2)
+		var roof: Color = wall.darkened(0.35) if tall else ROOF_COLS[r.randi() % ROOF_COLS.size()]
 		_extrude(st, pts, tri, h, wall, roof)
+		# rooftop machinery on bigger buildings, so the skyline isn't a set of flat boxes
+		if hm >= 25:
+			var c = Vector2.ZERO
+			for q in pts:
+				c += q
+			c /= pts.size()
+			var span = sqrt(absf(_area(pts)))
+			var dir = (pts[1] - pts[0]).normalized()
+			_box(st, c, dir, span * .35, span * .3, h * (.04 if tall else .08) + .004, h, roof.lerp(Color(0.6, 0.62, 0.64), .5))
+			if tall and r.randf() < .5:
+				_box(st, c + dir * span * .22, dir, span * .15, span * .15, h * .07, h, Color(0.5, 0.52, 0.55))
 	_mesh(st, bld_mat, true)
+
+
+const TOWER_COLS := [Color("#7f9fb3"), Color("#5d7d8f"), Color("#9fb7c4"), Color("#3f5a6b"), Color("#b9c2c6"), Color("#8a9a8f"), Color("#c9c4b8")]
+const MID_COLS := [Color("#c9b79c"), Color("#a9a39a"), Color("#d8cdb8"), Color("#9a6b55"), Color("#b8b2a8"), Color("#e0dacd")]
+const LOW_COLS := [Color("#a35a43"), Color("#b86f52"), Color("#d9c7a5"), Color("#c4b59b"), Color("#e8e2d4"), Color("#8f5c4a"), Color("#d4a57c"), Color("#9aa4a6")]
+const ROOF_COLS := [Color("#4a4744"), Color("#5c514a"), Color("#3e4347"), Color("#6b5a4e"), Color("#55585a")]
+
+
+static func _area(pts: PackedVector2Array) -> float:
+	var a = 0.0
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		a += p.x * q.y - q.x * p.y
+	return a * .5
 
 
 static func _extrude(st: SurfaceTool, pts: PackedVector2Array, tri: PackedInt32Array, h: float, wall: Color, roof: Color, y0 := 0.0) -> void:
@@ -539,12 +604,12 @@ static func _extrude(st: SurfaceTool, pts: PackedVector2Array, tri: PackedInt32A
 		k += 3
 
 
-## Trees scattered through parks (one draw call for all of them).
+## Trees in parks and along residential streets, in chunks so far-away ones are skipped.
 func _trees() -> void:
 	var r = RandomNumberGenerator.new()
 	r.seed = 5
 	var spots = []
-	var cap = 32000
+	var cap = 30000
 	for a in world.osm.parks:
 		var poly: PackedVector2Array = world._dec(a, 1, 10)
 		if poly.size() < 3:
@@ -564,27 +629,80 @@ func _trees() -> void:
 				got += 1
 		if spots.size() >= cap:
 			break
+	# street trees: every so often along local streets, on the boulevard
+	var street_cap = spots.size() + 26000
+	for a in world.osm.roads.r[3]:
+		var pts: PackedVector2Array = world._dec(a, 1, 10)
+		var run = r.randf() * .4
+		for i in range(1, pts.size()):
+			var seg: Vector2 = pts[i] - pts[i - 1]
+			var L = seg.length()
+			if L < .01:
+				continue
+			var d = seg / L
+			var side = Vector2(-d.y, d.x) * .075
+			while run < L:
+				spots.append(pts[i - 1] + d * run + side * (1.0 if r.randf() < .5 else -1.0))
+				run += r.randf_range(.35, .7)
+			run -= L
+			if spots.size() >= street_cap:
+				break
+		if spots.size() >= street_cap:
+			break
+	# one tree model: a trunk and a two-part crown
+	var tm = SurfaceTool.new()
+	tm.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(tm, Vector2.ZERO, Vector2.RIGHT, .008, .008, .03, 0.0, Color(0.42, 0.33, 0.26))
 	var crown = SphereMesh.new()
-	crown.radius = 0.035
-	crown.height = 0.06
-	crown.radial_segments = 8
+	crown.radius = 0.034
+	crown.height = 0.058
+	crown.radial_segments = 7
 	crown.rings = 4
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = crown
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		var s = r.randf_range(0.7, 1.5)
-		var xf = Transform3D(Basis().scaled(Vector3(s, s * r.randf_range(0.9, 1.4), s)), V(spots[i], 0.03 + 0.03 * s))
-		mm.set_instance_transform(i, xf)
-		mm.set_instance_color(i, Color(0.24, 0.45, 0.22).lerp(Color(0.45, 0.58, 0.25), r.randf()))
-	var mmi = MultiMeshInstance3D.new()
-	mmi.multimesh = mm
+	var cm = crown.get_mesh_arrays()
+	var cols = PackedColorArray()
+	cols.resize(cm[Mesh.ARRAY_VERTEX].size())
+	cols.fill(Color(1, 1, 1))
+	cm[Mesh.ARRAY_COLOR] = cols
+	var am = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cm)
+	tm.append_from(am, 0, Transform3D(Basis(), Vector3(0, .052, 0)))
+	tm.append_from(am, 0, Transform3D(Basis().scaled(Vector3(.7, .7, .7)), Vector3(.012, .078, .006)))
+	tm.generate_normals()
+	var tree_mesh = tm.commit()
 	var m = _mat(Color.WHITE, true)
 	m.roughness = 1.0
-	mmi.material_override = m
-	root.add_child(mmi)
+	# chunk the trees into a grid so each chunk can be culled on its own
+	var chunks = {}
+	for p in spots:
+		var key = Vector2i(int(floor(p.x / 40.0)), int(floor(p.y / 40.0)))
+		if not chunks.has(key):
+			chunks[key] = []
+		chunks[key].append(p)
+	var greens = [Color(0.36, 0.55, 0.30), Color(0.47, 0.62, 0.30), Color(0.30, 0.48, 0.28), Color(0.55, 0.64, 0.34), Color(0.40, 0.58, 0.38)]
+	for key in chunks:
+		var list: Array = chunks[key]
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = tree_mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			var sc = r.randf_range(0.7, 1.4)
+			var b = Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.3), sc))
+			mm.set_instance_transform(i, Transform3D(b, V(list[i], 0.03)))
+			mm.set_instance_color(i, greens[r.randi() % greens.size()].lerp(Color(0.6, 0.66, 0.4), r.randf() * .3))
+		var mmi = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = m
+		mmi.visibility_range_end = 110.0
+		mmi.visibility_range_end_margin = 20.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(mmi)
+		tree_nodes.append(mmi)
+
+
+var tree_nodes = []
 
 
 # ---------------------------------------------------------------- simulation layers
@@ -1194,6 +1312,7 @@ func _place_cam() -> void:
 	var off = Vector3(sin(yaw) * cos(p), sin(p), cos(yaw) * cos(p)) * dist
 	cam.position = target + off
 	cam.look_at(target, Vector3.UP)
+	_tilt_shift()
 	sun.directional_shadow_max_distance = clampf(dist * 3, 12, 140)
 	if label_root:
 		label_root.visible = dist > 18

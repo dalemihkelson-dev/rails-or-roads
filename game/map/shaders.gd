@@ -18,25 +18,38 @@ void vertex() {
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
-	vec3 base = COLOR.rgb;
+	// vertex colours are written in sRGB
+	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	// a little grime and variation, and darker where walls meet the ground
+	float grain = h21(floor(wpos.xz * 40.0) + floor(wpos.y * 60.0));
+	base *= 0.94 + 0.08 * grain;
 	ALBEDO = base;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.3;
-	if (abs(wnrm.y) < 0.5 && wpos.y > 0.012) {
+	if (abs(wnrm.y) < 0.5) {
+		float ao = mix(0.55, 1.0, smoothstep(0.0, 0.05, wpos.y));
 		float along = dot(wpos.xz, vec2(-wnrm.z, wnrm.x));
 		vec2 cell = vec2(along / bay_w, wpos.y / floor_h);
 		vec2 f = fract(cell);
-		float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.28, f.y) * step(f.y, 0.82);
+		// fade the window grid out where it would shimmer (far away), keep its average look
+		float aa = clamp(1.6 - 1.4 * max(fwidth(cell.x), fwidth(cell.y)), 0.0, 1.0);
+		bool shop = wpos.y < floor_h * 1.15;
+		float win = shop ? step(0.08, f.x) * step(f.x, 0.92) * step(0.15, f.y) * step(f.y, 0.85)
+			: step(0.18, f.x) * step(f.x, 0.82) * step(0.28, f.y) * step(f.y, 0.82);
 		float r = h21(floor(cell) + floor(wpos.xz * 7.0));
-		vec3 glass = mix(vec3(0.16, 0.22, 0.30), base * 0.6, 0.35);
-		ALBEDO = mix(base, glass, win * 0.85);
-		ROUGHNESS = mix(0.85, 0.12, win);
-		METALLIC = win * 0.25;
-		float lit = step(0.42, r) * win * night;
-		vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.75, 0.85, 1.0), step(0.85, r));
-		EMISSION = warm * lit * 2.4;
+		vec3 glass = mix(vec3(0.05, 0.08, 0.12), base * 0.35, 0.3);
+		float cover = mix(0.33, win, aa);
+		ALBEDO = mix(base, glass, cover * 0.85) * ao;
+		ROUGHNESS = mix(0.85, 0.1, cover);
+		METALLIC = cover * 0.3;
+		float lit = (shop ? step(0.25, r) : step(0.42, r)) * win;
+		lit = mix(0.2, lit, aa) * night;
+		vec3 warm = shop ? vec3(1.0, 0.86, 0.62) : mix(vec3(1.0, 0.76, 0.42), vec3(0.72, 0.84, 1.0), step(0.85, r));
+		EMISSION = warm * lit * (shop ? 3.0 : 2.4);
 	} else if (wnrm.y > 0.5) {
-		// roofs: a few rooftop lights at night
+		// roofs: gravel, darker edges, a few rooftop lights at night
+		ALBEDO = base * (0.8 + 0.2 * h21(floor(wpos.xz * 90.0)));
+		ROUGHNESS = 0.95;
 		EMISSION = vec3(1.0, 0.3, 0.2) * night * step(0.995, h21(floor(wpos.xz * 30.0))) * 4.0;
 	}
 }
@@ -52,7 +65,7 @@ uniform sampler2D asphalt : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec3 base = COLOR.rgb;
+	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	if (has_tex > 0.5) {
 		vec3 t = texture(asphalt, wpos.xz * 2.2).rgb;
 		base *= mix(vec3(1.0), t / max(dot(t, vec3(0.333)), 0.05), 0.55);
@@ -71,10 +84,10 @@ uniform float night = 0.0;
 uniform float ghost = 0.0;
 uniform float time_scale = 1.0;
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = pow(COLOR.rgb, vec3(2.2));
 	ROUGHNESS = 0.4;
 	float pulse = ghost > 0.5 ? 0.5 + 0.5 * sin(TIME * 3.0) : 1.0;
-	EMISSION = COLOR.rgb * (0.35 + night * 1.6) * pulse;
+	EMISSION = ALBEDO * (0.5 + night * 2.2) * pulse;
 	ALPHA = ghost > 0.5 ? 0.55 : 1.0;
 }
 """
@@ -113,7 +126,7 @@ uniform float night = 0.0;
 varying vec4 glow;
 void vertex() { glow = INSTANCE_CUSTOM; }
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = pow(COLOR.rgb, vec3(2.2));
 	ROUGHNESS = 0.35;
 	METALLIC = 0.3;
 	// UV2.x marks lamps on the built models: 1 headlight, 2 tail light, 3 lit window
