@@ -1,0 +1,77 @@
+extends SceneTree
+## Renders screenshots of the 3D city from a few camera spots (needs a display).
+## xvfb-run godot --path game -s res://tools/shots.gd -- <out dir>
+
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _shot(m, name: String) -> void:
+	await _wait(8)
+	await RenderingServer.frame_post_draw
+	var img = root.get_texture().get_image()
+	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() else "/tmp"
+	img.save_png(out + "/" + name + ".png")
+	print("shot ", name)
+
+
+func _place(m, lo: float, la: float, d: float, yaw_deg: float, pitch_deg: float, tod: float) -> void:
+	var c = m.city3d
+	var p: Vector2 = m.map.world.P(lo, la)
+	c.follow = -1
+	c.t_target = Vector3(p.x, 0, p.y)
+	c.target = c.t_target
+	c.t_dist = d
+	c.dist = d
+	c.t_yaw = deg_to_rad(yaw_deg)
+	c.yaw = c.t_yaw
+	c.pitch = deg_to_rad(pitch_deg)
+	c.tod = tod
+	c.daynight = false
+	c._apply_daylight()
+
+
+func _run() -> void:
+	root.size = Vector2i(1600, 900)
+	var m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await _wait(30)
+	m._close_modal()
+	m._advance(12)
+	await _wait(5)
+	m._close_modal()
+	if not m.city3d.visible:
+		await m._toggle_3d()
+	await _wait(20)
+	m.tabs.visible = false
+	var c = m.city3d
+	c.daynight = false
+	_place(m, -79.60, 43.75, 420, -20, 52, 13.0)
+	await _shot(m, "1_region_day")
+	_place(m, -79.385, 43.645, 30, -25, 40, 15.0)
+	await _shot(m, "2_downtown_day")
+	_place(m, -79.385, 43.648, 6, -40, 30, 17.5)
+	await _shot(m, "3_downtown_close_dusk")
+	_place(m, -79.385, 43.648, 22, -30, 38, 22.0)
+	await _shot(m, "4_downtown_night")
+	_place(m, -79.39, 43.652, 1.2, -10, 22, 12.0)
+	await _wait(30)
+	await _shot(m, "5_street_level")
+	_place(m, -79.69, 44.38, 25, 10, 45, 11.0)
+	await _shot(m, "6_barrie")
+	c.set_weather("snow", 30)
+	_place(m, -79.385, 43.648, 10, -25, 35, 10.0)
+	await _wait(40)
+	await _shot(m, "7_snow")
+	m.tabs.visible = true
+	_place(m, -79.385, 43.66, 40, -20, 50, 14.0)
+	await _shot(m, "8_ui")
+	m._advisors_dialog()
+	await _shot(m, "9_advisors")
+	quit()

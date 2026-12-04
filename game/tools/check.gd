@@ -3,7 +3,7 @@ extends SceneTree
 
 const ORDER := ["res://sim/js.gd", "res://sim/sim_core.gd", "res://sim/sim_v3.gd", "res://sim/sim_v4.gd", "res://sim/sim_v6.gd", "res://sim/sim.gd",
 	"res://ui/ui.gd", "res://ui/chart.gd", "res://ui/audio.gd", "res://ui/advisors.gd", "res://map/shaders.gd", "res://map/street_life.gd", "res://map/line_layer.gd", "res://map/world.gd", "res://map/map_view.gd", "res://map/city3d.gd", "res://main.gd",
-	"res://tools/parity.gd", "res://tools/smoke.gd"]
+	"res://tools/parity.gd", "res://tools/smoke.gd", "res://tools/shots.gd"]
 
 
 func _initialize() -> void:

@@ -54,6 +54,7 @@ func _run() -> void:
 	m.city3d.stop_follow()
 	m.city3d.focus(m.map.world.P(-79.385, 43.65), 2.0)
 	m.city3d.dist = 2.0
+	m.city3d.target = m.city3d.t_target
 	await _wait(10)
 	print("smoke: street people ", m.city3d.street.people.size(), " places ", m.city3d.street.pois.size())
 	m.city3d.set_weather("snow", 5)
