@@ -96,6 +96,15 @@ jobs:
           name: RailsOrRoads-windows
           path: build/windows/
 
+      - name: Export web build (for itch.io playtests)
+        continue-on-error: true
+        run: |
+          mkdir -p build/web
+          timeout 600 godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | tail -20
+          ls -la build/web
+          cd build/web && zip -q ../RailsOrRoads-web.zip * && cd ../..
+          ls -la build/RailsOrRoads-web.zip
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         env:
@@ -104,4 +113,5 @@ jobs:
           cd build/windows && zip -q ../RailsOrRoads-windows.zip * && cd ../..
           tag=${GITHUB_REF_NAME}
           if [ "$tag" = main ]; then tag=latest; gh release delete latest -y --cleanup-tag || true; fi
-          gh release create "$tag" build/RailsOrRoads-windows.zip --title "Rails or Roads $tag" --notes "Windows desktop build" --prerelease=$([ "$tag" = latest ] && echo true || echo false)
+          web=""; [ -f build/RailsOrRoads-web.zip ] && web=build/RailsOrRoads-web.zip
+          gh release create "$tag" build/RailsOrRoads-windows.zip $web --title "Rails or Roads $tag" --notes "Windows desktop build" --prerelease=$([ "$tag" = latest ] && echo true || echo false)

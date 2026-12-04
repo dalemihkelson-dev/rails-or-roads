@@ -272,6 +272,7 @@ func _top_bar() -> Control:
 	pm.add_item("Advisors", 8)
 	pm.add_item("Settings…", 7)
 	pm.add_item("Help", 3)
+	pm.add_item("💬 Send feedback…", 9)
 	pm.add_separator()
 	pm.add_item("Quit", 4)
 	pm.id_pressed.connect(_menu)
@@ -438,6 +439,7 @@ func _process(delta: float) -> void:
 			person_t = .5
 			_update_city_clock()
 			_place_intro_tick(.5)
+	_feedback_tick(delta)
 			if person_i >= 0 and city3d.follow_p == person_i:
 				person_lbl.text = city3d.citizens.describe(person_i)
 			elif person_card.visible:
@@ -1404,6 +1406,7 @@ func _menu(id: int) -> void:
 		6: _load_dialog()
 		7: _settings_dialog()
 		8: _advisors_dialog()
+		9: _feedback_dialog()
 
 
 func _welcome() -> void:
@@ -1434,6 +1437,66 @@ func _welcome() -> void:
 		f.store_string("1")
 		_close_modal()))
 	_modal(v, 600)
+
+
+# ---------------------------------------------------------------- playtest feedback
+## Where feedback goes: the game's itch.io page once it exists (empty until then).
+const FEEDBACK_URL := ""
+var asked_feedback = false
+var play_secs = 0.0
+
+
+func _feedback_dialog() -> void:
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("💬 How is it going?", 24))
+	v.add_child(UI.label("This game is being playtested. Honest feedback helps the most: what was fun, what was confusing, and where you got bored.", 15, UI.INK, true))
+	var fun = {"v": 0}
+	var hb = HBoxContainer.new()
+	hb.add_child(UI.label("Fun so far:", 14))
+	var stars = []
+	for k in 5:
+		var b = UI.button("☆", func():
+			fun.v = k + 1
+			for j in stars.size():
+				stars[j].text = "★" if j <= k else "☆")
+		stars.append(b)
+		hb.add_child(b)
+	v.add_child(hb)
+	var te = TextEdit.new()
+	te.custom_minimum_size = Vector2(520, 160)
+	te.placeholder_text = "What was fun? What was confusing? What would you change?"
+	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(te)
+	var note = UI.note("When you press Send, your note and a short summary of your game (year, role, score, seed) are copied. %s" % ("The game's page opens so you can paste it into the comments." if FEEDBACK_URL != "" else "Paste it into the comments on the game's page."))
+	v.add_child(note)
+	var row = HBoxContainer.new()
+	row.add_child(UI.button("Send", func():
+		var st: Dictionary = sim.st
+		var sc = sim.score() if sim.stakes() else {"total": "-"}
+		var txt = "Fun: %s/5\n%s\n\n[%s, year %d, score %s, seed %d, %s]" % [str(fun.v) if fun.v > 0 else "?", te.text.strip_edges(), sim.role_title(), int(st.year), str(sc.total), int(st.seed), "web" if OS.has_feature("web") else OS.get_name()]
+		DisplayServer.clipboard_set(txt)
+		var f = FileAccess.open("user://feedback.txt", FileAccess.READ_WRITE if FileAccess.file_exists("user://feedback.txt") else FileAccess.WRITE)
+		if f:
+			f.seek_end()
+			f.store_string(txt + "\n\n----\n\n")
+		if FEEDBACK_URL != "":
+			OS.shell_open(FEEDBACK_URL)
+		_close_modal()
+		_toast("Thanks! Your feedback is copied, ready to paste.")))
+	row.add_child(UI.button("Not now", _close_modal))
+	v.add_child(row)
+	_modal(v, 600)
+
+
+## Ask once, gently, after 20 minutes of play (only in the browser playtest build).
+func _feedback_tick(dt: float) -> void:
+	if asked_feedback or not OS.has_feature("web"):
+		return
+	play_secs += dt
+	if play_secs > 1200.0 and not _modal_open():
+		asked_feedback = true
+		_feedback_dialog()
 
 
 func _seen_welcome() -> void:
@@ -2077,6 +2140,10 @@ const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": 
 
 func _settings() -> Dictionary:
 	var s: Dictionary = DEFAULTS.duplicate()
+	if OS.has_feature("web"):
+		# browsers get one thread and a simpler renderer: start light
+		s.quality = 0
+		s.fullscreen = false
 	s.merge(_prefs().get("settings", {}), true)
 	return s
 

@@ -189,6 +189,8 @@ func _run() -> void:
 	for k in 8:
 		m._place_intro_tick(.5)
 	print("smoke: places seen ", m.place_seen)
+	m._feedback_dialog()
+	m._close_modal()
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
