@@ -27,6 +27,8 @@ var metric := "time"
 var sel_zone := -1
 var show_proposed := true
 var show_buses := false
+var draft = null          # line being drawn: {pts: [[lon, lat]], color: String, fc}
+var v6_layer: Node2D
 
 var osm := {}
 var line_layers: Array = []
@@ -289,6 +291,8 @@ func _build_overlays() -> void:
 	add_child(transit_layer)
 	label_layer = DrawLayer.new(_draw_labels)
 	add_child(label_layer)
+	v6_layer = DrawLayer.new(_draw_v6)
+	add_child(v6_layer)
 	dyn_layer = DrawLayer.new(_draw_vehicles)
 	add_child(dyn_layer)
 
@@ -302,7 +306,7 @@ func set_view(cam_zoom: float, view_w: float) -> void:
 	park_mesh.modulate.a = clampf((zl + .5) / 1.0, .35, 1)
 	bld_mesh.visible = zl >= 3.5
 	bld_mesh.modulate.a = clampf((zl - 3.5) / .6, 0, 1)
-	for n in [zone_layer, hw_layer, transit_layer, label_layer, dyn_layer]:
+	for n in [zone_layer, hw_layer, transit_layer, label_layer, v6_layer, dyn_layer]:
 		n.queue_redraw()
 
 
@@ -312,7 +316,7 @@ func px(v: float) -> float:
 
 func refresh() -> void:
 	_make_vehicles()
-	for n in [zone_layer, hw_layer, transit_layer, label_layer]:
+	for n in [zone_layer, hw_layer, transit_layer, label_layer, v6_layer]:
 		n.queue_redraw()
 
 
@@ -330,7 +334,7 @@ func zone_metric(i: int) -> Dictionary:
 	match metric:
 		"tti":
 			return {"t": (st.tti[i] - 1.1) / .7, "label": "+%d%% delay" % roundi((st.tti[i] - 1) * 100)}
-		"share":
+		"share", "flows":
 			return {"t": 1 - m.share[i] / .55, "label": "%d%% transit" % roundi(m.share[i] * 100)}
 		"growth":
 			var g: float = z.pop / sim.ZD[i].pop - 1
@@ -531,6 +535,82 @@ func _draw_vehicles(c: Node2D) -> void:
 		var p := _along(v.pts, v.len, v.u + t_anim * speed)
 		c.draw_circle(p, px(v.r + .8), Color(0.1, 0.13, 0.16, .7))
 		c.draw_circle(p, px(v.r), v.col)
+
+
+static func to_lonlat(w: Vector2) -> Array:
+	return [w.x / KX + LON0, LAT1 - w.y / K]
+
+
+## A clicked point for the line tool, snapped to a nearby real station when zoomed in.
+func snap(w: Vector2) -> Dictionary:
+	if zl >= 2.4:
+		for s in stations:
+			if s.p.distance_to(w) < px(10):
+				return {"ll": to_lonlat(s.p), "n": s.n}
+	return {"ll": to_lonlat(w), "n": ""}
+
+
+## Demand flows, stations on your own lines, and the line being drawn.
+func _draw_v6(c: Node2D) -> void:
+	var st: Dictionary = sim.st
+	if metric == "flows" and st.get("last"):
+		var m: Dictionary = st.last.m
+		var F := []
+		for i in sim.N:
+			for j in sim.N:
+				if i != j:
+					F.append([st.z[i].pop * st.z[j].jobs * exp(-sim.DIST[i][j] / 22.0), i, j])
+		F.sort_custom(func(a, b): return a[0] > b[0])
+		var top := F.slice(0, 46)
+		var mx: float = top[0][0]
+		top.reverse()
+		for f in top:
+			var a := P(sim.ZD[f[1]].lo, sim.ZD[f[1]].la)
+			var b := P(sim.ZD[f[2]].lo, sim.ZD[f[2]].la)
+			var mid := (a + b) / 2.0 + Vector2(b.y - a.y, -(b.x - a.x)) * .18
+			var col := UI.scale(1 - m.share[f[1]] / .5)
+			col.a = .75
+			var pts := PackedVector2Array()
+			for k in 17:
+				var t := k / 16.0
+				pts.append(a.lerp(mid, t).lerp(mid.lerp(b, t), t))
+			c.draw_polyline(pts, col, px(1 + 5 * f[0] / mx), true)
+			c.draw_circle(pts[12], px(1.5 + 2 * f[0] / mx), col)
+	# stations on lines you drew
+	for g in st.get("gen", []):
+		if not g.p.get("custom"):
+			continue
+		var l = sim.LINE_BY_PROJ.get(g.p.id)
+		var s: String = sim.pstatus(g.p.id)
+		if not l or s == "cancelled" or (s == "proposed" and not show_proposed):
+			continue
+		var r := px(5 if zl > 2 else 3.5)
+		for q in l.pts:
+			var p := P(q[0], q[1])
+			c.draw_circle(p, r, Color.WHITE if s == "open" else PAL.land)
+			c.draw_arc(p, r, 0, TAU, 16, Color(l.color), px(2.4), true)
+		if zl >= 1:
+			var q: Array = l.pts[int(l.pts.size() / 2)]
+			var lab: String = l.name + (" · %dk riders/day" % roundi(sim.lineRidersNow(g.p.id) / 1000.0) if s == "open" else " (building)" if s == "building" else " (proposed)")
+			_text(c, P(q[0], q[1]) - Vector2(0, px(12)), lab, 12, PAL.ink)
+	# the draft
+	if draft and draft.pts.size():
+		var col := Color(draft.color)
+		var pts := PackedVector2Array()
+		for q in draft.pts:
+			pts.append(P(q[0], q[1]))
+		if pts.size() > 1:
+			c.draw_polyline(pts, Color.WHITE, px(9), true)
+			c.draw_polyline(pts, col, px(5), true)
+		for k in pts.size():
+			var r := px(7 if k == 0 or k == pts.size() - 1 else 5.5)
+			c.draw_circle(pts[k], r, Color.WHITE)
+			c.draw_arc(pts[k], r, 0, TAU, 20, col, px(3), true)
+		if draft.get("fc"):
+			var fc: Dictionary = draft.fc
+			for i in fc.zones.slice(0, 6):
+				var d: float = fc.share[i] * 100
+				_text(c, P(sim.ZD[i].lo, sim.ZD[i].la) + Vector2(0, px(22)), "%s%s pts transit" % ["+" if d >= 0 else "", JS.fixed_str(d, 1)], 11, Color("#1f6fb2"))
 
 
 class DrawLayer:

@@ -3,6 +3,7 @@ extends SubViewportContainer
 
 signal zone_hovered(i: int)
 signal zone_clicked(i: int)
+signal map_clicked(world_pos: Vector2, screen_pos: Vector2)
 
 const World := preload("res://map/world.gd")
 
@@ -112,6 +113,7 @@ func _gui_input(e: InputEvent) -> void:
 			else:
 				dragging = false
 				if not moved and e.button_index == MOUSE_BUTTON_LEFT:
+					map_clicked.emit(screen_to_world(e.position), e.position)
 					zone_clicked.emit(_zone_at(e.position))
 			accept_event()
 	elif e is InputEventMouseMotion:

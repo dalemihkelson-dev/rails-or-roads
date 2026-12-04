@@ -10,7 +10,7 @@ const SPEEDS := [0.0, 1.0, 7.0, 30.0, 365.0]   # simulated days per real second
 const SPEED_NAMES := ["Pause", "Day/s", "Week/s", "Month/s", "Year/s"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-const METRICS := [["time", "Commute time"], ["tti", "Road congestion"], ["share", "Transit share"], ["growth", "Population growth"], ["price", "Home prices"], ["active", "Walking & cycling"], ["cars", "Cars per household"]]
+const METRICS := [["time", "Commute time"], ["tti", "Road congestion"], ["share", "Transit share"], ["growth", "Population growth"], ["price", "Home prices"], ["active", "Walking & cycling"], ["cars", "Cars per household"], ["flows", "Demand flows"]]
 
 const SERIES := [["pop", "Population (M)", 2, 1.0], ["avgT", "Average commute (min)", 1, 1.0], ["share", "Transit share (%)", 1, 100.0], ["tti", "Rush-hour delay (% over free flow)", 0, -1.0],
 	["co2", "Transport CO₂ (Mt/yr)", 1, 1.0], ["farm", "Farmland paved (km²)", 0, 1.0], ["rides", "Transit trips (M/yr)", 0, 1.0], ["delayCost", "Congestion cost ($B/yr)", 1, 1.0],
@@ -39,6 +39,11 @@ var metric_btn: OptionButton
 var sel_zone := -1
 var debounce := 0.0
 var loading: Label
+var mapwrap: Control
+var draw = null            # draft line: {type, pts, names, name, color, fc}
+var draw_panel: PanelContainer
+var draw_btn: Button
+const PREFS_PATH := "user://prefs.json"
 
 
 func _ready() -> void:
@@ -85,7 +90,7 @@ func _build_layout() -> void:
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(split)
-	var mapwrap := Control.new()
+	mapwrap = Control.new()
 	mapwrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mapwrap.size_flags_stretch_ratio = 1.45
 	mapwrap.clip_contents = true
@@ -95,6 +100,7 @@ func _build_layout() -> void:
 	mapwrap.add_child(map)
 	map.zone_hovered.connect(_on_hover)
 	map.zone_clicked.connect(_on_zone_click)
+	map.map_clicked.connect(_on_map_click)
 	mapwrap.add_child(_map_tools())
 	banner = UI.label("", 16, UI.HEAD_INK)
 	var bs := StyleBoxFlat.new()
@@ -183,6 +189,9 @@ func _top_bar() -> Control:
 	h.add_child(sp)
 	h.add_child(UI.button("Next year ▸", func(): _advance(1)))
 	h.add_child(UI.button("+10 years", func(): _advance(10)))
+	var pb := UI.button("📰", func(): _paper())
+	pb.tooltip_text = "This year's newspaper"
+	h.add_child(pb)
 	var menu := MenuButton.new()
 	menu.text = "Game ▾"
 	menu.flat = false
@@ -220,6 +229,10 @@ func _map_tools() -> Control:
 	cb.text = "Buses"
 	cb.toggled.connect(func(on): map.world.show_buses = on; map.world.refresh())
 	h.add_child(cb)
+	draw_btn = UI.button("✏️ Draw a line", _draw_toggle)
+	draw_btn.toggle_mode = true
+	draw_btn.tooltip_text = "Draw your own transit line: click the map to place stations"
+	h.add_child(draw_btn)
 	h.add_child(UI.button("+", func(): map.zoom_by(1.5)))
 	h.add_child(UI.button("−", func(): map.zoom_by(1 / 1.5)))
 	h.add_child(UI.button("Region", func(): map.fit_region()))
@@ -302,6 +315,9 @@ func _do_step(last: bool) -> bool:
 		go_on = false
 	if last or not go_on:
 		_flash_toasts()
+		_chal_notify()
+		if go_on:
+			_paper_auto()
 	return go_on
 
 
@@ -324,7 +340,13 @@ func _unhandled_input(e: InputEvent) -> void:
 				_advance(1)
 			KEY_L:
 				tabs.current_tab = 5
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+			KEY_ESCAPE:
+				if draw != null:
+					_draw_cancel()
+			KEY_Z:
+				if draw != null and e.ctrl_pressed:
+					_draw_undo()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 				var i: int = e.keycode - KEY_1
 				metric_btn.select(i)
 				map.world.metric = METRICS[i][0]
@@ -430,6 +452,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 		s0.add_child(UI.note("You reached %d. See what it meant for an average household." % st.year))
 		s0.add_child(UI.button("End-of-game summary", _report))
 		v.add_child(UI.card(s0))
+	_chal_card(v)
 	# ambition
 	sim.v5Ensure()
 	var V5: Dictionary = st.v5
@@ -800,6 +823,8 @@ func _on_hover(i: int) -> void:
 
 
 func _on_zone_click(i: int) -> void:
+	if draw != null:
+		return
 	sel_zone = i
 	map.world.sel_zone = i
 	map.world.refresh()
@@ -1142,3 +1167,375 @@ func _report() -> void:
 	hb.add_child(UI.button("Look around", _close_modal))
 	v.add_child(hb)
 	_modal(v, 820)
+
+
+# ================================================================ v6: prefs
+func _prefs() -> Dictionary:
+	if not FileAccess.file_exists(PREFS_PATH):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(PREFS_PATH))
+	return d if d is Dictionary else {}
+
+
+func _pref_set(k: String, v) -> void:
+	var d := _prefs()
+	d[k] = v
+	var f := FileAccess.open(PREFS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+# ================================================================ v6: draw your own line
+func _draw_toggle() -> void:
+	if draw != null:
+		_draw_cancel()
+		return
+	var n := 0
+	for g in sim.st.gen:
+		if g.p.get("custom"):
+			n += 1
+	draw = {"type": "subway", "pts": [], "names": [], "name": "", "color": sim.LCOLS[n % sim.LCOLS.size()], "fc": null}
+	draw_btn.set_pressed_no_signal(true)
+	set_speed(0)
+	map.world.draft = draw
+	_draw_panel()
+	map.world.refresh()
+
+
+func _draw_cancel() -> void:
+	draw = null
+	map.world.draft = null
+	if draw_panel:
+		draw_panel.queue_free()
+		draw_panel = null
+	draw_btn.set_pressed_no_signal(false)
+	map.world.refresh()
+
+
+func _on_map_click(w: Vector2, _sp: Vector2) -> void:
+	if draw == null or sim.st.over:
+		return
+	var s: Dictionary = map.world.snap(w)
+	draw.pts.append(s.ll)
+	draw.names.append(s.n)
+	_draw_update()
+
+
+func _draw_undo() -> void:
+	if draw.pts.size():
+		draw.pts.pop_back()
+		draw.names.pop_back()
+	_draw_update()
+
+
+func _draw_update() -> void:
+	draw.fc = sim.forecastLine(draw.type, draw.pts) if draw.pts.size() >= 2 else null
+	_draw_panel()
+	map.world.refresh()
+
+
+func _auto_name() -> String:
+	if draw.pts.size() < 2:
+		return ""
+	var a: String = sim.ZD[sim.nearest(draw.pts[0])].name.split(" ")[0].split(",")[0].split("&")[0]
+	var b: String = sim.ZD[sim.nearest(draw.pts[-1])].name.split(" ")[0].split(",")[0].split("&")[0]
+	var n := 7
+	for g in sim.st.gen:
+		if g.p.get("custom"):
+			n += 1
+	return "Line %d %s" % [n, a] if a == b else "Line %d %s–%s" % [n, a, b]
+
+
+func _draw_panel() -> void:
+	if draw_panel:
+		draw_panel.queue_free()
+	draw_panel = PanelContainer.new()
+	draw_panel.add_theme_stylebox_override("panel", UI.card_style(Color(1, 1, 1, .97)))
+	draw_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	draw_panel.position = Vector2(mapwrap.size.x - 372, 60)
+	draw_panel.custom_minimum_size.x = 360
+	mapwrap.add_child(draw_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	draw_panel.add_child(v)
+	var hd := HBoxContainer.new()
+	var t := UI.heading("✏️ Draw a line", 17)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(t)
+	hd.add_child(UI.button("✕", _draw_cancel))
+	v.add_child(hd)
+	var types := HFlowContainer.new()
+	for k in sim.LKIND:
+		var b := UI.button(sim.LKIND[k].n, func(): draw.type = k; _draw_update())
+		b.toggle_mode = true
+		b.set_pressed_no_signal(draw.type == k)
+		types.add_child(b)
+	v.add_child(types)
+	if draw.pts.size() < 2:
+		v.add_child(UI.note("Click the map to place stations, in order. Clicking near an existing station makes it a transfer point. Zoom in for precision. Esc cancels, Ctrl+Z undoes."))
+	else:
+		var c := sim.customCost(draw.type, draw.pts)
+		var f = draw.fc
+		var g := GridContainer.new()
+		g.columns = 2
+		var riders: int = f.perDay if f else 0
+		var rows := [["Length", "%s km" % JS.fixed_str(c.L, 1)], ["Stations", str(draw.pts.size())], ["Cost", sim.B(c.cost)], ["Build time", "%d+ years" % c.yrs], ["Riders", "%sk a day" % JS.fixed_str(riders / 1000.0, 0 if riders >= 10000 else 1)]]
+		var cpk: float = c.cost * 1e9 / maxf(1, riders * 300 * 30)
+		var grade := ["A", "Great value", UI.GOOD] if cpk < 4 else ["B", "Solid", UI.GOOD] if cpk < 9 else ["C", "Pricey", UI.WARN] if cpk < 18 else ["D", "Very expensive per rider", UI.BAD]
+		for r in rows:
+			var a := UI.label(r[0], 13, UI.MUT)
+			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			g.add_child(a)
+			g.add_child(UI.label(r[1], 14))
+		var ga := UI.label("Value", 13, UI.MUT)
+		g.add_child(ga)
+		g.add_child(UI.label("%s · %s" % [grade[0], grade[1]], 14, grade[2]))
+		v.add_child(g)
+		var txt := ""
+		if f and f.newTrips:
+			txt += "About %sk of those are new transit trips. " % JS.fixed_str(f.newTrips / 1000.0, 1 if f.newTrips < 10000 else 0)
+		if f:
+			var zs := []
+			for i in f.zones:
+				zs.append(sim.zn(i))
+			txt += "Serves %s. " % ", ".join(zs)
+		var tr := []
+		for n in draw.names:
+			if n != "" and not tr.has(n):
+				tr.append(n)
+		if tr.size():
+			txt += "Transfers at %s." % ", ".join(tr.slice(0, 4))
+		v.add_child(UI.note(txt))
+		var name_box := LineEdit.new()
+		name_box.placeholder_text = _auto_name()
+		name_box.text = draw.name
+		name_box.max_length = 40
+		name_box.text_changed.connect(func(tx): draw.name = tx)
+		v.add_child(name_box)
+	var cols := HBoxContainer.new()
+	for cl in sim.LCOLS:
+		var sw := Button.new()
+		sw.custom_minimum_size = Vector2(26, 26)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(cl)
+		sb.set_corner_radius_all(13)
+		if draw.color == cl:
+			sb.border_color = UI.INK
+			sb.set_border_width_all(3)
+		for st_name in ["normal", "hover", "pressed"]:
+			sw.add_theme_stylebox_override(st_name, sb)
+		sw.pressed.connect(func(): draw.color = cl; _draw_panel(); map.world.refresh())
+		cols.add_child(sw)
+	v.add_child(cols)
+	var btns := HBoxContainer.new()
+	var u := UI.button("Undo", _draw_undo)
+	u.disabled = draw.pts.is_empty()
+	btns.add_child(u)
+	var pr := UI.button("Save as proposal", func(): _draw_finish(false))
+	pr.disabled = draw.pts.size() < 2
+	btns.add_child(pr)
+	var bd := UI.button("Start building", func(): _draw_finish(true))
+	bd.disabled = draw.pts.size() < 2
+	btns.add_child(bd)
+	v.add_child(btns)
+
+
+func _draw_finish(build: bool) -> void:
+	var name: String = (draw.name if draw.name != "" else _auto_name()).strip_edges()
+	var id := sim.addCustomLine(draw.type, draw.pts, name, draw.color, build)
+	sim.v6Ensure()
+	if draw.fc:
+		sim.st.v6.fc[id] = draw.fc.perDay
+	var ok: bool = build and sim.st.proj[id].status != "proposed"
+	_draw_cancel()
+	_toast("%s — %s" % [name, "Construction starts." if ok else "Saved to Projects as a proposal."])
+	_save()
+	render()
+
+
+# ================================================================ v6: challenges
+func _chal_card(v: VBoxContainer) -> void:
+	sim.v6Ensure()
+	var C = sim.st.v6.chal
+	var stars: Dictionary = _prefs().get("stars", {})
+	if C:
+		var d := sim.chalById(C.id)
+		var sec := UI.section("%s Challenge: %s" % [d[1], d[2]])
+		sec.add_child(UI.label(d[3], 14, UI.INK, true))
+		var s: String
+		if C.get("done"):
+			s = ("★".repeat(C.stars) + "☆".repeat(3 - C.stars) + " · done in %d" % C.done) if C.stars else "Failed"
+		else:
+			s = "%d years left · 2 stars if done by %d, 3 stars with approval of 55%% or more" % [d[4] - sim.st.year, d[4] - 5]
+		sec.add_child(UI.note(s))
+		v.add_child(UI.card(sec))
+		return
+	if sim.st.year > 2027:
+		return
+	var sec := UI.section("⭐ Take a challenge")
+	sec.add_child(UI.note("Optional. Pick one now and earn up to three stars. Your best stars are kept on this computer."))
+	var g := HFlowContainer.new()
+	for x in sim.CHAL:
+		var best: int = int(stars.get(x[0], 0))
+		var b := UI.button("%s %s%s" % [x[1], x[2], (" " + "★".repeat(best)) if best else ""], func(): sim.pickChallenge(x[0]); _save(); render_pane())
+		b.tooltip_text = "%s by %d" % [x[3], x[4]]
+		g.add_child(b)
+	sec.add_child(g)
+	v.add_child(UI.card(sec))
+
+
+func _chal_notify() -> void:
+	sim.v6Ensure()
+	var C = sim.st.v6.chal
+	if C and C.get("toast"):
+		C.toast = 0
+		var d := sim.chalById(C.id)
+		var stars: Dictionary = _prefs().get("stars", {})
+		if int(stars.get(C.id, 0)) < C.stars:
+			stars[C.id] = C.stars
+			_pref_set("stars", stars)
+		_toast("%s Challenge complete — %s" % ["⭐".repeat(C.stars), d[2]])
+
+
+# ================================================================ v6: newspaper
+const TEAMS := [["Leafs", "lose in the first round again, and fans say next year is the year"], ["Raptors", "win a thriller at the buzzer"], ["Blue Jays", "sell out the dome for a playoff run"], ["TFC", "draw at home in the rain"], ["Argos", "win the Grey Cup and hold a parade"], ["Leafs", "actually win a playoff round, and the city loses its mind"]]
+const CLASSIFIEDS := ["FOR RENT: parking spot near Union. $450/month. Serious inquiries only.", "LOST: one Presto card, sentimental value.", "WANTED: roommate who does not mind the streetcar bell at 5 AM.", "FOR SALE: winter tires, used once (the city plowed that year).", "FREE: couch on the curb. You will need a truck. Good luck.", "SEEKING: anyone who has seen the 501 on time."]
+
+
+func _paper_auto() -> void:
+	sim.v6Ensure()
+	var y: int = sim.st.year
+	if sim.st.v6.paperY == y or _prefs().get("paper_off", false) or sim.st.over or _modal_open():
+		return
+	var op := false
+	for id in sim.st.get("justOpened", []):
+		if sim.PI.has(id) and sim.PI[id].get("line"):
+			op = true
+	if y > 2026 and (y % 5 == 0 or op):
+		set_speed(0)
+		_paper()
+
+
+static func _split_lead(s: String) -> Array:
+	var re := RegEx.create_from_string("^(.+?[.!?])\\s+(.*)$")
+	var m := re.search(s)
+	return [m.get_string(1), m.get_string(2)] if m else [s, ""]
+
+
+static func _news_pri(t: String) -> int:
+	var tl := t.to_lower()
+	for pr in [[5, "(opens|open\\b|ribbon)"], [4, "(strike|blackout|flood|derail|stabbing|failure)"], [3, "(elect|premier|mayor|wins)"], [2, "(challenge|ambition|chose)"]]:
+		if RegEx.create_from_string(pr[1]).search(tl):
+			return pr[0]
+	return 1
+
+
+func _paper() -> void:
+	var st: Dictionary = sim.st
+	if st.hist.is_empty():
+		return
+	sim.v6Ensure()
+	var y: int = st.year
+	var r := sim.Rg([st.seed, "paper", y])
+	var h: Dictionary = st.hist[-1]
+	var p: Dictionary = st.hist[-2] if st.hist.size() > 1 else h
+	var ny := []
+	for n in st.news:
+		if n.y == y:
+			ny.append(n.txt)
+	var sorted := JS.sort_by(ny, func(a, b): return _news_pri(b) - _news_pri(a))
+	var lead: String = sorted[0] if sorted.size() else "A quiet year on the roads and rails"
+	var hl := _split_lead(lead)
+	var ag = null
+	for a in st.agents:
+		if a.log.size() and a.log[0].y == y:
+			ag = a
+			break
+	if ag == null and st.agents.size():
+		ag = st.agents[int(floor(r.n() * st.agents.size()))]
+	var tm: Array = TEAMS[int(floor(r.n() * TEAMS.size()))]
+	var cl: String = CLASSIFIEDS[int(floor(r.n() * CLASSIFIEDS.size()))]
+	var paper_bg := Color("#f4efe1")
+	var ink := Color("#1d1a16")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	var mt := HBoxContainer.new()
+	for s in ["Vol. %d" % (y - 2025), str(y), "$" + JS.fixed_str(2.5 + (y - 2026) * .06, 2)]:
+		var l := UI.label(s, 12, ink)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mt.add_child(l)
+	v.add_child(mt)
+	var mast := UI.label("The Horseshoe Herald", 40, ink)
+	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(mast)
+	var sub := UI.label("Toronto · Hamilton · Barrie · Waterloo · Niagara · Durham · Peterborough", 12, ink)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	v.add_child(UI.hsep())
+	v.add_child(UI.label(String(hl[0]).trim_suffix("."), 28, ink, true))
+	if hl[1] != "":
+		v.add_child(UI.label(hl[1], 15, Color("#4a443b"), true))
+	v.add_child(UI.hsep())
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	var c1 := VBoxContainer.new()
+	c1.add_child(UI.label("ALSO THIS YEAR", 12, ink))
+	var also := sorted.slice(1, 5)
+	if also.is_empty():
+		c1.add_child(UI.label("Commuters commuted. Nothing else of note.", 13, ink, true))
+	for t in also:
+		c1.add_child(UI.label(_split_lead(t)[0], 13, ink, true))
+	var c2 := VBoxContainer.new()
+	c2.add_child(UI.label("BY THE NUMBERS", 12, ink))
+	var dd := func(a: float, b: float, f: Callable, good_up: bool) -> Array:
+		var x := a - b
+		return ["%s %s%s" % [f.call(a), "▲" if x >= 0 else "▼", f.call(absf(x))], UI.GOOD if (x > 0) == good_up else UI.BAD]
+	var nums := [["People", dd.call(h.pop, p.pop, func(q): return JS.fixed_str(q, 2) + "M", true)], ["Transit share", dd.call(h.share * 100, p.share * 100, func(q): return JS.fixed_str(q, 1) + "%", true)],
+		["Rush-hour delay", dd.call((h.tti - 1) * 100, (p.tti - 1) * 100, func(q): return str(JS.jround(q)) + "%", false)], ["Commute", dd.call(h.avgT, p.avgT, func(q): return JS.fixed_str(q, 1) + "m", false)],
+		["Debt", [sim.B(h.debt), ink]], ["Approval", ["%d%%" % JS.jround(h.appr), ink]]]
+	var g := GridContainer.new()
+	g.columns = 2
+	for nrow in nums:
+		var a := UI.label(nrow[0], 13, ink)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(a)
+		g.add_child(UI.label(nrow[1][0], 13, nrow[1][1]))
+	c2.add_child(g)
+	var c3 := VBoxContainer.new()
+	c3.add_child(UI.label("LETTERS", 12, ink))
+	var letter := "I just want my bus to come on time."
+	var who := "A reader, Toronto"
+	if ag:
+		if ag.log.size():
+			letter = ag.log[0].txt
+		who = "%s, %s" % [ag.n, sim.zn(ag.h) if ag.get("h") != null else "Toronto"]
+	c3.add_child(UI.label("“%s”" % letter, 13, ink, true))
+	c3.add_child(UI.label("— " + who, 12, Color("#4a443b"), true))
+	c3.add_child(UI.label("SPORTS", 12, ink))
+	c3.add_child(UI.label("The %s %s." % [tm[0], tm[1]], 13, ink, true))
+	c3.add_child(UI.label("CLASSIFIEDS", 12, ink))
+	c3.add_child(UI.label(cl, 12, ink, true))
+	for c in [c1, c2, c3]:
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.size_flags_stretch_ratio = 1.0
+		cols.add_child(c)
+	v.add_child(cols)
+	v.add_child(UI.hsep())
+	var foot := HBoxContainer.new()
+	var auto := CheckBox.new()
+	auto.text = "Deliver every five years and when lines open"
+	auto.add_theme_color_override("font_color", ink)
+	auto.button_pressed = not _prefs().get("paper_off", false)
+	auto.toggled.connect(func(on): _pref_set("paper_off", not on))
+	auto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(auto)
+	foot.add_child(UI.button("Back to work", _close_modal))
+	v.add_child(foot)
+	var panel := _modal(v, 820)
+	var ps := UI.card_style(paper_bg)
+	ps.set_content_margin_all(26)
+	ps.shadow_color = Color(0, 0, 0, .3)
+	ps.shadow_size = 20
+	panel.add_theme_stylebox_override("panel", ps)
+	st.v6.paperY = y
