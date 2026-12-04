@@ -675,9 +675,9 @@ func _trip(i: int, a: int, b: int, kind: String) -> Array:
 		var m = marinas[p.marina]
 		legs.append_array(_boat_legs(m))
 		return legs
-	if d < 9.0 and not (p.role == "driver"):
+	if d < 4.0 and not (p.role == "driver"):
 		return [_leg("walk", path(a, b), 5.0, .052)]
-	if d < 30.0 and p.bike and rng.randf() < .6 and p.role != "driver":
+	if d < 16.0 and p.bike and rng.randf() < .5 and p.role != "driver":
 		return [_leg("bike", path(a, b), 16.0, .055)]
 	var share: float = sim.st.last.m.share[p.hz] if sim.st.get("last") else .1
 	var want_transit = (not p.car) or rng.randf() < share * 1.8 or Vector2(p.car_at).distance_to(pa) >= 1.5
