@@ -323,14 +323,14 @@ func _mesh(st: SurfaceTool, mat: Material, shadows := false, parent: Node3D = nu
 
 # ---------------------------------------------------------------- static city
 ## Flat polygons (water, parks) at height y.
-func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float) -> void:
+func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float, pre: Array = []) -> void:
 	for n in polys.size():
 		var pts: PackedVector2Array = polys[n]
 		if pts.size() > 2 and pts[0].is_equal_approx(pts[-1]):
 			pts = pts.slice(0, pts.size() - 1)
 		if pts.size() < 3:
 			continue
-		var tri = Geometry2D.triangulate_polygon(pts)
+		var tri = world.tris_for(pts, pre[n] if n < pre.size() else null)
 		st.set_color(cols[n])
 		st.set_normal(Vector3.UP)
 		var k = 0
@@ -379,10 +379,15 @@ func _ground() -> void:
 	var wc = []
 	var ip = []
 	var ic = []
-	for a in osm.water:
+	var wt = []
+	var it = []
+	for wi in osm.water.size():
+		var a = osm.water[wi]
+		var pre = world.water_tris[wi] if wi < world.water_tris.size() else []
 		var poly: PackedVector2Array = world._dec(a, 1, 10)
 		if a[0]:
 			wp.append(poly)
+			wt.append(pre)
 			wc.append(World.PAL.lake)
 			var r = Rect2(poly[0], Vector2.ZERO)
 			for q in poly:
@@ -390,10 +395,11 @@ func _ground() -> void:
 			water_polys.append({"poly": poly, "rect": r})
 		else:
 			ip.append(poly)
+			it.append(pre)
 			ic.append(Color("#7d9163"))
-	_flat_polys(lakes, wp, wc, 0.015)
+	_flat_polys(lakes, wp, wc, 0.015, wt)
 	_mesh(lakes, water_mat)
-	_flat_polys(land, ip, ic, 0.02)
+	_flat_polys(land, ip, ic, 0.02, it)
 	var pp = []
 	var pc = []
 	for a in osm.parks:

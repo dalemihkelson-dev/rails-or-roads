@@ -57,7 +57,6 @@ func _run() -> void:
 	c.daynight = false
 	_place(m, -79.60, 43.75, 420, -20, 52, 13.0)
 	await _wait(3)
-	print("shotdbg weather ", c.weather, " snow ", c.ground_snow, " fog ", c.env.fog_density, " day ", m.sim.st.clock.day, " mat ", c.ground_mat.get_shader_parameter("snow"), " tex ", c.ground_mat.get_shader_parameter("has_tex"))
 	await _shot(m, "1_region_day")
 	_place(m, -79.385, 43.645, 30, -25, 40, 15.0)
 	await _shot(m, "2_downtown_day")

@@ -76,7 +76,19 @@ func _dec(a: Array, o: int, sc: float) -> PackedVector2Array:
 	return pts
 
 
-func _poly_mesh(polys: Array, colors: Array) -> ArrayMesh:
+## Precomputed triangles for water polygons (tools/triangulate_osm.py). The Lake
+## Ontario outline touches itself in a few places, which Godot's triangulator rejects.
+var water_tris: Array = []
+
+
+func tris_for(pts: PackedVector2Array, pre) -> PackedInt32Array:
+	var tri = Geometry2D.triangulate_polygon(pts)
+	if tri.is_empty() and pre is Array and pre.size() > 0:
+		return PackedInt32Array(pre)
+	return tri
+
+
+func _poly_mesh(polys: Array, colors: Array, pre: Array = []) -> ArrayMesh:
 	var verts = PackedVector2Array()
 	var cols = PackedColorArray()
 	var idx = PackedInt32Array()
@@ -86,7 +98,7 @@ func _poly_mesh(polys: Array, colors: Array) -> ArrayMesh:
 			pts = pts.slice(0, pts.size() - 1)
 		if pts.size() < 3:
 			continue
-		var tri = Geometry2D.triangulate_polygon(pts)
+		var tri = tris_for(pts, pre[n] if n < pre.size() else null)
 		if tri.is_empty():
 			continue
 		var base = verts.size()
@@ -126,6 +138,10 @@ func _layer(fade_from := -99.0, fade_to := -99.0) -> Node2D:
 func _build_base() -> void:
 	var f = FileAccess.open("res://data/osm.json", FileAccess.READ)
 	osm = JSON.parse_string(f.get_as_text())
+	if FileAccess.file_exists("res://data/osm_tris.json"):
+		var tj = JSON.parse_string(FileAccess.open("res://data/osm_tris.json", FileAccess.READ).get_as_text())
+		if tj is Dictionary and tj.has("water"):
+			water_tris = tj.water
 	# land
 	var land = Polygon2D.new()
 	land.polygon = PackedVector2Array([Vector2(-3000, -3000), Vector2(4000, -3000), Vector2(4000, 4000), Vector2(-3000, 4000)])
@@ -143,7 +159,7 @@ func _build_base() -> void:
 			shore.append(P(q[0], q[1]))
 		wp.append(shore)
 		wc.append(PAL.lake)
-	_mesh_node(_poly_mesh(wp, wc))
+	_mesh_node(_poly_mesh(wp, wc, water_tris if wp.size() == water_tris.size() else []))
 	var edge = _layer()
 	var es = PackedVector2Array()
 	for n in wp.size():
