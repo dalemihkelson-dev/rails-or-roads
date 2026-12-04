@@ -40,6 +40,21 @@ polyhaven_tex() {  # polyhaven_tex <id> <dir>
   echo "ASSET OK polyhaven $1 -> $2: $(ls "$OUT/$2" | tr '\n' ' ')"
 }
 
+kit() {  # kit <KenneyNL starter kit repo> <dir>: Kenney's own Godot starter kits on GitHub
+  rm -rf "/tmp/fa/$1"
+  git clone -q --depth 1 "https://github.com/KenneyNL/$1.git" "/tmp/fa/$1" || { echo "ASSET MISS kit $1"; return; }
+  mkdir -p "$OUT/$2"
+  find "/tmp/fa/$1" -name "*.glb" -not -path "*/.godot/*" -exec cp {} "$OUT/$2/" \;
+  find "/tmp/fa/$1" -iname "colormap*.png" -not -path "*/.godot/*" -exec cp {} "$OUT/$2/" \;
+  find "/tmp/fa/$1" -path "*/models/*Textures*" -name "*.png" -exec cp {} "$OUT/$2/" \; 2>/dev/null
+  cp "/tmp/fa/$1/LICENSE"* "$OUT/$2/" 2>/dev/null
+  echo "ASSET OK kit $1 -> $2: $(ls "$OUT/$2" | tr '\n' ' ')"
+  echo "ASSET TREE $1: $(cd "/tmp/fa/$1" && find . -name "*.glb" -o -iname "*.png" -path "*model*" | grep -v .godot | tr '\n' ' ' | cut -c1-2500)"
+  grep -ihE "cc0|creative commons|public domain" -r "/tmp/fa/$1" --include="*.md" --include="*.txt" --include="LICENSE*" | head -3 | sed 's/^/ASSET LIC /'
+}
+
+kit Starter-Kit-City-Builder citykit
+kit Starter-Kit-Racing racing
 kenney car-kit cars
 kenney watercraft-kit boats
 kenney nature-kit nature
