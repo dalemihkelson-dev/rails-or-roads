@@ -720,7 +720,7 @@ func update(delta: float, cam_target: Vector3, cam_dist: float) -> void:
 	var dt = delta * city.clock_mul
 	var near = cam_dist < SHOW_DIST
 	visible = near
-	var budget = 24
+	var budget = 12
 	for i in people.size():
 		var p = people[i]
 		if p.state != "move":

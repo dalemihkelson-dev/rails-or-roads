@@ -165,7 +165,7 @@ func ensure_built() -> void:
 	citizens.setup(self)
 	citizens.said.connect(_citizen_said)
 	refresh()
-	citizens.populate([2500, 5000, 8000][clampi(quality, 0, 2)])
+	citizens.populate([2000, 4000, 6000][clampi(quality, 0, 2)])
 	growth_update(false)
 	set_quality(quality)
 
@@ -337,13 +337,16 @@ func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float) -> void:
 var water_polys: Array = []   # [{poly, rect}] for keeping new towers out of lakes
 
 
+const GROUND := Color("#9aab83")   # farmland and lawns
+
+
 func _ground() -> void:
 	var g = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(8000, 8000)
 	g.mesh = pm
 	g.position = Vector3(700, 0, 600)
-	var gm = _mat(Color("#d9d3c2"), false)
+	var gm = _mat(GROUND, false)
 	ground_mat = gm
 	g.material_override = gm
 	root.add_child(g)
@@ -368,7 +371,7 @@ func _ground() -> void:
 			water_polys.append({"poly": poly, "rect": r})
 		else:
 			ip.append(poly)
-			ic.append(Color("#d9d3c2"))
+			ic.append(GROUND)
 	_flat_polys(lakes, wp, wc, 0.015)
 	_mesh(lakes, water_mat)
 	_flat_polys(land, ip, ic, 0.02)
@@ -376,7 +379,7 @@ func _ground() -> void:
 	var pc = []
 	for a in osm.parks:
 		pp.append(world._dec(a, 1, 10))
-		pc.append(Color("#a9cf8e"))
+		pc.append(Color("#6f9e57"))
 	_flat_polys(land, pp, pc, 0.03)
 	_mesh(land, _mat())
 
@@ -1312,8 +1315,10 @@ func _update_weather(delta: float) -> void:
 			set_weather("clear")
 	var w_on = 1.0 if weather != "clear" else 0.0
 	var snow = 1.0 if weather == "snow" else 0.0
-	env.fog_density = lerpf(env.fog_density, 0.0011 + w_on * 0.004, delta)
-	ground_mat.albedo_color = ground_mat.albedo_color.lerp(Color("#d9d3c2").lerp(Color("#f4f6f8"), snow), delta * .3)
+	# light haze that thins as you zoom out, so the whole region stays readable
+	var haze = 0.12 / (dist * 1.3 + 80.0)
+	env.fog_density = lerpf(env.fog_density, haze + w_on * 0.004, minf(1.0, delta * 2.0))
+	ground_mat.albedo_color = ground_mat.albedo_color.lerp(GROUND.lerp(Color("#e6eaee"), snow * .85), delta * .3)
 	if wx.emitting:
 		var sz = clampf(dist, 1.0, 120.0)
 		wx.position = target + Vector3(0, sz * .9, 0)
@@ -1577,7 +1582,10 @@ func _waterway() -> void:
 				# two great chambers side by side on rams, with towers between
 				for sgn in [-1.0, 1.0]:
 					var cc = p + side * sgn * .16
-					_box(stone, cc, dir, .55, .12, h * (0.5 if sgn < 0 else 1.0), .1, Color(0.55, 0.57, 0.6))
+					var top = h * (0.5 if sgn < 0 else 1.0)
+					_box(stone, cc, dir, .06, .06, top, 0, Color(0.3, 0.32, 0.35))       # the ram
+					_box(stone, cc, dir, .55, .13, .07, top, Color(0.5, 0.52, 0.56))     # the steel tub
+					_box(stone, cc, dir, .5, .1, .005, top + .07, Color(0.2, 0.45, 0.62)) # water in it
 				_box(stone, p, dir, .14, .1, h + .12, 0, Color(0.72, 0.7, 0.66))
 				_box(stone, p - dir * .3, dir, .1, .44, .05, h + .05, Color(0.45, 0.47, 0.5))
 			"railway":
