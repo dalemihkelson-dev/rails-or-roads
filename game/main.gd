@@ -1,0 +1,1144 @@
+extends Control
+## Rails or Roads GTA, desktop edition: window layout, clock, panels and dialogs.
+
+const MapView := preload("res://map/map_view.gd")
+const Chart := preload("res://ui/chart.gd")
+const SAVE_PATH := "user://autosave.json"
+const RUNS_PATH := "user://runs.json"
+
+const SPEEDS := [0.0, 1.0, 7.0, 30.0, 365.0]   # simulated days per real second
+const SPEED_NAMES := ["Pause", "Day/s", "Week/s", "Month/s", "Year/s"]
+const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+const METRICS := [["time", "Commute time"], ["tti", "Road congestion"], ["share", "Transit share"], ["growth", "Population growth"], ["price", "Home prices"], ["active", "Walking & cycling"], ["cars", "Cars per household"]]
+
+const SERIES := [["pop", "Population (M)", 2, 1.0], ["avgT", "Average commute (min)", 1, 1.0], ["share", "Transit share (%)", 1, 100.0], ["tti", "Rush-hour delay (% over free flow)", 0, -1.0],
+	["co2", "Transport CO₂ (Mt/yr)", 1, 1.0], ["farm", "Farmland paved (km²)", 0, 1.0], ["rides", "Transit trips (M/yr)", 0, 1.0], ["delayCost", "Congestion cost ($B/yr)", 1, 1.0],
+	["debt", "Authority debt ($B)", 1, 1.0], ["appr", "Approval (%)", 0, 1.0], ["act", "Walking & cycling share (%)", 1, 100.0], ["ev", "EVs on the road (%)", 0, 100.0],
+	["hhCost", "Household transport cost ($/yr)", 0, 1.0], ["homePrice", "Average home price ($M)", 2, 1.0], ["deaths", "Road deaths per year", 0, 1.0], ["carFreeT", "Car-free commute time (min)", 1, 1.0],
+	["freightCost", "Freight delay cost ($B/yr)", 1, 1.0], ["bikeKm", "Bike lanes (km)", 0, 1.0], ["gdp", "Regional GDP ($B/yr)", 0, 1.0], ["imm", "Newcomers per year (k)", 0, 1.0]]
+
+var sim: GameSim
+var map: SubViewportContainer
+var tabs: TabContainer
+var panes := {}
+var lbl_year: Label
+var lbl_clock: Label
+var kpi_box: HFlowContainer
+var speed_btns: Array = []
+var speed := 0
+var day_acc := 0.0
+var stepping := false
+var money_box: VBoxContainer
+var tip: PanelContainer
+var tip_label: Label
+var banner: Label
+var toast_box: VBoxContainer
+var modal_layer: Control
+var metric_btn: OptionButton
+var sel_zone := -1
+var debounce := 0.0
+var loading: Label
+
+
+func _ready() -> void:
+	theme = UI.make_theme()
+	var bg := ColorRect.new()
+	bg.color = UI.BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	loading = UI.label("Loading the Golden Horseshoe…", 28, UI.INK)
+	loading.set_anchors_preset(Control.PRESET_CENTER)
+	add_child(loading)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	sim = GameSim.new()
+	if not sim.load_from(SAVE_PATH):
+		sim.newGame(2026, 2126)
+	_build_layout()
+	map.setup(sim)
+	loading.queue_free()
+	render()
+	if not FileAccess.file_exists("user://seen-welcome"):
+		_welcome()
+
+
+# ================================================================ layout
+func _build_layout() -> void:
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 0)
+	add_child(root)
+	root.add_child(_top_bar())
+	var kp := PanelContainer.new()
+	var ks := StyleBoxFlat.new()
+	ks.bg_color = UI.SOFT
+	ks.set_content_margin_all(8)
+	ks.border_width_bottom = 1
+	ks.border_color = UI.RULE
+	kp.add_theme_stylebox_override("panel", ks)
+	kpi_box = HFlowContainer.new()
+	kpi_box.add_theme_constant_override("h_separation", 8)
+	kpi_box.add_theme_constant_override("v_separation", 8)
+	kp.add_child(kpi_box)
+	root.add_child(kp)
+	var split := HSplitContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(split)
+	var mapwrap := Control.new()
+	mapwrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mapwrap.size_flags_stretch_ratio = 1.45
+	mapwrap.clip_contents = true
+	split.add_child(mapwrap)
+	map = MapView.new()
+	map.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mapwrap.add_child(map)
+	map.zone_hovered.connect(_on_hover)
+	map.zone_clicked.connect(_on_zone_click)
+	mapwrap.add_child(_map_tools())
+	banner = UI.label("", 16, UI.HEAD_INK)
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.09, 0.13, 0.16, .9)
+	bs.set_content_margin_all(10)
+	bs.set_corner_radius_all(8)
+	banner.add_theme_stylebox_override("normal", bs)
+	banner.position = Vector2(12, 60)
+	banner.visible = false
+	mapwrap.add_child(banner)
+	tip = PanelContainer.new()
+	tip.add_theme_stylebox_override("panel", UI.card_style())
+	tip_label = UI.label("", 13)
+	tip.add_child(tip_label)
+	tip.visible = false
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mapwrap.add_child(tip)
+	toast_box = VBoxContainer.new()
+	toast_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	toast_box.position = Vector2(12, -12)
+	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	mapwrap.add_child(toast_box)
+	tabs = TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.custom_minimum_size.x = 460
+	split.add_child(tabs)
+	for t in [["plan", "Your plan"], ["proj", "Projects"], ["players", "Players"], ["trends", "Trends"], ["news", "News"], ["ledger", "Ledger"], ["zone", "Place"]]:
+		var sc := ScrollContainer.new()
+		sc.name = t[1]
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var m := MarginContainer.new()
+		m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for side in ["left", "right", "top", "bottom"]:
+			m.add_theme_constant_override("margin_" + side, 14)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 12)
+		m.add_child(v)
+		sc.add_child(m)
+		tabs.add_child(sc)
+		panes[t[0]] = v
+	tabs.tab_changed.connect(func(_i): render_pane())
+	modal_layer = Control.new()
+	modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(modal_layer)
+
+
+func _top_bar() -> Control:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = UI.HEAD
+	s.content_margin_left = 16
+	s.content_margin_right = 16
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", s)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	p.add_child(h)
+	var title := RichTextLabel.new()
+	title.bbcode_enabled = true
+	title.fit_content = true
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.custom_minimum_size = Vector2(250, 36)
+	title.add_theme_font_size_override("normal_font_size", 28)
+	title.add_theme_color_override("default_color", UI.HEAD_INK)
+	title.text = "Rails [color=#ff5a4f]or[/color] Roads GTA"
+	h.add_child(title)
+	lbl_year = UI.label("2026", 34, UI.HEAD_INK)
+	h.add_child(lbl_year)
+	lbl_clock = UI.label("", 14, Color("#c9d3da"))
+	lbl_clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(lbl_clock)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(spacer)
+	var sp := HBoxContainer.new()
+	sp.add_theme_constant_override("separation", 2)
+	for i in SPEEDS.size():
+		var b := UI.button(SPEED_NAMES[i], set_speed.bind(i))
+		b.toggle_mode = true
+		b.tooltip_text = "Space pauses and resumes"
+		speed_btns.append(b)
+		sp.add_child(b)
+	h.add_child(sp)
+	h.add_child(UI.button("Next year ▸", func(): _advance(1)))
+	h.add_child(UI.button("+10 years", func(): _advance(10)))
+	var menu := MenuButton.new()
+	menu.text = "Game ▾"
+	menu.flat = false
+	menu.add_theme_color_override("font_color", UI.HEAD_INK)
+	var pm := menu.get_popup()
+	pm.add_item("New game…", 0)
+	pm.add_item("Save now", 1)
+	pm.add_item("End-of-game summary", 2)
+	pm.add_item("Help", 3)
+	pm.add_item("Quit", 4)
+	pm.id_pressed.connect(_menu)
+	h.add_child(menu)
+	return p
+
+
+func _map_tools() -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.card_style(Color(1, 1, 1, .94)))
+	p.position = Vector2(12, 12)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	h.add_child(UI.label("Map shows", 13, UI.MUT))
+	metric_btn = OptionButton.new()
+	for i in METRICS.size():
+		metric_btn.add_item(METRICS[i][1], i)
+	metric_btn.item_selected.connect(func(i): map.world.metric = METRICS[i][0]; map.world.refresh())
+	h.add_child(metric_btn)
+	var cp := CheckBox.new()
+	cp.text = "Proposed"
+	cp.button_pressed = true
+	cp.toggled.connect(func(on): map.world.show_proposed = on; map.world.refresh())
+	h.add_child(cp)
+	var cb := CheckBox.new()
+	cb.text = "Buses"
+	cb.toggled.connect(func(on): map.world.show_buses = on; map.world.refresh())
+	h.add_child(cb)
+	h.add_child(UI.button("+", func(): map.zoom_by(1.5)))
+	h.add_child(UI.button("−", func(): map.zoom_by(1 / 1.5)))
+	h.add_child(UI.button("Region", func(): map.fit_region()))
+	h.add_child(UI.button("Toronto", func(): map.fly_to(map.world.P(-79.385, 43.66), 40)))
+	h.add_child(UI.button("Barrie", func(): map.fly_to(map.world.P(-79.69, 44.36), 30)))
+	return p
+
+
+# ================================================================ clock
+func set_speed(i: int) -> void:
+	speed = i
+	for k in speed_btns.size():
+		speed_btns[k].button_pressed = k == i
+
+
+func _process(delta: float) -> void:
+	if sim == null or lbl_clock == null:
+		return
+	if debounce > 0:
+		debounce -= delta
+		if debounce <= 0:
+			_refresh_money()
+	if speed > 0 and not stepping and not _modal_open():
+		day_acc += delta * SPEEDS[speed]
+		while day_acc >= 1:
+			day_acc -= 1
+			sim.st.clock.day += 1
+			if sim.st.clock.day >= 365:
+				sim.st.clock.day = 0
+				_year_tick()
+				break
+		_update_clock()
+
+
+func _update_clock() -> void:
+	var d := JS.date_of(int(sim.st.year), int(sim.st.clock.day))
+	lbl_clock.text = "%s %d · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused"]
+
+
+func _advance(n: int) -> void:
+	if stepping:
+		return
+	for k in n:
+		if sim.st.over:
+			break
+		sim.st.clock.day = 0
+		if not _do_step(k == n - 1):
+			break
+	render()
+
+
+func _year_tick() -> void:
+	_do_step(true)
+	render()
+
+
+## Runs one simulated year. Returns false if play should stop (event, alert or end).
+func _do_step(last: bool) -> bool:
+	if sim.st.over:
+		return false
+	stepping = true
+	sim.st.alert = null
+	sim.step()
+	stepping = false
+	_save()
+	var go_on := true
+	var v5 = sim.st.get("v5")
+	if v5 and v5.ev:
+		set_speed(0)
+		_event_dialog()
+		go_on = false
+	elif sim.st.alert and sim.st.autoPause and speed > 0:
+		set_speed(0)
+		_banner("Paused: " + str(sim.st.alert))
+		go_on = false
+	if sim.st.over:
+		set_speed(0)
+		_save_run()
+		_report()
+		go_on = false
+	if last or not go_on:
+		_flash_toasts()
+	return go_on
+
+
+func _save() -> void:
+	sim.save_to(SAVE_PATH)
+
+
+func _modal_open() -> bool:
+	return modal_layer.get_child_count() > 0
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if _modal_open():
+			return
+		match e.keycode:
+			KEY_SPACE:
+				set_speed(0 if speed > 0 else 2)
+			KEY_N:
+				_advance(1)
+			KEY_L:
+				tabs.current_tab = 5
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+				var i: int = e.keycode - KEY_1
+				metric_btn.select(i)
+				map.world.metric = METRICS[i][0]
+				map.world.refresh()
+
+
+# ================================================================ render
+func render() -> void:
+	lbl_year.text = str(sim.st.year)
+	_update_clock()
+	_kpis()
+	map.world.refresh()
+	render_pane()
+
+
+func render_pane() -> void:
+	var k: String = panes.keys()[tabs.current_tab]
+	var v: VBoxContainer = panes[k]
+	for c in v.get_children():
+		c.queue_free()
+	match k:
+		"plan": _plan_pane(v)
+		"proj": _proj_pane(v)
+		"players": _players_pane(v)
+		"trends": _trends_pane(v)
+		"news": _news_pane(v)
+		"ledger": _ledger_pane(v)
+		"zone": _zone_pane(v)
+
+
+func _kpis() -> void:
+	for c in kpi_box.get_children():
+		c.queue_free()
+	var h: Dictionary = sim.st.hist[-1]
+	var h0: Dictionary = sim.st.hist[0]
+	var it := [
+		["Population", "%sM" % JS.fixed_str(h.pop, 2), h.pop - h0.pop, true, "%sM" % JS.fixed_str(absf(h.pop - h0.pop), 2)],
+		["Avg commute", "%s min" % JS.fixed_str(h.avgT, 1), h.avgT - h0.avgT, false, JS.fixed_str(absf(h.avgT - h0.avgT), 1)],
+		["Transit share", "%s%%" % JS.fixed_str(h.share * 100, 1), h.share - h0.share, true, "%s pts" % JS.fixed_str(absf(h.share - h0.share) * 100, 1)],
+		["Rush-hour delay", "+%d%%" % roundi((h.tti - 1) * 100), h.tti - h0.tti, false, "%d pts" % roundi(absf(h.tti - h0.tti) * 100)],
+		["Transport CO₂", "%s Mt" % JS.fixed_str(h.co2, 1), h.co2 - h0.co2, false, JS.fixed_str(absf(h.co2 - h0.co2), 1)],
+		["Walk & bike", "%s%%" % JS.fixed_str(h.act * 100, 1), h.act - h0.act, true, "%s pts" % JS.fixed_str(absf(h.act - h0.act) * 100, 1)],
+		["Household transport", "$%sk/yr" % JS.fixed_str(h.hhCost / 1000.0, 1), h.hhCost - h0.hhCost, false, "$%sk" % JS.fixed_str(absf(h.hhCost - h0.hhCost) / 1000.0, 1)],
+		["Avg home price", "$%sM" % JS.fixed_str(h.homePrice, 2), h.homePrice - h0.homePrice, false, "$%sM" % JS.fixed_str(absf(h.homePrice - h0.homePrice), 2)],
+		["Farmland paved", "%d km²" % roundi(h.farm), 0.0, true, ""],
+		["Road deaths", "%d/yr" % roundi(h.deaths), h.deaths - h0.deaths, false, str(roundi(absf(h.deaths - h0.deaths)))],
+		["Authority debt", UI.money(h.debt), 0.0, true, ""],
+		["Approval", "%d%%" % roundi(h.appr), h.appr - h0.appr, true, str(roundi(absf(h.appr - h0.appr)))],
+	]
+	for row in it:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.custom_minimum_size.x = 112
+		v.add_child(UI.label(row[0], 12, UI.MUT))
+		v.add_child(UI.label(row[1], 21, UI.INK))
+		var d: float = row[2]
+		var dl := UI.label(" ", 12, UI.MUT)
+		if absf(d) > 1e-9 and row[4] != "":
+			var good: bool = (d > 0) == row[3]
+			dl.text = ("+" if d > 0 else "−") + row[4] + " since 2026"
+			dl.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
+		v.add_child(dl)
+		var pc := PanelContainer.new()
+		var s := UI.card_style()
+		s.set_content_margin_all(8)
+		pc.add_theme_stylebox_override("panel", s)
+		pc.add_child(v)
+		kpi_box.add_child(pc)
+
+
+# ================================================================ plan
+func _slider(parent: Control, key: String, label: String, lo: float, hi: float, stp: float, fmt: Callable, help: String, blocked := false) -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	var top := HBoxContainer.new()
+	var l := UI.label(label, 14)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top.add_child(l)
+	var val := UI.label(fmt.call(sim.st.pol[key]), 15)
+	top.add_child(val)
+	v.add_child(top)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = stp
+	s.value = sim.st.pol[key]
+	s.editable = not blocked
+	s.value_changed.connect(func(x):
+		sim.st.pol[key] = x
+		val.text = fmt.call(x)
+		debounce = .25)
+	v.add_child(s)
+	var hl := UI.note(("Blocked by Queen's Park. " if blocked else "") + help)
+	v.add_child(hl)
+	parent.add_child(v)
+
+
+func _plan_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	if st.over:
+		var s0 := UI.section("The game is over")
+		s0.add_child(UI.note("You reached %d. See what it meant for an average household." % st.year))
+		s0.add_child(UI.button("End-of-game summary", _report))
+		v.add_child(UI.card(s0))
+	# ambition
+	sim.v5Ensure()
+	var V5: Dictionary = st.v5
+	var amb := UI.section("")
+	if V5.amb:
+		var d := sim.ambById(V5.amb.id)
+		amb.add_child(UI.heading("%s Ambition: %s" % [d[1], d[2]], 18))
+		var h: Dictionary = st.hist[-1]
+		var h_from: Dictionary = st.hist[0]
+		for x in st.hist:
+			if x.y == V5.amb.from:
+				h_from = x
+		var v0 := sim.ambValue(V5.amb.id, h_from)
+		var vv := sim.ambValue(V5.amb.id, h)
+		var den: float = V5.amb.goal - v0
+		var prog := clampf((vv - v0) / (den if absf(den) > 1e-9 else 1e-9), 0, 1)
+		amb.add_child(UI.note("%s by %d. %d%% of the way, %d years left." % [d[3], V5.amb.by, roundi(prog * 100), V5.amb.by - st.year]))
+		var pb := ProgressBar.new()
+		pb.value = prog * 100
+		pb.show_percentage = false
+		amb.add_child(pb)
+	else:
+		amb.add_child(UI.heading("Choose an ambition", 18))
+		amb.add_child(UI.note("Pick one long-term goal for the next 20 years. Achieving it gives a big approval boost."))
+		var fl := HFlowContainer.new()
+		for a in sim.AMB:
+			var done := false
+			for dd in V5.ambDone:
+				if dd.id == a[0] and dd.ok:
+					done = true
+			if done:
+				continue
+			var b := UI.button("%s %s" % [a[1], a[2]], func(): sim.pickAmbition(a[0]); render())
+			b.tooltip_text = a[3]
+			fl.add_child(b)
+		amb.add_child(fl)
+	v.add_child(UI.card(amb))
+	# quick plans
+	var qp := UI.section("Quick plans")
+	qp.add_child(UI.note("Each sets your levers and starts a project list. Same seed = same weather, elections and shocks, so plans compare fairly."))
+	var fl2 := HFlowContainer.new()
+	for k in sim.PRESETS:
+		fl2.add_child(UI.button(sim.PRESETS[k].label, func(): sim.applyPreset(k); sim.st.last.fin = sim.finance(sim.st.last.m, sim.st.last.net, sim.st.life, true); render()))
+	qp.add_child(fl2)
+	v.add_child(UI.card(qp))
+	# money
+	money_box = VBoxContainer.new()
+	v.add_child(UI.card(money_box))
+	_refresh_money()
+	var p: Dictionary = st.pol
+	var bans: Dictionary = {} if st.sandbox else st.prov.bans
+	var cap := UI.section("Where your capital goes")
+	_slider(cap, "split", "Roads ↔ Transit", 0, 100, 1, func(x): return "%d%% transit" % roundi(x), "Money left after your projects goes to bus lanes or road widening.")
+	v.add_child(UI.card(cap))
+	var bk := UI.section("Walking & cycling")
+	var bikeKm := 0.0
+	for z in st.z:
+		bikeKm += z.bike
+	_slider(bk, "bike", "Share of transit capital for bike lanes & sidewalks", 0, 30, 1, func(x): return "%d%%" % roundi(x), "Region now has %d km of bike lanes." % roundi(bikeKm))
+	v.add_child(UI.card(bk))
+	var fs := UI.section("Fares & service")
+	_slider(fs, "fare", "Base fare", 0, 6, .1, func(x): return "$" + JS.fixed_str(x, 2), "Lower fares win riders and votes but cost fare revenue. $0 = free transit.")
+	_slider(fs, "go", "GO train frequency", 60, 160, 5, func(x): return "%d%%" % roundi(x), "Of 2026 GO service. Each 10% costs about $0.1B a year to run.")
+	var integ := CheckBox.new()
+	integ.text = "Full fare integration (one fare across TTC, GO and 905 systems)"
+	integ.button_pressed = bool(p.integ)
+	integ.toggled.connect(func(on): sim.st.pol.integ = 1 if on else 0; debounce = .1)
+	fs.add_child(integ)
+	v.add_child(UI.card(fs))
+	var evs := UI.section("Electric vehicles")
+	_slider(evs, "ev", "EV incentives & public chargers", 0, 2, .1, func(x): return "$%sB/yr" % JS.fixed_str(x, 1), "EVs are %d%% of cars on the road." % roundi(sim.evShare(st.year) * 100))
+	v.add_child(UI.card(evs))
+	var rt := UI.section("Revenue tools")
+	rt.add_child(UI.note(("The %s government blocks some tools." % sim.PROV_PARTIES[st.prov.party].name) if bans.size() and not st.sandbox else "Queen's Park allows all tools."))
+	var tl := [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on 400-series highways", 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
+		["cordon", "Downtown congestion charge", 0, 25, 1, func(x): return "$%d/day" % roundi(x)], ["park", "Commercial parking levy", 0, 1500, 50, func(x): return "$%d/space/yr" % roundi(x)],
+		["hst", "Regional sales tax", 0, 2, .25, func(x): return "%s pts" % JS.fixed_str(x, 2)], ["reg", "Vehicle registration tax", 0, 300, 10, func(x): return "$%d/yr" % roundi(x)],
+		["dc", "Transit development charge", 0, 40, 1, func(x): return "$%dk/home" % roundi(x)], ["lvc", "Land value capture near stations", 0, 50, 5, func(x): return "%d%%" % roundi(x)]]
+	var f: Dictionary = st.last.fin
+	var pain := sim.painOf()
+	for t in tl:
+		_slider(rt, t[0], t[1], t[2], t[3], t[4], t[5], "≈ %s/yr · approval −%s" % [UI.money(f.tools.get(t[0], 0.0)), JS.fixed_str(pain.get(t[0], 0.0), 1)], bool(bans.get(t[0])) and not st.sandbox)
+	v.add_child(UI.card(rt))
+	var bo := UI.section("Borrowing")
+	_slider(bo, "borrow", "New borrowing", 0, 8, .25, func(x): return "$%sB/yr" % JS.fixed_str(x, 2), "Debt %s at %s%%. Rates rise above 4× revenue; lenders stop at 7×." % [UI.money(st.debt), JS.fixed_str(f.rate * 100, 1)])
+	v.add_child(UI.card(bo))
+	var gs := UI.section("Game settings")
+	var ap := CheckBox.new()
+	ap.text = "Pause automatically for elections, openings and big news"
+	ap.button_pressed = bool(st.autoPause)
+	ap.toggled.connect(func(on): sim.st.autoPause = on)
+	gs.add_child(ap)
+	gs.add_child(UI.note("Seed %d · scenario: %s · ends in %d" % [st.seed, sim.SCN[st.get("scn", "free")].label, st.horizon]))
+	v.add_child(UI.card(gs))
+
+
+func _refresh_money() -> void:
+	if money_box == null or not is_instance_valid(money_box):
+		return
+	var st: Dictionary = sim.st
+	st.last.fin = sim.finance(st.last.m, st.last.net, st.life, true)
+	for c in money_box.get_children():
+		c.queue_free()
+	var f: Dictionary = st.last.fin
+	money_box.add_child(UI.heading("This year's money", 19))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 20)
+	var rows := [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], ["Provincial and federal operating grants", f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
+		["Bus & streetcar service", -f.X.bus], ["Subway, LRT & GO operations", -f.X.rail], ["Transit repair (always funded)", -f.X.trSOGR], ["Road operations & repair (always funded)", -f.X.rdOps - f.X.rdSOGR], ["Weather damage", -f.X.weather], ["Debt payments", -f.X.debt],
+		["Left for new building" + ((" (emergency borrowing %s)" % UI.money(f.emergency)) if f.emergency > 0 else ""), f.free - f.borrow, true]]
+	for r in rows:
+		var bold: bool = r.size() > 2
+		var a := UI.label(r[0], 14 if not bold else 15, UI.INK if bold else UI.MUT)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(a)
+		var b := UI.label(UI.money(r[1]), 15, UI.INK)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		g.add_child(b)
+	money_box.add_child(g)
+	var sp: float = st.pol.split / 100.0
+	money_box.add_child(UI.note("Plus borrowing %s, federal transit %s and federal roads %s. Your capital this year: transit %s, roads %s. Queen's Park separately spends %s through Metrolinx and its highway program." % [UI.money(f.borrow), UI.money(f.fedT), UI.money(f.fedR), UI.money(f.free * sp + f.fedT), UI.money(f.free * (1 - sp) + f.fedR), UI.money(f.provCap)]))
+
+
+# ================================================================ projects
+func _proj_card(p: Dictionary) -> Control:
+	var st: Dictionary = sim.st
+	var s: Dictionary = st.proj[p.id]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var top := HBoxContainer.new()
+	var l = sim.LINE_BY_PROJ.get(p.id)
+	top.add_child(UI.swatch(Color(l.color) if l else (Color("#8a8f94") if p.side == "r" else Color("#5b6e7a")), 14))
+	var nm := UI.label(p.name, 15, UI.INK, true)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(nm)
+	if s.get("official") and s.open > s.official:
+		top.add_child(UI.label("+%d yrs" % (s.open - s.official), 12, UI.BAD))
+	v.add_child(top)
+	var meta := []
+	var btn: Button = null
+	if s.status == "building" and s.get("official"):
+		v.add_child(UI.note(p.desc))
+		var pb := ProgressBar.new()
+		pb.value = sim.projProgress(p.id) * 100
+		pb.show_percentage = false
+		v.add_child(pb)
+		meta.append("Official %d" % s.official)
+		meta.append("Target %d" % s.open)
+	elif s.status == "building":
+		var exp_y: int = int(s.start) + int(p.yrs)
+		var pb := ProgressBar.new()
+		pb.value = s.spent / s["true"] * 100
+		pb.show_percentage = false
+		v.add_child(pb)
+		meta.append(sim.byName(s.by))
+		meta.append("Spent %s of %s" % [UI.money(s.spent), UI.money(s["true"])])
+		meta.append("Planned %d%s" % [exp_y, (" → now ~%d" % (exp_y + int(s.extra))) if s.get("lateNews") else ""])
+		if s.by == "you":
+			btn = UI.button("Cancel", func(): _cancel(p.id))
+	elif s.status == "proposed":
+		v.add_child(UI.note(p.desc))
+		meta.append("Budget %s" % UI.money(p.cost))
+		meta.append("%d yrs planned" % int(p.yrs))
+		if p.get("opex"):
+			meta.append("Runs %s/yr" % UI.money(p.opex))
+		btn = UI.button("Fund it", func(): sim.startProject(p.id, "you"); render())
+	elif s.status == "open":
+		var op = s.get("opened")
+		meta.append("Opened %s%s" % [str(op) if op else "before 2026", (" · %d yrs late" % (op - s.official)) if (s.get("official") and op and op > s.official) else ""])
+	else:
+		meta.append("Cancelled")
+	v.add_child(UI.label(" · ".join(PackedStringArray(meta)), 13, UI.MUT, true))
+	if btn:
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(btn)
+	var c := UI.card(v)
+	if l:
+		c.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				var mid: Array = l.pts[int(l.pts.size() / 2.0)]
+				map.fly_to(map.world.P(mid[0], mid[1]), 12))
+		c.tooltip_text = "Click to show it on the map"
+	return c
+
+
+func _cancel(id: String) -> void:
+	var s: Dictionary = sim.st.proj[id]
+	s.status = "cancelled" if s.get("official") else "proposed"
+	sim.news("%s is cancelled%s." % [sim.PI[id].name, ("; %s already spent is lost" % UI.money(s.spent)) if s.spent else ""])
+	s.spent = 0.0
+	render()
+
+
+func _proj_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	var groups := [
+		["Under construction", "Paid for by Ontario, Canada and Toronto. Each opens on its official date at the earliest and usually slips. Metrolinx delivery reform: %d%%." % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
+		["New projects in progress", "Projects started by you, Metrolinx, Ontario and the cities.", func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
+		["Alto high-speed rail", "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.", func(p): return p.by == "fed"],
+		["Transit you can fund", "", func(p): return p.side == "t" and st.proj[p.id].status == "proposed" and p.by != "fed"],
+		["Roads you can fund", "", func(p): return p.side == "r" and st.proj[p.id].status == "proposed"],
+		["Open or cancelled", "", func(p): return st.proj[p.id].status == "open" or st.proj[p.id].status == "cancelled"],
+	]
+	var seen := {}
+	for g in groups:
+		v.add_child(UI.heading(g[0], 19))
+		if g[1] != "":
+			v.add_child(UI.note(g[1]))
+		var n := 0
+		for p in sim.PJ:
+			if seen.has(p.id + g[0]):
+				continue
+			if g[2].call(p):
+				seen[p.id + g[0]] = true
+				v.add_child(_proj_card(p))
+				n += 1
+		if n == 0:
+			v.add_child(UI.note("None right now."))
+
+
+# ================================================================ players
+func _players_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	var f: Dictionary = st.last.fin
+	v.add_child(UI.heading("Who's playing", 19))
+	v.add_child(UI.note("Built-in personalities run the cities, Queen's Park, Ottawa and Metrolinx. Each sets its policy at the start of its term and reacts to how things are going."))
+	var bl := []
+	for k in st.prov.bans:
+		if st.prov.bans[k]:
+			bl.append(k)
+	var P: Dictionary = sim.PROV_PARTIES[st.prov.party]
+	var F: Dictionary = sim.FED_PARTIES[st.fed.party]
+	v.add_child(_agent("Government of Ontario", "%s · %s" % [st.prov.leader, P.name], st.prov.statement,
+		"Capital %s/yr · %d%% transit · blocks: %s · next election by %d" % [UI.money(f.provCap), roundi(st.prov.split * 100), ", ".join(PackedStringArray(bl)) if bl.size() else "nothing", st.prov.next]))
+	v.add_child(_agent("Government of Canada", "%s · %s" % [st.fed.leader, F.name], st.fed.statement,
+		"Immigration %d%% of today's level · transit fund %s/yr · roads %s/yr · EV mandate %d%% · Alto %s · next election %d" % [roundi(st.fed.get("imm", 1.0) * 100), UI.money(f.fedT), UI.money(f.fedR), roundi(st.fed.get("evm", 0.0) * 100), st.proj.f_alto2.status, st.fed.next]))
+	var pri := []
+	for id in st.mx.priorities.slice(0, 4):
+		pri.append(sim.PI[id].name if sim.PI.has(id) else id)
+	v.add_child(_agent("Metrolinx", "Provincial transit agency", st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
+	for ci in sim.CITIES.size():
+		var c: Dictionary = sim.CITIES[ci]
+		var s: Dictionary = st.city[ci]
+		var lean := "transit" if s.lean > .55 else ("roads" if s.lean < .4 else "centre")
+		v.add_child(_agent(c.name, s.leader, s.statement if s.statement != "" else c.blurb,
+			"Approval ~%d%% · levy +%d%% · bus service %d%% · upzoning %s · local capital %d%% transit%s · leans %s" % [roundi(s.appr if s.get("appr") else 55.0), s.levy, s.bus, "on" if s.upzone else "off", roundi((1 - s.roadShare) * 100), (" · deficit %s" % UI.money(s.deficit)) if s.deficit > 0 else "", lean]))
+
+
+func _agent(name: String, who: String, stmt: String, rows: String) -> Control:
+	var v := VBoxContainer.new()
+	v.add_child(UI.label(name, 16, UI.INK))
+	v.add_child(UI.label(who, 13, UI.MUT, true))
+	if stmt != "":
+		v.add_child(UI.label("“%s”" % stmt, 14, UI.INK, true))
+	v.add_child(UI.label(rows, 13, UI.MUT, true))
+	return UI.card(v)
+
+
+# ================================================================ trends
+func _runs() -> Array:
+	if not FileAccess.file_exists(RUNS_PATH):
+		return []
+	var d = JSON.parse_string(FileAccess.get_file_as_string(RUNS_PATH))
+	return d if d is Array else []
+
+
+func _trends_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	var runs := _runs()
+	v.add_child(UI.heading("Trends", 19))
+	v.add_child(UI.note("Red is this game. Grey and purple lines are your last finished games, so you can compare a roads-heavy run with a transit-heavy one." if runs.size() else "Finish a game and it will show here as a grey line, so you can compare plans."))
+	if runs.size():
+		var lg := HFlowContainer.new()
+		var pal := [Color("#8f9aa3"), Color("#b58bd6"), Color("#7fb3d5")]
+		for i in mini(3, runs.size()):
+			var hb := HBoxContainer.new()
+			hb.add_child(UI.swatch(pal[i]))
+			hb.add_child(UI.label(runs[i].label, 12, UI.MUT))
+			lg.add_child(hb)
+		v.add_child(lg)
+	var ys := []
+	for h in st.hist:
+		ys.append(h.y)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	for s in SERIES:
+		var key: String = s[0]
+		var mul: float = s[3]
+		var vals := []
+		for h in st.hist:
+			vals.append(_sval(h, key, mul))
+		var cmp := []
+		for i in mini(3, runs.size()):
+			var ov := []
+			for h in runs[i].hist:
+				if h.has(key):
+					ov.append(_sval(h, key, mul))
+			cmp.append({"label": runs[i].label, "values": ov})
+		var ch: Control = Chart.new()
+		ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dec: int = s[2]
+		ch.set_data(s[1], ys, vals, func(x): return JS.fixed_str(x, dec), cmp)
+		g.add_child(ch)
+	v.add_child(g)
+
+
+func _sval(h: Dictionary, key: String, mul: float) -> float:
+	var x: float = h.get(key, 0.0)
+	if mul < 0:
+		return (x - 1) * 100
+	return x * mul
+
+
+# ================================================================ news & ledger
+func _news_pane(v: VBoxContainer) -> void:
+	v.add_child(UI.heading("News", 19))
+	var n := 0
+	for item in sim.st.news:
+		if n >= 150:
+			break
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		var y := UI.label(str(item.y), 14, UI.RED)
+		y.custom_minimum_size.x = 44
+		y.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.add_child(y)
+		var t := UI.label(item.txt, 14, UI.INK, true)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(t)
+		v.add_child(h)
+		n += 1
+
+
+func _ledger_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	sim.v5Ensure()
+	v.add_child(UI.heading("Ledger", 19))
+	v.add_child(UI.note("Your decisions, ambitions and the big moments of this game."))
+	var ach := UI.section("Achievements")
+	var got := []
+	for a in sim.ACH:
+		if st.ach.has(a[0]):
+			got.append("%s (%d)" % [a[1], st.ach[a[0]]])
+	ach.add_child(UI.label(", ".join(PackedStringArray(got)) if got.size() else "None yet.", 14, UI.INK, true))
+	v.add_child(UI.card(ach))
+	var ch := UI.section("Chronicle")
+	if st.v5.chron.is_empty():
+		ch.add_child(UI.note("Nothing yet. Decisions you make will be recorded here."))
+	for c in st.v5.chron:
+		ch.add_child(UI.label("%d  %s %s: %s%s" % [c.y, c.ic, c.t, c.c, " (advisors chose)" if c.get("auto") else ""], 14, UI.INK, true))
+	v.add_child(UI.card(ch))
+
+
+# ================================================================ places
+func _on_hover(i: int) -> void:
+	if i < 0:
+		tip.visible = false
+		return
+	var st: Dictionary = sim.st
+	var m: Dictionary = st.last.m
+	var z: Dictionary = st.z[i]
+	tip_label.text = "%s\n%s people · %s jobs\nCommute %d min · transit %d%% · walk/bike %d%%\nRush-hour delay +%d%% · homes $%sM" % [sim.ZD[i].name, JS.fixed_str(z.pop, 2) + "M", JS.fixed_str(z.jobs, 2) + "M", roundi(m.avgT[i]), roundi(m.share[i] * 100), roundi(m.act[i] * 100), roundi((st.tti[i] - 1) * 100), JS.fixed_str(sim.homePrice(i), 2)]
+	tip.visible = true
+	tip.position = map.get_local_mouse_position() + Vector2(16, 16)
+
+
+func _on_zone_click(i: int) -> void:
+	sel_zone = i
+	map.world.sel_zone = i
+	map.world.refresh()
+	if i >= 0:
+		tabs.current_tab = 6
+		render_pane()
+
+
+func _zone_pane(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	if sel_zone < 0:
+		v.add_child(UI.heading("Places", 19))
+		v.add_child(UI.note("Click a circle on the map to see how that part of the region is doing."))
+		return
+	var i := sel_zone
+	var m: Dictionary = st.last.m
+	var z: Dictionary = st.z[i]
+	var d = sim.ZD[i]
+	v.add_child(UI.heading(d.name, 22))
+	var g := GridContainer.new()
+	g.columns = 2
+	var hh: Dictionary = st.hh.zones[i] if st.get("hh") else {}
+	var rows := [["People", "%sM (was %sM in 2026)" % [JS.fixed_str(z.pop, 2), JS.fixed_str(d.pop, 2)]], ["Jobs", "%sM" % JS.fixed_str(z.jobs, 2)],
+		["Average commute", "%s min" % JS.fixed_str(m.avgT[i], 1)], ["Transit share", "%s%%" % JS.fixed_str(m.share[i] * 100, 1)], ["Walking & cycling", "%s%%" % JS.fixed_str(m.act[i] * 100, 1)],
+		["Rush-hour delay", "+%d%%" % roundi((st.tti[i] - 1) * 100)], ["Average home price", "$%sM" % JS.fixed_str(sim.homePrice(i), 2)], ["Bike lanes", "%d km" % roundi(z.bike)],
+		["Greenfield left", "%d km²" % roundi(z.green)]]
+	if hh.size():
+		rows.append(["Cars per household", JS.fixed_str(hh.cars, 2)])
+		rows.append(["Household transport cost", UI.dollars(hh.total) + "/yr"])
+	for r in rows:
+		var a := UI.label(r[0], 14, UI.MUT)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(a)
+		g.add_child(UI.label(r[1], 15))
+	v.add_child(UI.card(g))
+	var people := UI.section("People who live here")
+	var n := 0
+	for a in st.agents:
+		if a.h != i or n >= 8:
+			continue
+		var mode: String = {"car": "drives", "transit": "takes transit", "walk": "walks", "bike": "cycles", "wfh": "works from home", "none": "retired"}.get(a.mode, a.mode)
+		var line := "%s, %d, %s" % [a.n, a.age, mode]
+		if a.log.size():
+			line += " · “%s”" % a.log[0].txt
+		people.add_child(UI.label(line, 13, UI.INK, true))
+		n += 1
+	if n == 0:
+		people.add_child(UI.note("No sampled residents here right now."))
+	v.add_child(UI.card(people))
+	v.add_child(UI.button("Zoom to it", func(): map.fly_to(map.world.P(d.lo, d.la), 14)))
+
+
+# ================================================================ dialogs
+func _modal(content: Control, width := 620.0) -> PanelContainer:
+	for c in modal_layer.get_children():
+		c.queue_free()
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.08, 0.1, .45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal_layer.add_child(center)
+	var p := PanelContainer.new()
+	var s := UI.card_style()
+	s.set_content_margin_all(22)
+	s.shadow_color = Color(0, 0, 0, .25)
+	s.shadow_size = 18
+	p.add_theme_stylebox_override("panel", s)
+	p.custom_minimum_size.x = width
+	p.add_child(content)
+	center.add_child(p)
+	return p
+
+
+func _close_modal() -> void:
+	for c in modal_layer.get_children():
+		c.queue_free()
+
+
+func _event_dialog() -> void:
+	var E: Dictionary = sim.st.v5.ev
+	var e := sim.evtById(E.id)
+	if e.is_empty():
+		return
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	var h := HBoxContainer.new()
+	h.add_child(UI.label(e[1], 40))
+	var tv := VBoxContainer.new()
+	tv.add_child(UI.label(str(E.y), 14, UI.MUT))
+	tv.add_child(UI.heading(e[2], 24))
+	h.add_child(tv)
+	v.add_child(h)
+	v.add_child(UI.label(sim.evText(E.id, E.ctx), 15, UI.INK, true))
+	for k in e[3].size():
+		var o: Array = e[3][k]
+		var b := Button.new()
+		b.text = "%s\n%s" % [o[0], o[1]]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.y = 56
+		b.pressed.connect(func():
+			sim.resolveEv(k, false)
+			_close_modal()
+			_toast("%s: %s" % [e[2], o[0]])
+			_save()
+			render())
+		v.add_child(b)
+	v.add_child(UI.note("Your advisors lean towards \"%s\". The game is paused until you choose." % e[3][E.def][0]))
+	_modal(v, 640)
+
+
+func _banner(t: String) -> void:
+	banner.text = t
+	banner.visible = true
+	var tw := create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_callback(func(): banner.visible = false)
+
+
+func _toast(t: String) -> void:
+	var l := UI.label(t, 14, UI.HEAD_INK, true)
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.09, 0.13, 0.16, .92)
+	s.set_content_margin_all(10)
+	s.set_corner_radius_all(8)
+	l.add_theme_stylebox_override("normal", s)
+	l.custom_minimum_size.x = 320
+	toast_box.add_child(l)
+	var tw := create_tween()
+	tw.tween_interval(5.0)
+	tw.tween_property(l, "modulate:a", 0.0, .6)
+	tw.tween_callback(l.queue_free)
+
+
+func _flash_toasts() -> void:
+	for t in sim.st.get("toasts", []):
+		_toast("%s — %s" % [t.t, t.d])
+	sim.st.toasts = []
+
+
+func _menu(id: int) -> void:
+	match id:
+		0: _new_game_dialog()
+		1:
+			_save()
+			_toast("Game saved.")
+		2: _report()
+		3: _welcome()
+		4: get_tree().quit()
+
+
+func _welcome() -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("Rails or Roads GTA", 28))
+	v.add_child(UI.label("You chair a new GTHA Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, Queen's Park, Ottawa and Metrolinx are run by AI players with their own goals, and projects open late the way they do in Toronto.", 15, UI.INK, true))
+	v.add_child(UI.label("There's no winning. Play 100 years and see what your choices meant for an average household, then try the same seed with a different plan.", 15, UI.INK, true))
+	v.add_child(UI.note("Controls: drag to pan, scroll to zoom, click a circle for details. Space pauses, N plays the next year, keys 1–7 change what the map shows. The game saves automatically every year."))
+	v.add_child(UI.button("Start playing", func():
+		var f := FileAccess.open("user://seen-welcome", FileAccess.WRITE)
+		f.store_string("1")
+		_close_modal()))
+	_modal(v, 600)
+
+
+func _new_game_dialog() -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("New game", 24))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_child(UI.label("Seed (same seed = same weather, events and elections)", 14, UI.INK, true))
+	var seed_box := SpinBox.new()
+	seed_box.min_value = 1
+	seed_box.max_value = 99999
+	seed_box.value = randi_range(1, 9999)
+	g.add_child(seed_box)
+	g.add_child(UI.label("Scenario", 14))
+	var scn := OptionButton.new()
+	var scn_keys := sim.SCN.keys()
+	for k in scn_keys:
+		scn.add_item(sim.SCN[k].label)
+	g.add_child(scn)
+	g.add_child(UI.label("Starting point", 14))
+	var wi := OptionButton.new()
+	var wi_keys: Array = sim.WHATIF.keys()
+	for k in wi_keys:
+		wi.add_item(sim.WHATIF[k].label)
+	g.add_child(wi)
+	g.add_child(UI.label("Years to play", 14))
+	var yrs := SpinBox.new()
+	yrs.min_value = 10
+	yrs.max_value = 100
+	yrs.step = 10
+	yrs.value = 100
+	g.add_child(yrs)
+	v.add_child(g)
+	var desc := UI.note(sim.SCN[scn_keys[0]].desc)
+	v.add_child(desc)
+	scn.item_selected.connect(func(i): desc.text = sim.SCN[scn_keys[i]].desc)
+	var h := HBoxContainer.new()
+	h.add_child(UI.button("Same seed as now", func(): seed_box.value = sim.st.seed))
+	h.add_child(UI.button("Start", func():
+		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected]})
+		_close_modal()
+		_save()
+		set_speed(0)
+		render()))
+	h.add_child(UI.button("Cancel", _close_modal))
+	v.add_child(h)
+	_modal(v, 600)
+
+
+# ================================================================ end of game
+func _save_run() -> void:
+	var st: Dictionary = sim.st
+	var runs := _runs()
+	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
+	var kind := "Transit-heavy" if avg >= 65 else ("Roads-heavy" if avg <= 35 else "Mixed")
+	var label := "%s (%d%% transit) · seed %d · %d–%d" % [kind, roundi(avg), st.seed, st.hist[0].y, st.year]
+	var keep := ["y", "gdp", "gdpPC", "pop", "avgT", "share", "tti", "co2", "farm", "debt", "appr", "rides", "delayCost", "act", "ev", "hhCost", "homePrice", "deaths", "carFreeT", "freightCost", "bikeKm", "hhCar", "hhTransit", "hhTax", "hhHours", "cars", "carFreeCost", "lowCarCost", "crashHH", "unmet", "leavers", "wetland", "pearson", "polDeaths", "actLives", "displaced", "imm"]
+	var hist := []
+	for h in st.hist:
+		var o := {}
+		for k in keep:
+			if h.has(k):
+				o[k] = h[k]
+		hist.append(o)
+	runs.push_front({"label": label, "seed": st.seed, "hist": hist})
+	runs = runs.slice(0, 6)
+	var f := FileAccess.open(RUNS_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(runs))
+
+
+const OUTCOME := [
+	["Daily life"], ["Average one-way commute", "avgT", -1, "min1"], ["Hours commuting per household per year", "hhHours", -1, "int"], ["Rush-hour delay on roads", "tti", -1, "tti"],
+	["Commute by transit only (car-free)", "carFreeT", -1, "min1"], ["Trips by transit", "share", 1, "pct1"], ["Trips on foot or by bike", "act", 1, "pct1"],
+	["Money (2026 dollars, per household per year)"], ["Cars owned", "cars", -1, "dec2"], ["Car costs: buying, insurance, fuel, parking, tolls", "hhCar", -1, "usd"], ["Transit fares", "hhTransit", -1, "usd"],
+	["Transportation taxes", "hhTax", -1, "usd"], ["Total transportation cost", "hhCost", -1, "usd"], ["Average home price", "homePrice", -1, "musd"],
+	["Equity (household earning $45k)"], ["Car-free: transit passes + bike", "carFreeCost", -1, "usdinc"], ["One cheap used car", "lowCarCost", -1, "usdinc"],
+	["Health"], ["Early deaths from traffic air pollution", "polDeaths", -1, "peryr"], ["Lives saved by more walking and cycling", "actLives", 1, "peryr"], ["People priced out near new stations", "displaced", -1, "kppl"],
+	["Region"], ["Population", "pop", 1, "mppl"], ["Road deaths per year", "deaths", -1, "int"], ["Crash cost per household", "crashHH", -1, "usd"], ["Transport CO₂", "co2", -1, "mt"],
+	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["Pearson passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
+	["Freight delay cost", "freightCost", -1, "bn"], ["Authority debt", "debt", -1, "bn"], ["People who moved away", "leavers", -1, "kppl"]]
+
+
+func _fmt(kind: String, v: float) -> String:
+	match kind:
+		"min1": return JS.fixed_str(v, 1) + " min"
+		"int": return UI.thousands(v)
+		"tti": return "+%d%%" % roundi((v - 1) * 100)
+		"pct1": return JS.fixed_str(v * 100, 1) + "%"
+		"dec2": return JS.fixed_str(v, 2)
+		"usd": return UI.dollars(v)
+		"musd": return "$%sM" % JS.fixed_str(v, 2)
+		"usdinc": return "%s (%d%% of income)" % [UI.dollars(v), roundi(v / 450.0)]
+		"peryr": return "%d/yr" % roundi(v)
+		"kppl": return "%dk" % roundi(v * 1000)
+		"mppl": return JS.fixed_str(v, 2) + "M"
+		"mt": return JS.fixed_str(v, 1) + " Mt"
+		"km2": return "%d km²" % roundi(v)
+		"pax": return "%dM/yr" % roundi(v)
+		"bn": return "$%sB" % JS.fixed_str(v, 1)
+	return str(v)
+
+
+func _report() -> void:
+	var st: Dictionary = sim.st
+	var h: Dictionary = st.hist[-1]
+	var h0: Dictionary = st.hist[0]
+	var runs := _runs()
+	# compare with the most recent finished game of a different kind, else the previous one
+	var other = null
+	var mine_label := ""
+	if runs.size() and st.over:
+		mine_label = runs[0].label
+	var start := 1 if st.over else 0
+	for i in range(start, runs.size()):
+		if runs[i].label.split(" ")[0] != mine_label.split(" ")[0] and runs[i].hist.size() == st.hist.size():
+			other = runs[i]
+			break
+	if other == null and runs.size() > start:
+		other = runs[start]
+	var oh = other.hist[-1] if other else null
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("%d: what it meant for the average person" % st.year, 26))
+	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
+	var lines := ["On average you sent %d%% of regional capital to transit." % roundi(avg)]
+	lines.append(("The average commute fell by %s minutes." % JS.fixed_str(h0.avgT - h.avgT, 1)) if h.avgT < h0.avgT else ("The average commute grew by %s minutes." % JS.fixed_str(h.avgT - h0.avgT, 1)))
+	lines.append(("A typical household spends %s less a year on getting around." % UI.dollars(h0.hhCost - h.hhCost)) if h.hhCost < h0.hhCost else ("A typical household spends %s more a year on getting around." % UI.dollars(h.hhCost - h0.hhCost)))
+	if oh:
+		lines.append("Compared with \"%s\": commute %s by %s min, household cost %s by %s, %d %s road deaths a year." % [other.label, "shorter" if h.avgT < oh.avgT else "longer", JS.fixed_str(absf(h.avgT - oh.avgT), 1), "lower" if h.hhCost < oh.hhCost else "higher", UI.dollars(absf(h.hhCost - oh.hhCost)), roundi(absf(h.deaths - oh.deaths)), "fewer" if h.deaths < oh.deaths else "more"])
+	v.add_child(UI.label(" ".join(PackedStringArray(lines)), 15, UI.INK, true))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 420
+	var g := GridContainer.new()
+	g.columns = 4 if oh else 3
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 4)
+	g.add_child(UI.label("", 13))
+	g.add_child(UI.label("2026", 13, UI.MUT))
+	g.add_child(UI.label(str(st.year), 13, UI.MUT))
+	if oh:
+		g.add_child(UI.label(other.label.split(" ·")[0], 13, UI.MUT))
+	for r in OUTCOME:
+		if r.size() == 1:
+			var t := UI.label(r[0], 15, UI.INK)
+			g.add_child(t)
+			for k in g.columns - 1:
+				g.add_child(UI.label("", 13))
+			continue
+		var key: String = r[1]
+		var nm := UI.label(r[0], 14, UI.MUT, true)
+		nm.custom_minimum_size.x = 260
+		g.add_child(nm)
+		g.add_child(UI.label(_fmt(r[3], h0[key]) if h0.has(key) else "", 14))
+		var cur := UI.label(_fmt(r[3], h[key]) if h.has(key) else "", 14)
+		if oh and h.has(key) and oh.has(key):
+			var diff: float = h[key] - oh[key]
+			if absf(diff) / (absf(oh[key]) + 1e-9) >= .02:
+				cur.add_theme_color_override("font_color", UI.GOOD if diff * r[2] > 0 else UI.BAD)
+		g.add_child(cur)
+		if oh:
+			g.add_child(UI.label(_fmt(r[3], oh[key]) if oh.has(key) else "", 14))
+	sc.add_child(g)
+	v.add_child(sc)
+	v.add_child(UI.note(("Green and red compare this game with the other one." if oh else "Play the same seed again with a different plan to see the two side by side.") + " Every finished game is kept in Trends."))
+	var hb := HBoxContainer.new()
+	hb.add_child(UI.button("Replay same seed", func():
+		sim.newGame(int(st.seed), int(st.horizon), {"scn": st.get("scn", "free"), "wi": st.get("whatIf", "today")})
+		_close_modal()
+		_save()
+		render()))
+	hb.add_child(UI.button("New game…", _new_game_dialog))
+	hb.add_child(UI.button("Look around", _close_modal))
+	v.add_child(hb)
+	_modal(v, 820)

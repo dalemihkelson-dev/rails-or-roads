@@ -1,0 +1,32 @@
+class_name GameSim
+extends "res://sim/sim_v4.gd"
+## The complete simulation. Create one with GameSim.new(), then newGame(seed,
+## horizon) and step() once per year. All state lives in `st`.
+
+
+## Everything needed to resume a game later.
+func save_data() -> Dictionary:
+	return {"v": 1, "st": st, "hosp": HOSP}
+
+
+func load_data(d: Dictionary) -> void:
+	_reset_tables()
+	st = d.st
+	HOSP = d.get("hosp", HOSP)
+	for g in st.get("gen", []):
+		registerGen(g)
+
+
+func save_to(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(save_data()))
+
+
+func load_from(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY or not d.has("st"):
+		return false
+	load_data(d)
+	return true

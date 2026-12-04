@@ -1,0 +1,182 @@
+class_name UI
+## Colours and small builders for the interface (same palette as the browser game:
+## cream land, lake blue, TTC red accent, charcoal sign-band header).
+
+const INK := Color("#15202a")
+const MUT := Color("#5a6771")
+const PANEL := Color("#ffffff")
+const SOFT := Color("#f5f3ec")
+const RULE := Color("#dcd8cc")
+const BG := Color("#e9e6dc")
+const HEAD := Color("#17212a")
+const HEAD_INK := Color("#f2f5f7")
+const RED := Color("#da251d")
+const GOOD := Color("#2e9e5b")
+const WARN := Color("#d9941e")
+const BAD := Color("#d63a2a")
+const BLUE := Color("#1f6fb2")
+
+
+static func make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 15
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = PANEL
+	t.set_stylebox("panel", "PanelContainer", panel)
+	var btn := _box(PANEL, RULE, 8, 1)
+	btn.content_margin_left = 12
+	btn.content_margin_right = 12
+	btn.content_margin_top = 6
+	btn.content_margin_bottom = 6
+	var hov := btn.duplicate()
+	hov.border_color = MUT
+	var prs := btn.duplicate()
+	prs.bg_color = SOFT
+	var dis := btn.duplicate()
+	dis.bg_color = SOFT
+	t.set_stylebox("normal", "Button", btn)
+	t.set_stylebox("hover", "Button", hov)
+	t.set_stylebox("pressed", "Button", prs)
+	t.set_stylebox("disabled", "Button", dis)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", INK)
+	t.set_color("font_pressed_color", "Button", INK)
+	t.set_color("font_disabled_color", "Button", MUT)
+	t.set_color("font_color", "Label", INK)
+	t.set_color("default_color", "RichTextLabel", INK)
+	t.set_stylebox("normal", "OptionButton", btn)
+	t.set_stylebox("hover", "OptionButton", hov)
+	t.set_stylebox("pressed", "OptionButton", prs)
+	t.set_color("font_color", "OptionButton", INK)
+	var tab_sel := _box(PANEL, RULE, 0, 0)
+	tab_sel.border_width_bottom = 3
+	tab_sel.border_color = RED
+	tab_sel.content_margin_left = 12
+	tab_sel.content_margin_right = 12
+	tab_sel.content_margin_top = 8
+	tab_sel.content_margin_bottom = 8
+	var tab_un := tab_sel.duplicate()
+	tab_un.border_width_bottom = 0
+	tab_un.bg_color = SOFT
+	t.set_stylebox("tab_selected", "TabContainer", tab_sel)
+	t.set_stylebox("tab_unselected", "TabContainer", tab_un)
+	t.set_stylebox("tab_hovered", "TabContainer", tab_un)
+	t.set_stylebox("panel", "TabContainer", _box(PANEL, RULE, 0, 0))
+	t.set_color("font_selected_color", "TabContainer", INK)
+	t.set_color("font_unselected_color", "TabContainer", MUT)
+	t.set_color("font_hovered_color", "TabContainer", INK)
+	t.set_stylebox("panel", "PopupPanel", _box(PANEL, RULE, 10, 1))
+	t.set_stylebox("panel", "TooltipPanel", _box(Color("#ffffff"), RULE, 6, 1))
+	t.set_color("font_color", "TooltipLabel", INK)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = RULE
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	sb.corner_radius_top_left = 3
+	sb.corner_radius_top_right = 3
+	sb.corner_radius_bottom_left = 3
+	sb.corner_radius_bottom_right = 3
+	t.set_stylebox("slider", "HSlider", sb)
+	var fill := sb.duplicate()
+	fill.bg_color = RED
+	t.set_stylebox("grabber_area", "HSlider", fill)
+	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	return t
+
+
+static func _box(bg: Color, border: Color, radius: int, bw: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(radius)
+	return s
+
+
+static func card_style(bg := PANEL, border := RULE) -> StyleBoxFlat:
+	var s := _box(bg, border, 10, 1)
+	s.set_content_margin_all(12)
+	return s
+
+
+static func label(text: String, size := 15, color := INK, wrap := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 120
+	return l
+
+
+static func heading(text: String, size := 20) -> Label:
+	var l := label(text, size, INK)
+	return l
+
+
+static func note(text: String) -> Label:
+	return label(text, 13, MUT, true)
+
+
+static func button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(cb)
+	return b
+
+
+static func section(title: String) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	if title != "":
+		v.add_child(heading(title, 19))
+	return v
+
+
+static func card(content: Control, bg := PANEL) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", card_style(bg))
+	p.add_child(content)
+	return p
+
+
+static func hsep() -> HSeparator:
+	var s := HSeparator.new()
+	s.add_theme_constant_override("separation", 10)
+	return s
+
+
+static func swatch(c: Color, size := 12) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = c
+	r.custom_minimum_size = Vector2(size, size)
+	return r
+
+
+static func money(v: float) -> String:
+	return ("−" if v < 0 else "") + "$" + JS.fixed_str(absf(v), 1 if absf(v) >= 10 else 2) + "B"
+
+
+static func thousands(v: float) -> String:
+	var n := int(round(absf(v)))
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if v < 0 else "") + s + out
+
+
+static func dollars(v: float) -> String:
+	return "$" + thousands(v)
+
+
+## Green → amber → red for t in 0..1.
+static func scale(t: float) -> Color:
+	t = clampf(t, 0, 1)
+	var a := Color8(46, 158, 91)
+	var b := Color8(217, 148, 30)
+	var c := Color8(214, 58, 42)
+	return a.lerp(b, t * 2) if t < .5 else b.lerp(c, (t - .5) * 2)
