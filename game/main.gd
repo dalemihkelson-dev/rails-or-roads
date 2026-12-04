@@ -323,14 +323,14 @@ func _map_tools() -> Control:
 	follow_btn.visible = false
 	h.add_child(follow_btn)
 	clock_btn = UI.button("🕒", _cycle_city_clock)
-	clock_btn.tooltip_text = "Time of day in the city. Click to speed up the street clock (1x, 4x, 16x)"
+	clock_btn.tooltip_text = "Time of day in the city. Click to change the street clock: ×¼ (watch traffic up close), ×1, ×4, ×16"
 	clock_btn.visible = false
 	h.add_child(clock_btn)
 	return p
 
 
 func _cycle_city_clock() -> void:
-	var m = {1.0: 4.0, 4.0: 16.0, 16.0: 1.0}.get(float(city3d.clock_mul), 1.0)
+	var m = {0.25: 1.0, 1.0: 4.0, 4.0: 16.0, 16.0: 0.25}.get(float(city3d.clock_mul), 1.0)
 	city3d.set_clock(m)
 	_update_city_clock()
 
@@ -340,7 +340,8 @@ func _update_city_clock() -> void:
 		return
 	var h = float(city3d.tod)
 	var hh = int(h) % 12
-	clock_btn.text = "🕒 %d:%02d %s  ×%d" % [12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), "AM" if h < 12 else "PM", int(city3d.clock_mul)]
+	var mul = float(city3d.clock_mul)
+	clock_btn.text = "🕒 %d:%02d %s  %s" % [12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), "AM" if h < 12 else "PM", "×¼" if mul < 1 else "×%d" % int(mul)]
 
 
 func _on_citizen(i: int) -> void:

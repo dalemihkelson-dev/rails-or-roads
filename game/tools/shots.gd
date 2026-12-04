@@ -101,9 +101,9 @@ func _run() -> void:
 	_place(m, -79.398, 43.706, 5, -30, 40, 7.0)
 	c.citizens.day_n = -1
 	for k in 120:
-		c.ct += 5.0
-		c.tod = 7.0 + (k + 1) * 5.0 * 24.0 / c.DAY_SECONDS
-		c.citizens.update(5.0, c.target, c.dist)
+		c.ct += 0.5
+		c.tod = 7.0 + (k + 1) * 0.5 * 24.0 / c.DAY_SECONDS
+		c.citizens.update(0.5, c.target, c.dist)
 	c.tod0 = c.tod - c.ct * 24.0 / c.DAY_SECONDS
 	c.daynight = true
 	c.clock_mul = 1.0
