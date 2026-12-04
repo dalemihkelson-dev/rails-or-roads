@@ -327,8 +327,13 @@ const EVT := [
 ]
 
 
+## Events in play (later layers add more).
+func evt_list() -> Array:
+	return EVT
+
+
 func evtById(id: String) -> Array:
-	for e in EVT:
+	for e in evt_list():
 		if e[0] == id:
 			return e
 	return []
@@ -443,7 +448,7 @@ func v5Year() -> void:
 		resolveEv(V.ev.def, true)
 	if r.n() < .55:
 		var ok := []
-		for e in EVT:
+		for e in evt_list():
 			# condition is only checked for events not seen in the last 6 years (JS short-circuit)
 			if V.seen.get(e[0], 0) < y - 6 and evCond(e[0], y):
 				ok.append(e)

@@ -1,5 +1,5 @@
 class_name GameSim
-extends "res://sim/sim_v4.gd"
+extends "res://sim/sim_v6.gd"
 ## The complete simulation. Create one with GameSim.new(), then newGame(seed,
 ## horizon) and step() once per year. All state lives in `st`.
 
