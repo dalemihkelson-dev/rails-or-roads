@@ -30,6 +30,10 @@ var main_comp = 0
 var places = {}                        # kind -> Array of {p: Vector2, node: int, name: String, z: int}
 var marinas: Array = []                # {name, p, node, path: PackedVector2Array (boat route), locks: Array of [s, kind, h, name]}
 var routes: Array = []                 # bus routes: {pts, cum, len, n, speed, z}
+var ferries: Array = []                # island and airport ferries: {pts, cum, len, n, speed, name}
+var ferry_mm: MultiMesh
+var term_node = -1                     # Jack Layton Ferry Terminal on the street network
+var tun_node = -1                      # the mainland end of the airport tunnel
 var rails: Array = []                  # rail lines from the 3D city: {name, pts, cum, len, trains: [indices]}
 
 # ---------------------------------------------------------------- people
@@ -55,9 +59,9 @@ const SHOW_DIST := 260.0
 var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
 
 const JOBS := ["nurse", "teacher", "software developer", "electrician", "barista", "accountant", "construction worker", "retail clerk", "chef", "paramedic", "lawyer", "plumber", "graphic designer", "bus driver", "engineer", "pharmacist", "carpenter", "dental hygienist", "warehouse associate", "real estate agent", "line cook", "mechanic", "student", "bank teller", "social worker"]
-const ICON := {"home": "🏠", "work": "💼", "school": "🎓", "uni": "🎓", "shop": "🛒", "grocer": "🥖", "cafe": "☕", "gym": "🏋", "cinema": "🎬", "restaurant": "🍜", "clinic": "➕", "park": "🌳", "library": "📚", "marina": "⚓", "boat": "⛵", "deliver": "📦"}
-const VERB := {"home": "home", "work": "work", "school": "school", "uni": "class", "shop": "the shops", "grocer": "the grocery store", "cafe": "a café", "gym": "the gym", "cinema": "the movies", "restaurant": "dinner out", "clinic": "a clinic appointment", "park": "the park", "library": "the library", "marina": "the marina", "deliver": "a delivery"}
-const MODE_ICON := {"walk": "🚶", "bike": "🚲", "car": "🚗", "bus": "🚌", "train": "🚆", "boat": "⛵", "van": "🚚"}
+const ICON := {"island": "🏖", "airport": "✈", "home": "🏠", "work": "💼", "school": "🎓", "uni": "🎓", "shop": "🛒", "grocer": "🥖", "cafe": "☕", "gym": "🏋", "cinema": "🎬", "restaurant": "🍜", "clinic": "➕", "park": "🌳", "library": "📚", "marina": "⚓", "boat": "⛵", "deliver": "📦"}
+const VERB := {"island": "Toronto Island", "airport": "Billy Bishop Airport", "home": "home", "work": "work", "school": "school", "uni": "class", "shop": "the shops", "grocer": "the grocery store", "cafe": "a café", "gym": "the gym", "cinema": "the movies", "restaurant": "dinner out", "clinic": "a clinic appointment", "park": "the park", "library": "the library", "marina": "the marina", "deliver": "a delivery"}
+const MODE_ICON := {"ferry": "⛴", "tunnel": "🚶", "walk": "🚶", "bike": "🚲", "car": "🚗", "bus": "🚌", "train": "🚆", "boat": "⛵", "van": "🚚"}
 
 
 func setup(c: Node) -> void:
@@ -68,6 +72,7 @@ func setup(c: Node) -> void:
 	_build_places()
 	_build_marinas()
 	_build_bus_routes()
+	_build_harbour()
 	_make_meshes()
 
 
@@ -334,6 +339,89 @@ func _build_bus_routes() -> void:
 		routes.append({"pts": pts, "cum": cum, "len": L, "n": clampi(int(L / 9.0), 2, 10), "z": z, "speed": 26.0, "u0": rng.randf() * 2.0, "rect": _rect(pts, 6.0)})
 
 
+# ================================================================ Toronto Island and Billy Bishop
+func _P(q: Array) -> Vector2:
+	return World.P(q[0], q[1])
+
+
+func _build_harbour() -> void:
+	var t = _P(Harbour.FERRY_TERMINAL)
+	term_node = nearest_node(t, 8.0)
+	tun_node = nearest_node(_P(Harbour.TUNNEL[0]), 8.0)
+	for d in Harbour.DOCKS:
+		var b = _P(d[1])
+		var mid = (t + b) * .5 + (b - t).orthogonal().normalized() * .6
+		var pts = PackedVector2Array([t, mid, b])
+		ferries.append({"pts": pts, "cum": _cum(pts), "len": _cum(pts)[-1], "n": 2, "speed": 13.0, "name": "%s ferry" % d[0], "u0": rng.randf() * 2.0})
+	var a0 = _P(Harbour.AIR_FERRY[0])
+	var a1 = _P(Harbour.AIR_FERRY[1])
+	var ap = PackedVector2Array([a0, a1])
+	ferries.append({"pts": ap, "cum": _cum(ap), "len": _cum(ap)[-1], "n": 1, "speed": 6.0, "name": "airport ferry", "u0": 0.0})
+
+
+func ferry_s(r: int, k: int) -> Array:
+	var R = ferries[r]
+	var v: float = R.speed * city.SPU
+	var u: float = R.u0 + float(k) / R.n * 2.0 + city.ct * v / R.len
+	var f = fposmod(u, 2.0)
+	return [f * R.len, 1.0] if f <= 1.0 else [(2.0 - f) * R.len, -1.0]
+
+
+func _update_ferries() -> void:
+	var k2 = 0
+	for r in ferries.size():
+		var R = ferries[r]
+		for j in int(R.n):
+			var sd = ferry_s(r, j)
+			var at = _at(R.pts, R.cum, sd[0])
+			var d: Vector2 = at[1] * sd[1]
+			var bs = Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP) if d.length() > .1 else Basis()
+			ferry_mm.set_instance_transform(k2, Transform3D(bs, Vector3(at[0].x, .012, at[0].y)))
+			k2 += 1
+
+
+## The legs that take someone from the street network out to the island or the airport.
+func _harbour_out(kind: String, p: Dictionary) -> Array:
+	if kind == "island":
+		var r: int = p.get("dock", 0)
+		var D = Harbour.DOCKS[r]
+		var R = ferries[r]
+		var dock = _P(D[1])
+		var ride = {"type": "ferry", "route": r, "s_on": 0.0, "s_off": R.len, "dir": 1.0, "len": 0.0, "stop": R.pts[0]}
+		return [ride, _leg("walk", PackedVector2Array([dock, (dock + _P(D[2])) * .5, _P(D[2])]), 4.0, .045)]
+	# the airport: most walk the tunnel under the Western Gap, some take the little ferry
+	var term = _P(Harbour.AIR_TERMINAL)
+	if rng.randf() < .3:
+		var fr = ferries.size() - 1
+		var R2 = ferries[fr]
+		var w0 = _leg("walk", PackedVector2Array([gpos[tun_node], R2.pts[0]]), 5.0, .052)
+		return [w0, {"type": "ferry", "route": fr, "s_on": 0.0, "s_off": R2.len, "dir": 1.0, "len": 0.0, "stop": R2.pts[0]}, _leg("walk", PackedVector2Array([R2.pts[1], term]), 5.0, .052)]
+	var pts = PackedVector2Array([gpos[tun_node], _P(Harbour.TUNNEL[0]), _P(Harbour.TUNNEL[1]), term])
+	return [_leg("tunnel", pts, 5.0, -.08)]
+
+
+## And the way back to the street network.
+func _harbour_back(p: Dictionary) -> Array:
+	var out = _harbour_out(p.away, p)
+	out.reverse()
+	var back = []
+	for L in out:
+		if L.type == "ferry":
+			var M = L.duplicate()
+			M.s_on = L.s_off
+			M.s_off = L.s_on
+			M.dir = -1.0
+			M.stop = ferries[L.route].pts[-1]
+			back.append(M)
+		else:
+			var rp = PackedVector2Array()
+			for q in L.pts:
+				rp.append(Vector2(q.x, q.z))
+			rp.reverse()
+			back.append(_leg(L.type, rp, L.v / city.SPU, L.pts[0].y))
+	return back
+
+
 func _make_meshes() -> void:
 	var pm = CapsuleMesh.new()
 	pm.radius = .0045
@@ -347,6 +435,7 @@ func _make_meshes() -> void:
 	van_mm = _mm(truck if truck else VehicleMeshes.van(), truck == null)
 	boat_mm = _mm(VehicleMeshes.boat())
 	bus_mm = _mm(VehicleMeshes.bus())
+	ferry_mm = _mm(VehicleMeshes.ferry())
 
 
 func _mm(mesh: Mesh, own_mat := true) -> MultiMesh:
@@ -438,6 +527,13 @@ func populate(n: int) -> void:
 			bus_mm.set_instance_color(k2, [Color("#d92b2b"), Color("#2b8a3e"), Color("#1d5fb8"), Color("#f0b429")][rng.randi() % 4])
 			bus_mm.set_instance_custom_data(k2, Color(0, 0, 0, 0))
 			k2 += 1
+	var nf = 0
+	for r in ferries:
+		nf += int(r.n)
+	ferry_mm.instance_count = nf
+	for k in nf:
+		ferry_mm.set_instance_color(k, Color("#1d5fb8") if k < nf - 1 else Color("#c9302c"))
+		ferry_mm.set_instance_custom_data(k, Color(0, 0, 0, 0))
 	day_n = -1
 	local_c = Vector2(INF, INF)
 
@@ -649,6 +745,19 @@ func _plan_day(i: int) -> void:
 				at = q.p
 				h += rng.randf_range(1.0, 1.4)
 			plan.append([h, "home", p.home, 0.0])
+	# a day on Toronto Island, or a flight from Billy Bishop
+	var dterm = home_p.distance_to(_P(Harbour.FERRY_TERMINAL))
+	if term_node >= 0 and summer and p.role != "driver" and rng.randf() < (.12 if dterm < 60 else (.03 if dterm < 200 else 0.0)):
+		var t1 = rng.randf_range(10.0, 13.5)
+		plan = plan.filter(func(a): return a[0] < t1 - 1.0 or a[0] > t1 + 7.0)
+		p.dock = rng.randi() % Harbour.DOCKS.size()
+		plan.append([t1, "island", term_node, 0.0])
+		plan.append([t1 + rng.randf_range(3.5, 6.0), "home", p.home, 0.0])
+	elif tun_node >= 0 and p.role in ["worker", "retiree", "uni"] and rng.randf() < (.02 if dterm < 120 else 0.0):
+		var t2 = rng.randf_range(6.0, 11.0)
+		plan = plan.filter(func(a): return a[0] < t2 - 1.0 or a[0] > t2 + 9.0)
+		plan.append([t2, "airport", tun_node, 0.0])
+		plan.append([t2 + rng.randf_range(6.0, 9.0), "home", p.home, 0.0])
 	# a day out on the water
 	if p.get("boat") and summer and rng.randf() < .35 and p.role != "driver":
 		var m = marinas[p.marina]
@@ -679,6 +788,12 @@ func _trip(i: int, a: int, b: int, kind: String) -> Array:
 	var pb: Vector2 = gpos[b]
 	var d = pa.distance_to(pb)
 	var legs = []
+	# the island and the airport: get to the ferry terminal or the tunnel, then cross
+	if kind == "island" or kind == "airport":
+		var hub: int = term_node if kind == "island" else tun_node
+		legs = _trip(i, a, hub, "work") if a != hub else []
+		legs.append_array(_harbour_out(kind, p))
+		return legs
 	# going boating: get to the marina first, then sail
 	if kind == "marina":
 		legs = _trip(i, a, b, "work")
@@ -797,11 +912,21 @@ func _depart(i: int) -> void:
 	var from: int = p.get("at_node", p.home)
 	var to: int = a[2]
 	p.step += 1
-	if to < 0 or to == from:
+	if to < 0 or (to == from and p.get("away", "") == ""):
 		return
-	var legs = _trip(i, from, to, a[1])
+	var legs = []
+	if p.get("away", "") != "":
+		# coming back from the island or the airport first
+		legs = _harbour_back(p)
+		p.away = ""
+		if to != from:
+			legs.append_array(_trip(i, from, to, a[1]))
+	else:
+		legs = _trip(i, from, to, a[1])
 	if legs.is_empty():
 		return
+	if a[1] == "island" or a[1] == "airport":
+		p.away = a[1]
 	# a car stays where it was parked: walk back to it if needed
 	if legs[0].type in ["car", "van"]:
 		pass
@@ -814,6 +939,12 @@ func _depart(i: int) -> void:
 	p.goal = a[1]
 	p.goal_node = to
 	p.dest_name = place_name(to) if a[1] != "home" else "home"
+	if a[1] == "island":
+		p.dest_name = Harbour.DOCKS[p.get("dock", 0)][3]
+		_say(i, ["Catching the ferry to the Island!", "Beach day on Toronto Island.", "Taking the kids to Centreville."][rng.randi() % 3])
+	elif a[1] == "airport":
+		p.dest_name = "Billy Bishop Airport"
+		_say(i, ["Off to Billy Bishop. Flight to Ottawa at noon.", "Walking the airport tunnel, love how close it is.", "Quick flight to Montreal today."][rng.randi() % 3])
 	p.trips += 1
 	if legs[-1].type == "boat" or a[1] == "marina":
 		_say(i, ["Heading out on the water today!", "Off to the marina. Perfect boating weather.", "Taking the boat through the locks this afternoon."][rng.randi() % 3])
@@ -864,12 +995,13 @@ func update(delta: float, cam_target: Vector3, cam_dist: float) -> void:
 			continue
 		_advance(i, p, dt)
 	_update_buses()
+	_update_ferries()
 
 
 func _advance(i: int, p: Dictionary, dt: float) -> void:
 	var L = p.legs[p.leg]
 	match L.type:
-		"walk", "bike", "car", "van", "boat":
+		"walk", "bike", "car", "van", "boat", "tunnel":
 			var speed: float = L.v
 			if L.type == "boat":
 				speed = _boat_speed(p, L, speed)
@@ -893,31 +1025,38 @@ func _advance(i: int, p: Dictionary, dt: float) -> void:
 			else:
 				person_mm.set_instance_transform(i, Transform3D(bs, pos + Vector3(0, .008, 0)))
 				p.pos = pos
-		"train", "bus":
+		"train", "bus", "ferry":
 			if p.veh < 0:
 				# waiting at the stop
 				p.wait += dt
 				var stop: Vector2 = L.stop
 				p.pos = Vector3(stop.x, .06, stop.y)
 				person_mm.set_instance_transform(i, Transform3D(Basis(), p.pos + Vector3(.03, .008, .03)))
-				var list = rails[L.route].trains if L.type == "train" else range(int(routes[L.route].n))
+				var list = rails[L.route].trains if L.type == "train" else range(int((routes if L.type == "bus" else ferries)[L.route].n))
 				for k in list:
-					var sd = train_s(k) if L.type == "train" else bus_s(L.route, k)
-					if sd[1] == L.dir and absf(sd[0] - L.s_on) < (2.5 if L.type == "train" else 1.2):
+					var sd = _veh_s(L, k)
+					if sd[1] == L.dir and absf(sd[0] - L.s_on) < (2.5 if L.type == "train" else (0.6 if L.type == "ferry" else 1.2)):
 						p.veh = k
 						person_mm.set_instance_transform(i, HIDDEN)
 						break
 				if p.wait > 240.0:
 					_next_leg(i, p)
 			else:
-				var sd2 = train_s(p.veh) if L.type == "train" else bus_s(L.route, p.veh)
-				var R = rails[L.route] if L.type == "train" else routes[L.route]
+				var sd2 = _veh_s(L, p.veh)
+				var R = rails[L.route] if L.type == "train" else (routes[L.route] if L.type == "bus" else ferries[L.route])
 				var at2 = _at(R.pts, R.cum, sd2[0])
 				p.pos = Vector3(at2[0].x, .1, at2[0].y)
 				if sd2[1] != L.dir or (sd2[0] - L.s_off) * L.dir >= -0.3:
 					p.veh = -1
 					p.wait = 0.0
 					_next_leg(i, p)
+
+
+func _veh_s(L: Dictionary, k: int) -> Array:
+	match L.type:
+		"train": return train_s(k)
+		"bus": return bus_s(L.route, k)
+	return ferry_s(L.route, k)
 
 
 func _boat_speed(p: Dictionary, L: Dictionary, v: float) -> float:
@@ -1027,8 +1166,8 @@ func describe(i: int) -> String:
 	var now = ""
 	if p.state == "move":
 		var L = p.legs[p.leg]
-		var verb = {"walk": "Walking", "bike": "Cycling", "car": "Driving", "van": "Delivering by van", "boat": "Boating", "train": "On the train", "bus": "On the bus"}.get(L.type, "Travelling")
-		if L.type in ["train", "bus"] and p.veh < 0:
+		var verb = {"ferry": "On the ferry", "tunnel": "Walking the tunnel under the Western Gap", "walk": "Walking", "bike": "Cycling", "car": "Driving", "van": "Delivering by van", "boat": "Boating", "train": "On the train", "bus": "On the bus"}.get(L.type, "Travelling")
+		if L.type in ["train", "bus", "ferry"] and p.veh < 0:
 			verb = "Waiting for the %s" % L.type
 		var to = p.dest_name if p.dest_name != "" else VERB.get(p.goal, p.goal)
 		if p.goal == "home":

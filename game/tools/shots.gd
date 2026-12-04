@@ -107,6 +107,19 @@ func _run() -> void:
 	await _shot(m, "11_follow_person")
 	c.stop_follow()
 	c.daynight = false
+	_place(m, -79.384, 43.631, 9, 15, 38, 12.0)
+	for k in 160:
+		c.ct += 0.5
+		c.citizens.update(0.5, c.target, c.dist)
+	await _wait(10)
+	await _shot(m, "14_toronto_island")
+	var st = {}
+	for p in c.citizens.people:
+		if p.state == "move":
+			for L in p.legs:
+				if L.type in ["ferry", "tunnel"]:
+					st[L.type] = st.get(L.type, 0) + 1
+	print("shot island riders ", st)
 	_place(m, -78.3005, 44.308, 5, 20, 35, 11.0)
 	await _shot(m, "12_peterborough_lift_lock")
 	_place(m, -78.4, 44.45, 120, 0, 55, 11.0)

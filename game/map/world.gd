@@ -428,6 +428,14 @@ func _draw_waterway(c: Node2D) -> void:
 				_text(c, p - Vector2(0, px(11)), String(lk[0]), 11 if big else 10, Color("#1d4f7a"))
 	if zl < 3:
 		_text(c, P(-78.6, 44.62), "Trent-Severn Waterway", 12, Color("#1d4f7a"))
+	# Toronto Island ferries and the Billy Bishop airport ferry
+	if zl >= 3:
+		var t = P(Harbour.FERRY_TERMINAL[0], Harbour.FERRY_TERMINAL[1])
+		for d in Harbour.DOCKS:
+			_dashed(c, PackedVector2Array([t, P(d[1][0], d[1][1])]), Color("#1d5fb8"), px(1.6), true, 4)
+			if zl >= 4:
+				_text(c, P(d[1][0], d[1][1]) + Vector2(0, px(10)), d[0], 10, Color("#1d4f7a"))
+		_dashed(c, PackedVector2Array([P(Harbour.TUNNEL[0][0], Harbour.TUNNEL[0][1]), P(Harbour.TUNNEL[1][0], Harbour.TUNNEL[1][1])]), Color("#5b6873"), px(2), true, 2)
 
 
 func _draw_transit(c: Node2D) -> void:

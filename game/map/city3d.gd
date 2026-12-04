@@ -156,6 +156,7 @@ func ensure_built() -> void:
 	draft_root = Node3D.new()
 	root.add_child(draft_root)
 	_waterway()
+	_harbour()
 	_growth_setup()
 	_weather_setup()
 	street = StreetLife.new()
@@ -1128,6 +1129,7 @@ func _process(delta: float) -> void:
 		tod0 = fposmod(tod - ct * 24.0 / DAY_SECONDS, 24.0)
 	_apply_daylight()
 	_update_trains()
+	_update_plane()
 	citizens.update(delta, target, dist)
 	street.update(delta, target, dist)
 	_update_weather(delta)
@@ -1663,3 +1665,133 @@ func _box(st: SurfaceTool, p: Vector2, dir: Vector2, length: float, width: float
 		st.add_vertex(lo[k]); st.add_vertex(hi[k2]); st.add_vertex(lo[k2])
 	st.add_vertex(hi[0]); st.add_vertex(hi[2]); st.add_vertex(hi[1])
 	st.add_vertex(hi[0]); st.add_vertex(hi[3]); st.add_vertex(hi[2])
+
+
+# ---------------------------------------------------------------- Toronto Island and Billy Bishop
+var plane: MeshInstance3D
+var runway = []
+
+
+func _hp(q: Array) -> Vector2:
+	return World.P(q[0], q[1])
+
+
+func _harbour() -> void:
+	var hb = Node3D.new()
+	hb.name = "Harbour"
+	root.add_child(hb)
+	var r0 = _hp(Harbour.RUNWAY[0])
+	var r1 = _hp(Harbour.RUNWAY[1])
+	runway = [r0, r1]
+	var dir = (r1 - r0).normalized()
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ribbon(st, PackedVector2Array([r0 - dir * .3, r1 + dir * .3]), .5, .028, Color(0.45, 0.5, 0.42))   # grass strip
+	ribbon(st, PackedVector2Array([r0, r1]), .3, .031, Color(0.2, 0.21, 0.23))                           # the runway
+	var L = r0.distance_to(r1)
+	var k = 0.4
+	while k < L - .4:
+		ribbon(st, PackedVector2Array([r0 + dir * k, r0 + dir * (k + .25)]), .018, .033, Color(0.95, 0.95, 0.95))
+		k += .5
+	for e in [[r0, 1.0], [r1, -1.0]]:
+		for j in 6:
+			var off = (Vector2(-dir.y, dir.x)) * (-.11 + j * .044)
+			ribbon(st, PackedVector2Array([e[0] + off + dir * e[1] * .05, e[0] + off + dir * e[1] * .3]), .02, .033, Color(0.95, 0.95, 0.95))
+	_mesh(st, _mat(), false, hb)
+	var bx = SurfaceTool.new()
+	bx.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var term = _hp(Harbour.AIR_TERMINAL)
+	_box(bx, term, dir, .7, .22, .14, .02, Color(0.78, 0.8, 0.83))                     # terminal
+	_box(bx, term + Vector2(-dir.y, dir.x) * .12, dir, .66, .03, .1, .03, Color(0.25, 0.4, 0.55))   # glass front
+	_box(bx, term + dir * .5, dir, .12, .12, .3, .02, Color(0.85, 0.86, 0.88))         # control tower
+	_box(bx, term + dir * .5, dir, .16, .16, .06, .32, Color(0.25, 0.4, 0.55))
+	for q in Harbour.TUNNEL:
+		_box(bx, _hp(q), dir, .16, .12, .1, .02, Color(0.35, 0.55, 0.7))               # tunnel pavilions
+	var fterm = _hp(Harbour.FERRY_TERMINAL)
+	_box(bx, fterm, Vector2.RIGHT, .5, .12, .06, .015, Color(0.55, 0.45, 0.35))          # ferry terminal piers
+	for d in Harbour.DOCKS:
+		_box(bx, _hp(d[1]), Vector2.RIGHT, .3, .08, .04, .015, Color(0.55, 0.45, 0.35))
+	for q in Harbour.AIR_FERRY:
+		_box(bx, _hp(q), dir, .14, .1, .04, .015, Color(0.55, 0.45, 0.35))
+	bx.generate_normals()
+	var m = _mat()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(bx, m, true, hb)
+	for lb in [["✈ Billy Bishop Toronto City Airport", term + Vector2(0, -.4), .5], ["🚶 Airport tunnel", _hp(Harbour.TUNNEL[0]) + Vector2(0, -.2), .35], ["⛴ Jack Layton Ferry Terminal", fterm + Vector2(0, -.3), .35], ["🏖 Toronto Island Park", _hp(Harbour.ISLAND_LABEL), .6]]:
+		var l3 = Label3D.new()
+		l3.text = lb[0]
+		l3.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l3.fixed_size = true
+		l3.pixel_size = 0.0008
+		l3.font_size = 22
+		l3.outline_size = 8
+		l3.modulate = Color(0.9, 0.95, 1.0)
+		l3.outline_modulate = Color(0.04, 0.08, 0.14, .85)
+		l3.position = V(lb[1], lb[2])
+		hb.add_child(l3)
+	for d in Harbour.DOCKS:
+		var l4 = Label3D.new()
+		l4.text = "⛴ " + d[0]
+		l4.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l4.fixed_size = true
+		l4.pixel_size = 0.0007
+		l4.font_size = 20
+		l4.outline_size = 8
+		l4.outline_modulate = Color(0.04, 0.08, 0.14, .85)
+		l4.position = V(_hp(d[1]), .3)
+		hb.add_child(l4)
+	plane = MeshInstance3D.new()
+	plane.mesh = VehicleMeshes.plane()
+	plane.material_override = veh_mat
+	hb.add_child(plane)
+
+
+## Planes take off and land at Billy Bishop every few minutes.
+func _update_plane() -> void:
+	if plane == null or runway.is_empty():
+		return
+	var r0: Vector2 = runway[0]
+	var r1: Vector2 = runway[1]
+	var dir = (r1 - r0).normalized()
+	var L = r0.distance_to(r1)
+	var cyc = fposmod(t_anim, 70.0)
+	var pos = Vector3.ZERO
+	var head = dir
+	var show = true
+	var term = _hp(Harbour.AIR_TERMINAL)
+	if cyc < 6.0:
+		# waiting at the terminal
+		pos = V(term + Vector2(-dir.y, dir.x) * -.25, .03)
+	elif cyc < 9.0:
+		# taxi to the west end
+		var t = (cyc - 6.0) / 3.0
+		pos = V((term + Vector2(-dir.y, dir.x) * -.25).lerp(r0, t), .03)
+		head = (r0 - term).normalized()
+	elif cyc < 24.0:
+		# take-off roll and climb out east over the harbour
+		var t2 = cyc - 9.0
+		var sdist = .5 * .12 * t2 * t2
+		var h = maxf(0.0, sdist - L * .6) * .18
+		pos = V(r0 + dir * sdist, .03 + h)
+	elif cyc < 40.0:
+		show = false
+	elif cyc < 58.0:
+		# approach from the east and land toward the west
+		var t3 = (cyc - 40.0) / 18.0
+		var far = r1 + dir * 26.0
+		var touch = r1 - dir * L * .2
+		if t3 < .75:
+			var u = t3 / .75
+			pos = V(far.lerp(touch, u), .03 + (1.0 - u) * 4.0)
+		else:
+			var u2 = (t3 - .75) / .25
+			pos = V(touch.lerp(r0 + dir * L * .25, 1.0 - pow(1.0 - u2, 2.0)), .03)
+		head = -dir
+	else:
+		var t4 = (cyc - 58.0) / 12.0
+		pos = V((r0 + dir * L * .25).lerp(term + Vector2(-dir.y, dir.x) * -.25, t4), .03)
+		head = ((term - r0)).normalized()
+	plane.visible = show
+	if show:
+		var h3 = Vector3(head.x, 0, head.y)
+		plane.transform = Transform3D(Basis.looking_at(h3, Vector3.UP) if h3.length() > .1 else Basis(), pos)

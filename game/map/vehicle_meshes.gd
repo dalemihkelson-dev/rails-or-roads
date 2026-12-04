@@ -168,3 +168,32 @@ static func _first_mesh(n: Node) -> MeshInstance3D:
 		if r:
 			return r
 	return null
+
+
+## An island ferry: a wide double-deck boat (paint takes the instance colour on the trim).
+static func ferry(w := .1, l := .26, h := .05) -> ArrayMesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(st, Vector3(0, h * .2, 0), Vector3(w, h * .4, l), Color(.95, .95, .96))
+	_box(st, Vector3(0, h * .42, 0), Vector3(w * 1.01, h * .06, l * 1.01), Color.WHITE)
+	_box(st, Vector3(0, h * .62, 0), Vector3(w * .86, h * .34, l * .8), Color(.95, .95, .96))
+	_box(st, Vector3(0, h * .64, 0), Vector3(w * .88, h * .14, l * .76), GLASS, 3.0)
+	_box(st, Vector3(0, h * .86, -l * .2), Vector3(w * .4, h * .16, l * .16), Color.WHITE)
+	return _finish(st)
+
+
+## A small twin-turboprop airliner, about 0.24 long; faces -Z.
+static func plane(l := .24) -> ArrayMesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w = l * .11
+	_box(st, Vector3(0, w * .5, 0), Vector3(w, w, l), Color(.96, .96, .97))                          # fuselage
+	_box(st, Vector3(0, w * .5, -l * .5 - .004), Vector3(w * .7, w * .7, .008), Color(.96, .96, .97))
+	_box(st, Vector3(0, w * .85, -l * .02), Vector3(l * .95, w * .12, l * .1), Color(.9, .9, .92))   # high wing
+	_box(st, Vector3(0, w * 1.3, l * .44), Vector3(w * .12, w * 1.2, l * .12), Color.WHITE)          # tail fin (paint)
+	_box(st, Vector3(0, w * 1.85, l * .47), Vector3(l * .34, w * .1, l * .08), Color.WHITE)          # T-tail
+	for sx in [-1.0, 1.0]:
+		_box(st, Vector3(sx * l * .2, w * .65, -l * .08), Vector3(w * .45, w * .45, l * .2), Color(.85, .85, .88))  # engines
+	_box(st, Vector3(0, w * .55, -l * .3), Vector3(w * 1.02, w * .18, l * .18), GLASS, 3.0)
+	_box(st, Vector3(0, w * .4, -l * .52), Vector3(w * .3, w * .1, .004), Color(1, .97, .9), 1.0)
+	return _finish(st)
