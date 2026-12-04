@@ -992,10 +992,10 @@ func aiTurn(y: int) -> void:
 		for s in st.city:
 			s.due = true
 	for ci in st.city.size():
-		ruleCity(ci, y, bool(st.city[ci].due))
-	ruleProv(bool(st.prov.due))
-	ruleFed(bool(st.fed.due))
-	ruleMx(bool(st.mx.due))
+		ruleCity(ci, y, JS.truthy(st.city[ci].due))
+	ruleProv(JS.truthy(st.prov.due))
+	ruleFed(JS.truthy(st.fed.due))
+	ruleMx(JS.truthy(st.mx.due))
 	# (Live Claude players are a browser-only feature; built-in personalities play here.)
 	for s in st.city:
 		s.due = false
@@ -1947,7 +1947,7 @@ func newAgent(r: JS.Rng, opt: Dictionary = {}) -> Dictionary:
 			ws.append(st.z[j].jobs * exp(-DIST[h][j] / 14.0) * (2.0 if h == j else 1.0))
 		w = pickW(r, ws)
 	var a = {"id": st.agN, "n": FN[int(floor(r.n() * FN.size()))] + " " + LN[int(floor(r.n() * LN.size()))], "age": age, "h": h, "w": w, "kids": age > 28 and age < 55 and r.n() < .45,
-		"t": {"car": r.n(), "green": r.n(), "thrift": r.n(), "habit": .3 + r.n() * .7, "odd": r.n()}, "bad": {"car": 0, "transit": 0}, "mode": "car", "cars": 0, "log": [], "since": st.year, "newc": bool(opt.get("newc", false)), "bk0": st.z[h].bike, "ev": false}
+		"t": {"car": r.n(), "green": r.n(), "thrift": r.n(), "habit": .3 + r.n() * .7, "odd": r.n()}, "bad": {"car": 0, "transit": 0}, "mode": "car", "cars": 0, "log": [], "since": st.year, "newc": JS.truthy(opt.get("newc", false)), "bk0": st.z[h].bike, "ev": false}
 	st.agN += 1
 	a.mode = "none" if w == null else agentChoose(a, true)
 	a.cars = (2 if a.kids else 1) if a.mode == "car" else (1 if a.t.car > .6 else 0)

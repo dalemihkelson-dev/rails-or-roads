@@ -592,7 +592,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	_slider(fs, "go", "GO train frequency", 60, 160, 5, func(x): return "%d%%" % roundi(x), "Of 2026 GO service. Each 10% costs about $0.1B a year to run.")
 	var integ = CheckBox.new()
 	integ.text = "Full fare integration (one fare across TTC, GO and 905 systems)"
-	integ.button_pressed = bool(p.integ)
+	integ.button_pressed = JS.truthy(p.integ)
 	integ.toggled.connect(func(on): sim.st.pol.integ = 1 if on else 0; debounce = .1)
 	fs.add_child(integ)
 	v.add_child(UI.card(fs))
@@ -608,7 +608,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	var f: Dictionary = st.last.fin
 	var pain = sim.painOf()
 	for t in tl:
-		_slider(rt, t[0], t[1], t[2], t[3], t[4], t[5], "≈ %s/yr · approval −%s" % [UI.money(f.tools.get(t[0], 0.0)), JS.fixed_str(pain.get(t[0], 0.0), 1)], bool(bans.get(t[0])) and not st.sandbox)
+		_slider(rt, t[0], t[1], t[2], t[3], t[4], t[5], "≈ %s/yr · approval −%s" % [UI.money(f.tools.get(t[0], 0.0)), JS.fixed_str(pain.get(t[0], 0.0), 1)], JS.truthy(bans.get(t[0])) and not st.sandbox)
 	v.add_child(UI.card(rt))
 	var bo = UI.section("Borrowing")
 	_slider(bo, "borrow", "New borrowing", 0, 8, .25, func(x): return "$%sB/yr" % JS.fixed_str(x, 2), "Debt %s at %s%%. Rates rise above 4× revenue; lenders stop at 7×." % [UI.money(st.debt), JS.fixed_str(f.rate * 100, 1)])
@@ -616,7 +616,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	var gs = UI.section("Game settings")
 	var ap = CheckBox.new()
 	ap.text = "Pause automatically for elections, openings and big news"
-	ap.button_pressed = bool(st.autoPause)
+	ap.button_pressed = JS.truthy(st.autoPause)
 	ap.toggled.connect(func(on): sim.st.autoPause = on)
 	gs.add_child(ap)
 	gs.add_child(UI.note("Seed %d · scenario: %s · ends in %d" % [st.seed, sim.SCN[st.get("scn", "free")].label, st.horizon]))

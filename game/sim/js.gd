@@ -199,3 +199,14 @@ class Rng:
 		var t = JS.imul(a ^ (JS.u32(a) >> 15), 1 | a)
 		t = JS.i32(JS.i32(t + JS.imul(t ^ (JS.u32(t) >> 7), 61 | t)) ^ t)
 		return float(JS.u32(t ^ (JS.u32(t) >> 14))) / 4294967296.0
+
+
+## JavaScript truthiness (null, false, 0, NaN and "" are false).
+static func truthy(v) -> bool:
+	match typeof(v):
+		TYPE_NIL: return false
+		TYPE_BOOL: return v
+		TYPE_INT: return v != 0
+		TYPE_FLOAT: return v != 0.0 and not is_nan(v)
+		TYPE_STRING, TYPE_STRING_NAME: return v != ""
+	return true
