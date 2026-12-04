@@ -460,7 +460,11 @@ func _mm(mesh: Mesh, own_mat := true) -> MultiMesh:
 
 
 # ================================================================ rail lines (from the 3D city's trains)
+var rails_gen = 0                      # bumps whenever lines are rebuilt; older train legs are dropped
+
+
 func set_rails() -> void:
+	rails_gen += 1
 	rails = []
 	var by = {}
 	for k in city.trains.size():
@@ -476,6 +480,8 @@ func set_rails() -> void:
 
 ## Where train k is along its line, and which way it is going.
 func train_s(k: int) -> Array:
+	if k < 0 or k >= city.trains.size():
+		return [0.0, 0.0]
 	var t = city.trains[k]
 	var u: float = t.u + city.ct * (t.speed * city.SPU) / t.len
 	var f = fposmod(u, 2.0)
@@ -874,7 +880,7 @@ func rider_on(line_name: String) -> int:
 		if p.state != "move" or p.leg >= p.legs.size():
 			continue
 		var L = p.legs[p.leg]
-		if L.type == "train" and rails[L.route].name == line_name:
+		if L.type == "train" and int(L.get("gen", -1)) == rails_gen and rails[L.route].name == line_name:
 			if p.veh >= 0:
 				return i
 			waiting = i
@@ -929,7 +935,7 @@ func _transit_legs(a: int, b: int) -> Array:
 	var w1 = path(a, na) if na >= 0 else PackedVector2Array([pa, t[4]])
 	w1.append(t[4])
 	legs.append(_leg("walk", w1, 5.0, .052))
-	legs.append({"type": t[0], "route": t[1], "s_on": t[2], "s_off": t[3], "dir": signf(t[3] - t[2]), "len": 0.0, "stop": t[4]})
+	legs.append({"type": t[0], "route": t[1], "s_on": t[2], "s_off": t[3], "dir": signf(t[3] - t[2]), "len": 0.0, "stop": t[4], "gen": rails_gen})
 	var w2 = PackedVector2Array([t[5]])
 	w2.append_array(path(nb, b) if nb >= 0 else PackedVector2Array([pb]))
 	legs.append(_leg("walk", w2, 5.0, .052))
@@ -1084,6 +1090,12 @@ func _advance(i: int, p: Dictionary, dt: float) -> void:
 				person_mm.set_instance_transform(i, Transform3D(bs, pos + Vector3(0, .008, 0)))
 				p.pos = pos
 		"train", "bus", "ferry":
+			if L.type == "train" and int(L.get("gen", rails_gen)) != rails_gen:
+				# the lines were rebuilt (a new one opened): this ride no longer exists, walk on
+				p.veh = -1
+				p.wait = 0.0
+				_next_leg(i, p)
+				return
 			if p.veh < 0:
 				# waiting at the stop
 				p.wait += dt
