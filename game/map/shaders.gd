@@ -21,8 +21,8 @@ void fragment() {
 	// vertex colours are written in sRGB
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	// a little grime and variation, and darker where walls meet the ground
-	float grain = h21(floor(wpos.xz * 40.0) + floor(wpos.y * 60.0));
-	base *= 0.94 + 0.08 * grain;
+	// a soft vertical gradient: a touch darker low down, lighter near the top
+	base *= 0.92 + 0.1 * smoothstep(0.0, 1.5, wpos.y);
 	ALBEDO = base;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.3;
@@ -48,7 +48,7 @@ void fragment() {
 		EMISSION = warm * lit * (shop ? 3.0 : 2.4);
 	} else if (wnrm.y > 0.5) {
 		// roofs: gravel, darker edges, a few rooftop lights at night
-		ALBEDO = base * (0.8 + 0.2 * h21(floor(wpos.xz * 90.0)));
+		ALBEDO = base;
 		ROUGHNESS = 0.95;
 		EMISSION = vec3(1.0, 0.3, 0.2) * night * step(0.995, h21(floor(wpos.xz * 30.0))) * 4.0;
 	}

@@ -247,6 +247,10 @@ func _top_bar() -> Control:
 		speed_btns.append(b)
 		sp.add_child(b)
 	h.add_child(sp)
+	undo_btn = UI.button("↶ Undo", _undo)
+	undo_btn.disabled = true
+	undo_btn.tooltip_text = "Undo your last choice this year (Ctrl+Z). To go back further, use Load or go back in time."
+	h.add_child(undo_btn)
 	h.add_child(UI.button("Next year ▸", func(): _advance(1)))
 	h.add_child(UI.button("+10 years", func(): _advance(10)))
 	var ab = UI.button("🧑‍💼 Advisors", _advisors_dialog)
@@ -460,6 +464,7 @@ func _process(delta: float) -> void:
 			day_acc -= 1
 			sim.st.clock.day += 1
 			_day_weather()
+			_festival_day()
 			if sim.st.clock.day >= 365:
 				sim.st.clock.day = 0
 				_year_tick()
@@ -500,6 +505,7 @@ func _year_tick() -> void:
 func _do_step(last: bool) -> bool:
 	if sim.st.over:
 		return false
+	_undo_clear()
 	stepping = true
 	sim.st.alert = null
 	sim.step()
@@ -594,6 +600,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _modal_open():
 			return
 		match e.keycode:
+			KEY_Z:
+				if e.ctrl_pressed:
+					_undo()
 			KEY_SPACE:
 				set_speed(0 if speed > 0 else last_speed)
 			KEY_N:
@@ -725,6 +734,7 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 	s.step = stp
 	s.value = sim.st.pol[key]
 	s.editable = not blocked
+	s.drag_started.connect(func(): _undo_push(label))
 	s.value_changed.connect(func(x):
 		sim.st.pol[key] = x
 		val.text = fmt.call(x)
@@ -743,6 +753,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 		s0.add_child(UI.button("End-of-game summary", _report))
 		v.add_child(UI.card(s0))
 	_role_card(v)
+	_whats_on(v)
 	_chal_card(v)
 	# ambition
 	sim.v5Ensure()
@@ -815,7 +826,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	var integ = CheckBox.new()
 	integ.text = "Full fare integration (one fare across TTC, GO and 905 systems)"
 	integ.button_pressed = JS.truthy(p.integ)
-	integ.toggled.connect(func(on): sim.st.pol.integ = 1 if on else 0; debounce = .1)
+	integ.toggled.connect(func(on): _undo_push("Fare integration"); sim.st.pol.integ = 1 if on else 0; debounce = .1)
 	fs.add_child(integ)
 	v.add_child(UI.card(fs))
 	var evs = UI.section("Electric vehicles")
@@ -860,6 +871,7 @@ func _dslider(parent: Control, d: Dictionary, key: String, label: String, lo: fl
 	sl.max_value = hi
 	sl.step = stp
 	sl.value = float(d[key])
+	sl.drag_started.connect(func(): _undo_push(label))
 	sl.value_changed.connect(func(x):
 		d[key] = x
 		val.text = fmt.call(x)
@@ -910,8 +922,8 @@ func _mayor_levers(v: VBoxContainer) -> void:
 	v.add_child(UI.card(sec))
 	var ideas = UI.section("New ideas for your city")
 	var h = HBoxContainer.new()
-	h.add_child(UI.button("💡 Propose a transit project", func(): sim.propose_own("t"); render(); tabs.current_tab = 1))
-	h.add_child(UI.button("💡 Propose a road project", func(): sim.propose_own("r"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 Propose a transit project", func(): _undo_push("Proposal"); sim.propose_own("t"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 Propose a road project", func(): _undo_push("Proposal"); sim.propose_own("r"); render(); tabs.current_tab = 1))
 	ideas.add_child(h)
 	ideas.add_child(UI.note("Fund your city's projects from the Projects tab. Regional lines are up to the Transportation Authority."))
 	v.add_child(UI.card(ideas))
@@ -928,6 +940,7 @@ func _premier_levers(v: VBoxContainer) -> void:
 		cb.text = t[1]
 		cb.button_pressed = not JS.truthy(st.prov.bans.get(t[0]))
 		cb.toggled.connect(func(on):
+			_undo_push(t[1])
 			if on:
 				st.prov.bans.erase(t[0])
 			else:
@@ -937,8 +950,8 @@ func _premier_levers(v: VBoxContainer) -> void:
 	sec.add_child(fl)
 	sec.add_child(UI.note("Allowing a tool doesn't switch it on. It lets the Revenue tools below be used. Voters notice either way."))
 	var h = HBoxContainer.new()
-	h.add_child(UI.button("💡 New Metrolinx project", func(): sim.propose_own("t"); render(); tabs.current_tab = 1))
-	h.add_child(UI.button("💡 New highway project", func(): sim.propose_own("r"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 New Metrolinx project", func(): _undo_push("Proposal"); sim.propose_own("t"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 New highway project", func(): _undo_push("Proposal"); sim.propose_own("r"); render(); tabs.current_tab = 1))
 	sec.add_child(h)
 	v.add_child(UI.card(sec))
 
@@ -1038,7 +1051,7 @@ func _proj_card(p: Dictionary) -> Control:
 		if srcs.size():
 			var hb = HBoxContainer.new()
 			for src in srcs:
-				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): sim.startProject(p.id, src[0]); render()))
+				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): _undo_push("Fund " + p.name); sim.startProject(p.id, src[0]); render()))
 			v.add_child(hb)
 		else:
 			meta.append("Not your call: %s decides" % sim.byName(p.by))
@@ -1499,6 +1512,43 @@ func _feedback_tick(dt: float) -> void:
 		_feedback_dialog()
 
 
+# ---------------------------------------------------------------- undo
+## Cheap undo for choices made this year: lines, funding, sliders, allowed tools.
+## Each step is a snapshot of the game; the stack clears when a year is played.
+var undo_stack = []
+var undo_btn: Button
+
+
+func _undo_push(label: String) -> void:
+	undo_stack.append({"label": label, "s": JSON.stringify(sim.save_data())})
+	if undo_stack.size() > 15:
+		undo_stack.pop_front()
+	_undo_ui()
+
+
+func _undo() -> void:
+	if undo_stack.is_empty() or stepping:
+		return
+	var u = undo_stack.pop_back()
+	sim.load_data(JSON.parse_string(u.s))
+	_save()
+	render()
+	_toast("↶ Undid: %s" % u.label)
+	_undo_ui()
+
+
+func _undo_clear() -> void:
+	undo_stack.clear()
+	_undo_ui()
+
+
+func _undo_ui() -> void:
+	if undo_btn == null:
+		return
+	undo_btn.disabled = undo_stack.is_empty()
+	undo_btn.text = "↶ Undo" if undo_stack.is_empty() else "↶ Undo: %s" % String(undo_stack[-1].label).left(24)
+
+
 func _seen_welcome() -> void:
 	var f = FileAccess.open("user://seen-welcome", FileAccess.WRITE)
 	if f:
@@ -1570,6 +1620,7 @@ func _new_game_dialog() -> void:
 		rl.stakes = lens[yrs.selected][1]
 		sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 		_clear_rollback()
+		_undo_clear()
 		_close_modal()
 		_save()
 		set_speed(0)
@@ -1887,6 +1938,7 @@ func _draw_panel() -> void:
 
 func _draw_finish(build: bool) -> void:
 	var name: String = (draft_line.name if draft_line.name != "" else _auto_name()).strip_edges()
+	_undo_push(name)
 	var id = sim.addCustomLine(draft_line.type, draft_line.pts, name, draft_line.color, build)
 	sim.v6Ensure()
 	if draft_line.fc:
@@ -2100,6 +2152,7 @@ func _toggle_3d() -> void:
 		await get_tree().process_frame
 		city3d.ensure_built()
 		city3d.refresh()
+		city3d.festival_update(int(sim.st.clock.day))
 		# start over the spot the 2D map was showing
 		var c: Vector2 = map.cam.position
 		city3d.focus(c, clampf(700.0 / map.cam.zoom.x, 3, 900))
@@ -2558,6 +2611,44 @@ func _chatter() -> void:
 		var opts: Array = CHATTER.get(a.mode, CHATTER.car)
 		txt = opts[randi() % opts.size()]
 	city3d.say(int(a.h), "%s: %s" % [a.n.split(" ")[0], txt])
+
+
+## Festivals: put them up in 3D, send people, and say when one starts.
+func _festival_day() -> void:
+	if not city3d.built:
+		return
+	var started = city3d.festival_update(int(sim.st.clock.day))
+	if speed <= 3:
+		for f in started:
+			_toast("%s %s starts today: %s, %s." % [Festivals.ICON.get(f[6], "🎉"), f[1], f[2], Festivals.date_text(f)])
+
+
+## The next few weeks of festivals, with a button to go and look.
+func _whats_on(v: VBoxContainer) -> void:
+	var sec = UI.section("📅 What's on")
+	var list = Festivals.upcoming(int(sim.st.clock.day), 45)
+	if list.is_empty():
+		sec.add_child(UI.note("Nothing big in the next few weeks."))
+	for e in list.slice(0, 5):
+		var f: Array = e[1]
+		var row = HBoxContainer.new()
+		var txt = "%s %s · %s · %s" % [Festivals.ICON.get(f[6], "🎉"), f[1], f[2], "on now" if e[0] == 0 else Festivals.date_text(f)]
+		var lb = UI.label(txt, 14, UI.GOOD if e[0] == 0 else UI.INK, true)
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lb)
+		row.add_child(UI.button("Go", _go_festival.bind(f)))
+		sec.add_child(row)
+	sec.add_child(UI.note("Dates are approximate. Festivals change where people go, not the yearly numbers."))
+	v.add_child(UI.card(sec))
+
+
+func _go_festival(f: Array) -> void:
+	if not city3d.visible:
+		await _toggle_3d()
+	city3d.focus(map.world.P(f[3][0], f[3][1]), 7.0)
+	var i = city3d.citizens.festgoer(f[1])
+	if i >= 0:
+		city3d.follow_citizen(i)
 
 
 func _day_weather() -> void:

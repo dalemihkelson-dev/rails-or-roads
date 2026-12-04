@@ -139,6 +139,16 @@ func _run() -> void:
 	c._update_rider_labels()
 	await _wait(5)
 	await _shot(m, "16_rider_counts")
+	c.fest_day = -1
+	c.festival_update(244)
+	_place(m, -79.795, 43.322, 4, 30, 38, 19.5)
+	c.daynight = true
+	c.tod0 = 20.5
+	c.ct = 0.0
+	c.tod = 20.5
+	await _wait(10)
+	await _shot(m, "17_ribfest_night")
+	c.daynight = false
 	_place(m, -78.3005, 44.308, 5, 20, 35, 11.0)
 	await _shot(m, "12_peterborough_lift_lock")
 	_place(m, -78.4, 44.45, 120, 0, 55, 11.0)

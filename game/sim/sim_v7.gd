@@ -273,3 +273,22 @@ func unlocked(what: String) -> bool:
 		"trends": return pilot_open or yrs >= 2
 		"ledger": return yrs >= 3
 	return true
+
+
+# ================================================================ festivals in the numbers
+## Regional festivals (desktop only, since the browser version is frozen) add
+## weekend crowds: busier roads around them and fuller trains if transit serves them.
+const FestivalsList := preload("res://map/festivals.gd")
+const SIM_FEST_SKIP := ["cne", "caribana", "pride"]   # already in the core calendar
+
+
+func dayFx(day: Dictionary) -> Dictionary:
+	var k = super(day)
+	if not stakes():
+		return k
+	for f in FestivalsList.active(int(day.get("d", 0))):
+		if f[0] in SIM_FEST_SKIP:
+			continue
+		k.dem += .012
+		k.tcap -= .01
+	return k

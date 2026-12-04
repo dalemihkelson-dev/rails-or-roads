@@ -191,6 +191,17 @@ func _run() -> void:
 	print("smoke: places seen ", m.place_seen)
 	m._feedback_dialog()
 	m._close_modal()
+	# festivals: Kempenfest in Barrie
+	m.city3d.fest_day = -1
+	var started = m.city3d.festival_update(213)
+	print("smoke: festivals on Aug 2 ", started.map(func(f): return f[1]), " goers planned ", m.city3d.citizens.people.filter(func(p): return p.get("fest", "") != "").size())
+	m._whats_on(VBoxContainer.new())
+	# undo: fund something, undo it
+	var before_n = m.sim.st.proj.values().filter(func(x): return x.status == "building").size()
+	m._undo_push("test")
+	m.sim.st.pol.fare = 2.0
+	m._undo()
+	print("smoke: undo fare back to ", m.sim.st.pol.fare, " building ", before_n, " -> ", m.sim.st.proj.values().filter(func(x): return x.status == "building").size())
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

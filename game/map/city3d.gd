@@ -159,6 +159,8 @@ func ensure_built() -> void:
 	_harbour()
 	policy_root = Node3D.new()
 	root.add_child(policy_root)
+	fest_root = Node3D.new()
+	root.add_child(fest_root)
 	rider_root = Node3D.new()
 	root.add_child(rider_root)
 	_growth_setup()
@@ -563,7 +565,7 @@ func _buildings() -> void:
 			c /= pts.size()
 			var span = sqrt(absf(_area(pts)))
 			var dir = (pts[1] - pts[0]).normalized()
-			_box(st, c, dir, span * .35, span * .3, h * (.04 if tall else .08) + .004, h, roof.lerp(Color(0.6, 0.62, 0.64), .5))
+			_box(st, c, dir, span * .22, span * .18, minf(h * (.03 if tall else .05) + .004, .03), h, roof.lerp(Color(0.72, 0.73, 0.74), .6))
 			if tall and r.randf() < .5:
 				_box(st, c + dir * span * .22, dir, span * .15, span * .15, h * .07, h, Color(0.5, 0.52, 0.55))
 	_mesh(st, bld_mat, true)
@@ -1819,6 +1821,101 @@ func _box(st: SurfaceTool, p: Vector2, dir: Vector2, length: float, width: float
 		st.add_vertex(lo[k]); st.add_vertex(hi[k2]); st.add_vertex(lo[k2])
 	st.add_vertex(hi[0]); st.add_vertex(hi[2]); st.add_vertex(hi[1])
 	st.add_vertex(hi[0]); st.add_vertex(hi[3]); st.add_vertex(hi[2])
+
+
+# ---------------------------------------------------------------- festivals
+var fest_root: Node3D
+var fest_nodes = {}      # festival id -> Node3D of tents, lights, crowd and sign
+var fest_day = -1
+const FEST_COLS := {"ribs": [Color("#c0392b"), Color("#f2f2f2"), Color("#e67e22")], "music": [Color("#8e44ad"), Color("#2c3e50"), Color("#f1c40f")], "fair": [Color("#e74c3c"), Color("#f1c40f"), Color("#3498db"), Color("#ffffff")], "food": [Color("#7d3c98"), Color("#f5f5dc"), Color("#27ae60")], "culture": [Color("#f39c12"), Color("#16a085"), Color("#e91e63")], "lights": [Color("#00e5ff"), Color("#ff4081"), Color("#ffea00")]}
+
+
+## Put up today's festivals and take down the ones that ended. Returns the ones that started today.
+func festival_update(day: int) -> Array:
+	if not built or day == fest_day:
+		return []
+	fest_day = day
+	var on = Festivals.active(day)
+	var ids = {}
+	var started = []
+	for f in on:
+		ids[f[0]] = true
+		if not fest_nodes.has(f[0]):
+			fest_nodes[f[0]] = _fest_site(f)
+			started.append(f)
+	for id in fest_nodes.keys():
+		if not ids.has(id):
+			fest_nodes[id].queue_free()
+			fest_nodes.erase(id)
+	citizens.set_festivals(on)
+	return started
+
+
+func _fest_site(f: Array) -> Node3D:
+	var n = Node3D.new()
+	fest_root.add_child(n)
+	var c = World.P(f[3][0], f[3][1])
+	var cols: Array = FEST_COLS.get(f[6], FEST_COLS.fair)
+	var r = RandomNumberGenerator.new()
+	r.seed = hash(f[0])
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glow = SurfaceTool.new()
+	glow.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# tents in two rings, a stage, and strings of lights between the tents
+	var tents = []
+	for k in 18:
+		var a = k * TAU / 12.0 + r.randf() * .2
+		var rad = .55 if k < 12 else .3
+		var p = c + Vector2(cos(a), sin(a)) * rad * r.randf_range(.85, 1.15)
+		var dir = Vector2(cos(a + PI / 2), sin(a + PI / 2))
+		var col: Color = cols[k % cols.size()]
+		_box(st, p, dir, .09, .07, .045, .03, Color(0.95, 0.95, 0.93))
+		_box(st, p, dir, .1, .08, .018, .075, col)
+		_box(st, p, dir, .06, .05, .014, .093, col.lightened(.2))
+		tents.append(p)
+	_box(st, c + Vector2(0, -.12), Vector2.RIGHT, .26, .14, .03, .03, Color(0.2, 0.2, 0.22))
+	for k in tents.size():
+		var a: Vector2 = tents[k]
+		var b: Vector2 = tents[(k + 1) % tents.size()]
+		for j in 6:
+			var q = a.lerp(b, (j + .5) / 6.0)
+			var sag = sin((j + .5) / 6.0 * PI) * .012
+			_box(glow, q, Vector2.RIGHT, .008, .008, .008, .115 - sag, cols[j % cols.size()].lightened(.4))
+	if f[6] == "lights":
+		for k in 10:
+			var q2 = c + Vector2(r.randf_range(-.8, .8), r.randf_range(-.8, .8))
+			_box(glow, q2, Vector2.RIGHT, .02, .02, 2.5, .03, cols[k % cols.size()])
+	st.generate_normals()
+	_mesh(st, _mat(), true, n)
+	var gm = _mat(Color(2.2, 2.2, 2.2), true, true)
+	_mesh(glow, gm, false, n)
+	# the crowd
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var cap = CapsuleMesh.new()
+	cap.radius = .007
+	cap.height = .03
+	cap.radial_segments = 6
+	cap.rings = 1
+	mm.mesh = cap
+	mm.instance_count = 160
+	for k in 160:
+		var a2 = r.randf() * TAU
+		var d2 = sqrt(r.randf()) * .5
+		mm.set_instance_transform(k, Transform3D(Basis(), V(c + Vector2(cos(a2), sin(a2)) * d2, .062)))
+		mm.set_instance_color(k, Color.from_hsv(r.randf(), r.randf_range(.3, .8), r.randf_range(.4, .95)))
+	var mmi = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _mat()
+	mmi.visibility_range_end = 60.0
+	n.add_child(mmi)
+	var lb = _sign_label("%s %s" % [Festivals.ICON.get(f[6], "🎉"), f[1]], Color(1, .9, .5))
+	lb.font_size = 26
+	lb.position = V(c, 1.1)
+	n.add_child(lb)
+	return n
 
 
 # ---------------------------------------------------------------- policies you can see on the street

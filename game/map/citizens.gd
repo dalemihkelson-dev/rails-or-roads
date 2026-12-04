@@ -34,6 +34,7 @@ var ferries: Array = []                # island and airport ferries: {pts, cum, 
 var ferry_mm: MultiMesh
 var term_node = -1                     # Jack Layton Ferry Terminal on the street network
 var tun_node = -1                      # the mainland end of the airport tunnel
+var fests: Array = []                  # festivals on today: {f (Festivals.LIST row), node, p}
 var rails: Array = []                  # rail lines from the 3D city: {name, pts, cum, len, trains: [indices]}
 
 # ---------------------------------------------------------------- people
@@ -65,8 +66,8 @@ const SHOW_DIST := 260.0
 var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
 
 const JOBS := ["nurse", "teacher", "software developer", "electrician", "barista", "accountant", "construction worker", "retail clerk", "chef", "paramedic", "lawyer", "plumber", "graphic designer", "bus driver", "engineer", "pharmacist", "carpenter", "dental hygienist", "warehouse associate", "real estate agent", "line cook", "mechanic", "student", "bank teller", "social worker"]
-const ICON := {"island": "🏖", "airport": "✈", "home": "🏠", "work": "💼", "school": "🎓", "uni": "🎓", "shop": "🛒", "grocer": "🥖", "cafe": "☕", "gym": "🏋", "cinema": "🎬", "restaurant": "🍜", "clinic": "➕", "park": "🌳", "library": "📚", "marina": "⚓", "boat": "⛵", "deliver": "📦"}
-const VERB := {"island": "Toronto Island", "airport": "Billy Bishop Airport", "home": "home", "work": "work", "school": "school", "uni": "class", "shop": "the shops", "grocer": "the grocery store", "cafe": "a café", "gym": "the gym", "cinema": "the movies", "restaurant": "dinner out", "clinic": "a clinic appointment", "park": "the park", "library": "the library", "marina": "the marina", "deliver": "a delivery"}
+const ICON := {"fest": "🎉", "island": "🏖", "airport": "✈", "home": "🏠", "work": "💼", "school": "🎓", "uni": "🎓", "shop": "🛒", "grocer": "🥖", "cafe": "☕", "gym": "🏋", "cinema": "🎬", "restaurant": "🍜", "clinic": "➕", "park": "🌳", "library": "📚", "marina": "⚓", "boat": "⛵", "deliver": "📦"}
+const VERB := {"fest": "a festival", "island": "Toronto Island", "airport": "Billy Bishop Airport", "home": "home", "work": "work", "school": "school", "uni": "class", "shop": "the shops", "grocer": "the grocery store", "cafe": "a café", "gym": "the gym", "cinema": "the movies", "restaurant": "dinner out", "clinic": "a clinic appointment", "park": "the park", "library": "the library", "marina": "the marina", "deliver": "a delivery"}
 const MODE_ICON := {"ferry": "⛴", "tunnel": "🚶", "walk": "🚶", "bike": "🚲", "car": "🚗", "bus": "🚌", "train": "🚆", "boat": "⛵", "van": "🚚"}
 
 
@@ -770,6 +771,18 @@ func _plan_day(i: int) -> void:
 		plan = plan.filter(func(a): return a[0] < t2 - 1.0 or a[0] > t2 + 9.0)
 		plan.append([t2, "airport", tun_node, 0.0])
 		plan.append([t2 + rng.randf_range(6.0, 9.0), "home", p.home, 0.0])
+	# a festival nearby: lots of people go, mostly in the afternoon and evening
+	for fe in fests:
+		var dfe = home_p.distance_to(fe.p)
+		var pull = .22 if dfe < 25 else (.08 if dfe < 80 else (.015 if dfe < 200 else 0.0))
+		if p.role != "driver" and rng.randf() < pull:
+			var tf = rng.randf_range(11.0, 19.0) if p.role != "worker" else rng.randf_range(17.5, 19.5)
+			plan = plan.filter(func(a): return a[0] < tf - 1.0 or a[0] > tf + 5.0)
+			p.fest = fe.f[1]
+			p.fest_line = fe.f[7][rng.randi() % fe.f[7].size()]
+			plan.append([tf, "fest", fe.node, 0.0])
+			plan.append([tf + rng.randf_range(2.0, 4.5), "home", p.home, 0.0])
+			break
 	# a day out on the water
 	if p.get("boat") and summer and rng.randf() < .35 and p.role != "driver":
 		var m = marinas[p.marina]
@@ -870,6 +883,32 @@ func in_cordon(p: Vector2) -> bool:
 	var a = World.P(CORDON[0], CORDON[3])
 	var b = World.P(CORDON[2], CORDON[1])
 	return p.x >= a.x and p.x <= b.x and p.y >= a.y and p.y <= b.y
+
+
+## Today's festivals (called when the day changes).
+func set_festivals(list: Array) -> void:
+	fests = []
+	for f in list:
+		var pt = World.P(f[3][0], f[3][1])
+		var nd = nearest_node(pt, 30.0)
+		if nd >= 0:
+			fests.append({"f": f, "node": nd, "p": pt})
+	# people who are home right now rethink their day so they can go
+	for i in people.size():
+		if people[i].state != "move":
+			_plan_day(i)
+
+
+## Someone at or heading to this festival, or -1.
+func festgoer(fname: String) -> int:
+	var best = -1
+	for i in people.size():
+		var p = people[i]
+		if p.get("fest", "") == fname and p.get("goal", "") == "fest":
+			if p.state == "move":
+				return i
+			best = i
+	return best
 
 
 ## Someone riding (or waiting for) a train on this line, or -1.
@@ -1001,6 +1040,9 @@ func _depart(i: int) -> void:
 	p.goal = a[1]
 	p.goal_node = to
 	p.dest_name = place_name(to) if a[1] != "home" else "home"
+	if a[1] == "fest":
+		p.dest_name = p.get("fest", "the festival")
+		_say(i, p.get("fest_line", "Off to the festival!"))
 	if a[1] == "island":
 		p.dest_name = Harbour.DOCKS[p.get("dock", 0)][3]
 		_say(i, ["Catching the ferry to the Island!", "Beach day on Toronto Island.", "Taking the kids to Centreville."][rng.randi() % 3])

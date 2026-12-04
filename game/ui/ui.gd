@@ -118,7 +118,66 @@ static func label(text: String, size := 15, color := INK, wrap := false) -> Labe
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 120
+	_explain(l, text)
 	return l
+
+
+## Plain-language meanings of the jargon the game uses. Any label or button that
+## mentions one gets a tooltip; short ones also get a small ⓘ so people know to hover.
+const GLOSSARY := [
+	["levy", "levy", "A tax added on top of something, here usually property tax, set aside to pay for transit or roads."],
+	["BRT", "BRT", "Bus rapid transit: buses in their own lanes or busway, with stations and few stops, so they run fast like a train but cost much less."],
+	["LRT", "LRT", "Light rail transit: modern streetcars on their own tracks, faster than a bus, cheaper than a subway."],
+	["modal split", "modal split", "How trips are divided between ways of travelling: car, transit, walking and cycling."],
+	["transit share", "transit share", "The share of all trips taken by bus, streetcar or train."],
+	["GO", "GO", "GO Transit: the regional trains and buses run by Metrolinx, linking the GTA's cities and towns."],
+	["UP Express", "UP Express", "The airport train between Union Station and Pearson Airport."],
+	["Metrolinx", "Metrolinx", "The Ontario government agency that plans and runs regional transit, including GO and the new LRT and subway projects."],
+	["Queen's Park", "Queen's Park", "Ontario's government (named after the park its legislature sits in)."],
+	["rush-hour delay", "rush-hour delay", "How much longer a drive takes at rush hour than on an empty road. +30% means a 30-minute trip takes 39."],
+	["opex", "opex", "Operating cost: the yearly bill to run something (drivers, power, repairs), on top of the cost to build it."],
+	["state of good repair", "state of good repair", "Fixing and replacing what already exists (tracks, bridges, buses) so it doesn't fall apart."],
+	["upzon", "upzoning", "Allowing taller or denser buildings than the old rules did, usually near stations."],
+	["development charge", "development charges", "Fees builders pay the city for each new home or office, to help pay for the roads, pipes and transit it will need."],
+	["land value capture", "land value capture", "Taxing some of the jump in land value near a new station to help pay for the line."],
+	["congestion charge", "congestion charge", "A daily fee to drive into the busiest part of downtown, like London and Stockholm charge."],
+	["cordon", "cordon charge", "A daily fee to drive into the busiest part of downtown."],
+	["HST", "HST", "Harmonized sales tax: the 13% sales tax in Ontario."],
+	["Greenbelt", "Greenbelt", "Protected farmland, forest and wetland around the GTA where most building is not allowed."],
+	["Wheel-Trans", "Wheel-Trans", "Door-to-door transit for people who can't use regular buses and trains."],
+	["fare integration", "fare integration", "One fare across the region: no paying twice when you switch from a local bus to GO or the subway."],
+	["induced demand", "induced demand", "When you add road space, more people choose to drive, so traffic fills it up again within a few years."],
+	["400-series", "400-series highways", "Ontario's big freeways: the 400, 401, 404, 407, 427 and so on."],
+	["VKT", "VKT", "Vehicle kilometres travelled: the total distance driven by all vehicles."],
+	["TBM", "TBM", "Tunnel boring machine: the giant drill that digs subway tunnels."],
+	["NIMBY", "NIMBY", "\"Not in my back yard\": neighbours who oppose new housing or transit near them."],
+	["P3", "P3", "Public-private partnership: a company builds and often runs a project, and the government pays it over many years."],
+	["elevated metro", "elevated metro", "A subway-style train on a raised track above the street: cheaper than a tunnel, faster than LRT."],
+]
+static var _gloss_re = []
+
+
+static func gloss(text: String) -> String:
+	if _gloss_re.is_empty():
+		for g in GLOSSARY:
+			var r = RegEx.new()
+			r.compile("(?i)\\b" + String(g[0]).replace("-", "\\-") + ("" if String(g[0]).ends_with("upzon") else "\\b"))
+			_gloss_re.append(r)
+	var out = []
+	for k in GLOSSARY.size():
+		if _gloss_re[k].search(text):
+			out.append("%s: %s" % [GLOSSARY[k][1], GLOSSARY[k][2]])
+	return "\n\n".join(out)
+
+
+static func _explain(c: Control, text: String) -> void:
+	var g = gloss(text)
+	if g == "":
+		return
+	c.tooltip_text = g
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	if c is Label and text.length() <= 48 and not text.contains("ⓘ"):
+		c.text = text + " ⓘ"
 
 
 static func heading(text: String, size := 20) -> Label:
@@ -134,6 +193,9 @@ static func button(text: String, cb: Callable) -> Button:
 	var b = Button.new()
 	b.text = text
 	b.pressed.connect(cb)
+	var g = gloss(text)
+	if g != "":
+		b.tooltip_text = g
 	return b
 
 
