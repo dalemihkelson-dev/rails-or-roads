@@ -72,6 +72,14 @@ jobs:
           " "$f" || true
           done
 
+      - name: itch.io page kit (cover, gameplay GIF, pitch)
+        continue-on-error: true
+        run: |
+          mkdir -p kit
+          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/kit.gd -- "$PWD/kit" 2>&1 | grep -E "KIT|ERROR" | head -20 || true
+          python3 tools/make_kit.py kit build/itch-kit.zip || true
+          ls -la kit build/itch-kit.zip || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
@@ -119,4 +127,5 @@ jobs:
           tag=${GITHUB_REF_NAME}
           if [ "$tag" = main ]; then tag=latest; gh release delete latest -y --cleanup-tag || true; fi
           web=""; [ -f build/RailsOrRoads-web.zip ] && web=build/RailsOrRoads-web.zip
+          [ -f build/itch-kit.zip ] && web="$web build/itch-kit.zip"
           gh release create "$tag" build/RailsOrRoads-windows.zip $web --title "Rails or Roads $tag" --notes "Windows desktop build" --prerelease=$([ "$tag" = latest ] && echo true || echo false)
