@@ -1866,6 +1866,7 @@ func festival_update(day: int) -> Array:
 		return []
 	fest_day = day
 	var on = Festivals.active(day)
+	citizens.set_festivals(on)
 	var ids = {}
 	var started = []
 	for f in on:
@@ -1877,14 +1878,20 @@ func festival_update(day: int) -> Array:
 		if not ids.has(id):
 			fest_nodes[id].queue_free()
 			fest_nodes.erase(id)
-	citizens.set_festivals(on)
 	return started
 
 
 func _fest_site(f: Array) -> Node3D:
 	var n = Node3D.new()
 	fest_root.add_child(n)
-	var c = World.P(f[3][0], f[3][1])
+	var c = citizens.fest_spot(f[0])
+	if c == Vector2.INF:
+		c = World.P(f[3][0], f[3][1])
+	# nudge inland if the street point is right at the water's edge
+	for k in 8:
+		if not in_water(c):
+			break
+		c += (World.P(f[3][0], f[3][1] + .01) - World.P(f[3][0], f[3][1])).normalized() * .3
 	var cols: Array = FEST_COLS.get(f[6], FEST_COLS.fair)
 	var r = RandomNumberGenerator.new()
 	r.seed = hash(f[0])

@@ -892,11 +892,19 @@ func set_festivals(list: Array) -> void:
 		var pt = World.P(f[3][0], f[3][1])
 		var nd = nearest_node(pt, 30.0)
 		if nd >= 0:
-			fests.append({"f": f, "node": nd, "p": pt})
+			# the festival sits on the nearest street, so it never lands in the lake
+			fests.append({"f": f, "node": nd, "p": gpos[nd]})
 	# people who are home right now rethink their day so they can go
 	for i in people.size():
 		if people[i].state != "move":
 			_plan_day(i)
+
+
+func fest_spot(id: String) -> Vector2:
+	for fe in fests:
+		if fe.f[0] == id:
+			return fe.p
+	return Vector2.INF
 
 
 ## Someone at or heading to this festival, or -1.
