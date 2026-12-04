@@ -5,6 +5,7 @@ const MapView := preload("res://map/map_view.gd")
 const Chart := preload("res://ui/chart.gd")
 const City3D := preload("res://map/city3d.gd")
 const Audio := preload("res://ui/audio.gd")
+const ADV := preload("res://ui/advisors.gd")
 const SAVES_DIR := "user://saves"
 const ROLLBACK_DIR := "user://autosaves"
 const KEEP_ROLLBACK := 15
@@ -48,6 +49,9 @@ var mapwrap: Control
 var city3d: SubViewportContainer
 var ride_btn: Button
 var audio: Node
+var chat_t = 3.0
+var last_urgent = {}
+var tabs_wrap: Control
 var draft_line = null            # draft line: {type, pts, names, name, color, fc}
 var draw_panel: PanelContainer
 var draw_btn: Button
@@ -75,6 +79,8 @@ func _ready() -> void:
 	map.setup(sim)
 	loading.queue_free()
 	render()
+	if _settings().get("start_3d", true):
+		await _toggle_3d()
 	if not FileAccess.file_exists("user://seen-welcome"):
 		_welcome()
 
@@ -117,6 +123,9 @@ func _build_layout() -> void:
 	city3d.visible = false
 	mapwrap.add_child(city3d)
 	city3d.train_followed.connect(_on_ride)
+	city3d.zone_hovered.connect(_on_hover)
+	city3d.zone_clicked.connect(_on_zone_click)
+	city3d.ground_clicked.connect(_on_map_click)
 	mapwrap.add_child(_map_tools())
 	banner = UI.label("", 16, UI.HEAD_INK)
 	var bs = StyleBoxFlat.new()
@@ -205,6 +214,12 @@ func _top_bar() -> Control:
 	h.add_child(sp)
 	h.add_child(UI.button("Next year ▸", func(): _advance(1)))
 	h.add_child(UI.button("+10 years", func(): _advance(10)))
+	var ab = UI.button("🧑‍💼 Advisors", _advisors_dialog)
+	ab.tooltip_text = "What your advisors think (A)"
+	h.add_child(ab)
+	var hp = UI.button("☰", func(): tabs.visible = not tabs.visible)
+	hp.tooltip_text = "Show or hide the side panel (Tab)"
+	h.add_child(hp)
 	var pb = UI.button("📰", func(): _paper())
 	pb.tooltip_text = "This year's newspaper"
 	h.add_child(pb)
@@ -219,6 +234,7 @@ func _top_bar() -> Control:
 	pm.add_item("Load or go back in time…", 6)
 	pm.add_separator()
 	pm.add_item("End-of-game summary", 2)
+	pm.add_item("Advisors", 8)
 	pm.add_item("Settings…", 7)
 	pm.add_item("Help", 3)
 	pm.add_separator()
@@ -230,7 +246,7 @@ func _top_bar() -> Control:
 
 func _map_tools() -> Control:
 	var p = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.card_style(Color(1, 1, 1, .94)))
+	p.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .88)))
 	p.position = Vector2(12, 12)
 	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -239,16 +255,22 @@ func _map_tools() -> Control:
 	metric_btn = OptionButton.new()
 	for i in METRICS.size():
 		metric_btn.add_item(METRICS[i][1], i)
-	metric_btn.item_selected.connect(func(i): map.world.metric = METRICS[i][0]; map.world.refresh())
+	metric_btn.item_selected.connect(func(i): map.world.metric = METRICS[i][0]; _refresh_maps())
+	var ov = CheckBox.new()
+	ov.text = "Colours"
+	ov.tooltip_text = "Colour each area by what the map shows (3D view)"
+	ov.button_pressed = true
+	ov.toggled.connect(func(on): city3d.metric_on = on; _refresh_maps())
+	h.add_child(ov)
 	h.add_child(metric_btn)
 	var cp = CheckBox.new()
 	cp.text = "Proposed"
 	cp.button_pressed = true
-	cp.toggled.connect(func(on): map.world.show_proposed = on; map.world.refresh())
+	cp.toggled.connect(func(on): map.world.show_proposed = on; _refresh_maps())
 	h.add_child(cp)
 	var cb = CheckBox.new()
 	cb.text = "Buses"
-	cb.toggled.connect(func(on): map.world.show_buses = on; map.world.refresh())
+	cb.toggled.connect(func(on): map.world.show_buses = on; _refresh_maps())
 	h.add_child(cb)
 	draw_btn = UI.button("✏️ Draw a line", _draw_toggle)
 	draw_btn.toggle_mode = true
@@ -286,9 +308,15 @@ func _process(delta: float) -> void:
 			_refresh_money()
 	if speed > 0 and not stepping and not _modal_open():
 		day_acc += delta * SPEEDS[speed]
+		if city3d.visible:
+			chat_t -= delta
+			if chat_t <= 0:
+				chat_t = randf_range(3.5, 7.0)
+				_chatter()
 		while day_acc >= 1:
 			day_acc -= 1
 			sim.st.clock.day += 1
+			_day_weather()
 			if sim.st.clock.day >= 365:
 				sim.st.clock.day = 0
 				_year_tick()
@@ -336,10 +364,15 @@ func _do_step(last: bool) -> bool:
 			audio.play("fanfare")
 			break
 	var go_on = true
+	_after_year()
 	var v5 = sim.st.get("v5")
 	if v5 and v5.ev:
 		set_speed(0)
 		audio.play("bell")
+		if v5.ev.id == "storm":
+			city3d.set_weather("snow", 60)
+		elif v5.ev.id in ["heat", "gardiner", "bridge"]:
+			city3d.set_weather("rain" if v5.ev.id != "heat" else "clear", 30)
 		_event_dialog()
 		go_on = false
 	elif sim.st.alert and sim.st.autoPause and speed > 0:
@@ -410,6 +443,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				_advance(1)
 			KEY_L:
 				tabs.current_tab = 5
+			KEY_A:
+				if not city3d.has_focus():
+					_advisors_dialog()
+			KEY_TAB:
+				tabs.visible = not tabs.visible
 			KEY_F11:
 				_set_setting("fullscreen", not _settings().fullscreen)
 			KEY_ESCAPE:
@@ -422,7 +460,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				var i: int = e.keycode - KEY_1
 				metric_btn.select(i)
 				map.world.metric = METRICS[i][0]
-				map.world.refresh()
+				_refresh_maps()
 
 
 # ================================================================ render
@@ -432,7 +470,7 @@ func render() -> void:
 		city3d.refresh()
 	_update_clock()
 	_kpis()
-	map.world.refresh()
+	_refresh_maps()
 	render_pane()
 
 
@@ -893,7 +931,7 @@ func _on_hover(i: int) -> void:
 	var z: Dictionary = st.z[i]
 	tip_label.text = "%s\n%s people · %s jobs\nCommute %d min · transit %d%% · walk/bike %d%%\nRush-hour delay +%d%% · homes $%sM" % [sim.ZD[i].name, JS.fixed_str(z.pop, 2) + "M", JS.fixed_str(z.jobs, 2) + "M", roundi(m.avgT[i]), roundi(m.share[i] * 100), roundi(m.act[i] * 100), roundi((st.tti[i] - 1) * 100), JS.fixed_str(sim.homePrice(i), 2)]
 	tip.visible = true
-	tip.position = map.get_local_mouse_position() + Vector2(16, 16)
+	tip.position = mapwrap.get_local_mouse_position() + Vector2(16, 16)
 
 
 func _on_zone_click(i: int) -> void:
@@ -901,7 +939,7 @@ func _on_zone_click(i: int) -> void:
 		return
 	sel_zone = i
 	map.world.sel_zone = i
-	map.world.refresh()
+	_refresh_maps()
 	if i >= 0:
 		tabs.current_tab = 6
 		render_pane()
@@ -1054,6 +1092,7 @@ func _menu(id: int) -> void:
 		5: _save_as_dialog()
 		6: _load_dialog()
 		7: _settings_dialog()
+		8: _advisors_dialog()
 
 
 func _welcome() -> void:
@@ -1277,7 +1316,7 @@ func _draw_toggle() -> void:
 	set_speed(0)
 	map.world.draft = draft_line
 	_draw_panel()
-	map.world.refresh()
+	_refresh_maps()
 
 
 func _draw_cancel() -> void:
@@ -1287,13 +1326,13 @@ func _draw_cancel() -> void:
 		draw_panel.queue_free()
 		draw_panel = null
 	draw_btn.set_pressed_no_signal(false)
-	map.world.refresh()
+	_refresh_maps()
 
 
 func _on_map_click(w: Vector2, _sp: Vector2) -> void:
 	if draft_line == null or sim.st.over:
 		return
-	var s: Dictionary = map.world.snap(w)
+	var s: Dictionary = city3d.snap(w) if city3d.visible else map.world.snap(w)
 	draft_line.pts.append(s.ll)
 	draft_line.names.append(s.n)
 	_draw_update()
@@ -1309,7 +1348,7 @@ func _draw_undo() -> void:
 func _draw_update() -> void:
 	draft_line.fc = sim.forecastLine(draft_line.type, draft_line.pts) if draft_line.pts.size() >= 2 else null
 	_draw_panel()
-	map.world.refresh()
+	_refresh_maps()
 
 
 func _auto_name() -> String:
@@ -1328,7 +1367,7 @@ func _draw_panel() -> void:
 	if draw_panel:
 		draw_panel.queue_free()
 	draw_panel = PanelContainer.new()
-	draw_panel.add_theme_stylebox_override("panel", UI.card_style(Color(1, 1, 1, .97)))
+	draw_panel.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .95)))
 	draw_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	draw_panel.position = Vector2(mapwrap.size.x - 372, 60)
 	draw_panel.custom_minimum_size.x = 360
@@ -1402,7 +1441,7 @@ func _draw_panel() -> void:
 			sb.set_border_width_all(3)
 		for st_name in ["normal", "hover", "pressed"]:
 			sw.add_theme_stylebox_override(st_name, sb)
-		sw.pressed.connect(func(): draft_line.color = cl; _draw_panel(); map.world.refresh())
+		sw.pressed.connect(func(): draft_line.color = cl; _draw_panel(); _refresh_maps())
 		cols.add_child(sw)
 	v.add_child(cols)
 	var btns = HBoxContainer.new()
@@ -1625,11 +1664,10 @@ func _paper() -> void:
 func _toggle_3d() -> void:
 	var on = not city3d.visible
 	if on:
-		if draft_line != null:
-			_draw_cancel()
 		if city3d.sim == null:
 			city3d.setup(sim, map.world)
-		_banner("Building the 3D city…")
+		if not city3d.built:
+			_banner("Building the 3D city…")
 		await get_tree().process_frame
 		await get_tree().process_frame
 		city3d.ensure_built()
@@ -1640,9 +1678,13 @@ func _toggle_3d() -> void:
 		city3d.grab_focus()
 	city3d.visible = on
 	map.visible = not on
-	draw_btn.disabled = on
 	ride_btn.visible = on
-	metric_btn.disabled = on
+	if on:
+		city3d.set_quality(int(_settings().quality))
+		city3d.daynight = _settings().daynight
+		for k in sim.st.get("v7", {}).get("lm", []):
+			city3d.add_landmark(k, false)
+		city3d.set_draft(draft_line)
 
 
 func _goto(lo: float, la: float, z2d: float, d3d: float) -> void:
@@ -1661,7 +1703,7 @@ func _on_ride(n: String) -> void:
 
 # ================================================================ settings
 const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
-const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": .8, "music": .5, "effects": .8, "rollback": true}
+const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": .8, "music": .5, "effects": .8, "rollback": true, "quality": 2, "daynight": true, "start_3d": true}
 
 
 func _settings() -> Dictionary:
@@ -1725,6 +1767,29 @@ func _settings_dialog() -> void:
 		_size_window(i))
 	wr.add_child(ws)
 	v.add_child(wr)
+	var qr = HBoxContainer.new()
+	qr.add_child(UI.label("Graphics", 14))
+	var qo = OptionButton.new()
+	for q in ["Low (fast)", "Medium", "High (best looking)"]:
+		qo.add_item(q)
+	qo.select(int(s.quality))
+	qo.item_selected.connect(func(i):
+		_set_setting("quality", i)
+		city3d.set_quality(i))
+	qr.add_child(qo)
+	v.add_child(qr)
+	var dn = CheckBox.new()
+	dn.text = "Day and night cycle in the 3D city"
+	dn.button_pressed = s.daynight
+	dn.toggled.connect(func(on):
+		_set_setting("daynight", on)
+		city3d.daynight = on)
+	v.add_child(dn)
+	var s3 = CheckBox.new()
+	s3.text = "Start in the 3D city"
+	s3.button_pressed = s.start_3d
+	s3.toggled.connect(func(on): _set_setting("start_3d", on))
+	v.add_child(s3)
 	_setting_slider(v, "Text and panel size", "ui_scale", .75, 1.6, .05, func(x): return "%d%%" % roundi(x * 100))
 	v.add_child(UI.hsep())
 	v.add_child(UI.label("Sound", 16, UI.MUT))
@@ -1889,3 +1954,137 @@ func _load_dialog() -> void:
 		list.add_child(row)
 	v.add_child(UI.button("Close", _close_modal))
 	_modal(v, 600)
+
+
+func _refresh_maps() -> void:
+	map.world.refresh()
+	if city3d and city3d.built:
+		city3d.refresh_overlay()
+		city3d.set_draft(draft_line)
+
+
+# ================================================================ city-builder loop
+## Runs after every simulated year: ribbon cuttings, milestones, advisors, growth.
+func _after_year() -> void:
+	var st: Dictionary = sim.st
+	if not st.has("v7"):
+		st.v7 = {"ms": {}, "tier": 0, "lm": []}
+	var opened = []
+	for id in st.get("justOpened", []):
+		if sim.LINE_BY_PROJ.has(id):
+			opened.append(id)
+	if city3d.visible:
+		city3d.growth_update(true)
+		if opened.size():
+			var l: Dictionary = sim.LINE_BY_PROJ[opened[0]]
+			city3d.celebrate_line(l)
+			_banner("🎉 %s opens! Riders are lining up." % l.name)
+	_check_milestones()
+	_advisor_alerts()
+
+
+func _check_milestones() -> void:
+	var st: Dictionary = sim.st
+	var V7: Dictionary = st.v7
+	for m in ADV.MILESTONES:
+		if V7.ms.has(m[0]):
+			continue
+		if ADV.ms_met(sim, m):
+			V7.ms[m[0]] = st.year
+			st.debt = maxf(0, st.debt - m[4])
+			_toast("🏅 Milestone: %s. Ottawa sends a $%sB grant." % [m[1], JS.fixed_str(m[4], 1)])
+			sim.news("Milestone reached: %s. A $%sB federal grant follows." % [m[1], JS.fixed_str(m[4], 1)])
+			audio.play("chime")
+	var t = ADV.tier_of(st.hist[-1].share)
+	while int(V7.tier) < t:
+		V7.tier = int(V7.tier) + 1
+		var T: Array = ADV.TIERS[V7.tier]
+		st.debt = maxf(0, st.debt - T[3])
+		if T[2] != "" and not V7.lm.has(T[2]):
+			V7.lm.append(T[2])
+			if city3d.built:
+				city3d.add_landmark(T[2], city3d.visible)
+				if city3d.visible:
+					city3d.focus(map.world.P(city3d.LANDMARK_SPOTS[T[2]].x, city3d.LANDMARK_SPOTS[T[2]].y), 14)
+		sim.news("The region is now a %s! A new landmark rises downtown." % T[1])
+		_banner("🏙️ Your region is now a %s! A new landmark is going up, and a $%sB grant arrives." % [T[1], JS.fixed_str(T[3], 1)])
+		audio.play("fanfare")
+
+
+func _advisor_alerts() -> void:
+	for a in ADV.advise(sim):
+		if a[2] >= 3 and not last_urgent.has(a[0]):
+			var c: Array = ADV.CAST[a[0]]
+			_toast("%s %s: %s" % [c[0], c[1].split(",")[0], a[1]])
+		if a[2] >= 3:
+			last_urgent[a[0]] = true
+		else:
+			last_urgent.erase(a[0])
+
+
+func _advisors_dialog() -> void:
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.add_child(UI.heading("Your advisors", 24))
+	var st: Dictionary = sim.st
+	var V7: Dictionary = st.get("v7", {"tier": 0, "ms": {}})
+	var T: Array = ADV.TIERS[int(V7.get("tier", 0))]
+	var nxt = ADV.TIERS[mini(int(V7.get("tier", 0)) + 1, ADV.TIERS.size() - 1)]
+	v.add_child(UI.label("Region rank: %s%s" % [T[1], "" if nxt == T else " · next: %s at %d%% transit share (now %s%%)" % [nxt[1], roundi(nxt[0] * 100), JS.fixed_str(st.hist[-1].share * 100, 1)]], 15, UI.BLUE, true))
+	for a in ADV.advise(sim):
+		var c: Array = ADV.CAST[a[0]]
+		var h = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		var face = UI.label(c[0], 34)
+		h.add_child(face)
+		var tv = VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nm = UI.label(c[1], 13, [UI.MUT, UI.MUT, UI.WARN, UI.BAD][int(a[2])])
+		tv.add_child(nm)
+		tv.add_child(UI.label(a[1], 15, UI.INK, true))
+		h.add_child(tv)
+		v.add_child(UI.card(h, UI.SOFT))
+	var ms = UI.section("Milestones")
+	var g = GridContainer.new()
+	g.columns = 2
+	for m in ADV.MILESTONES:
+		var done = V7.get("ms", {}).has(m[0])
+		g.add_child(UI.label(("✅ " if done else "⬜ ") + m[1], 14, UI.INK if done else UI.MUT))
+		g.add_child(UI.label(("reached %d" % int(V7.ms[m[0]])) if done else "+$%sB grant" % JS.fixed_str(m[4], 1), 13, UI.MUT))
+	ms.add_child(g)
+	v.add_child(ms)
+	v.add_child(UI.button("Back to the city", _close_modal))
+	_modal(v, 640)
+
+
+const CHATTER := {
+	"car": ["Stuck on the 401 again. Forty minutes to go six kilometres.", "Gas went up again. Thinking about the train.", "Found parking downtown! Only $28.", "Highway's moving today, for once."],
+	"transit": ["The new line saves me 15 minutes each way!", "Packed train again this morning.", "Reading a whole book a week on the GO.", "Bus came on time. Small miracles."],
+	"walk": ["Walked to the bakery and the library this morning.", "The new sidewalks are great.", "Love being able to walk to school."],
+	"bike": ["Protected bike lanes all the way to work now!", "Biked past a two-kilometre traffic jam.", "Need more bike parking at the station."],
+	"wfh": ["Working from home, the café downstairs knows my order.", "Three days at home, two downtown."],
+	"none": ["Took the grandkids to the museum on the subway.", "Wheel-Trans was right on time today."],
+}
+
+
+func _chatter() -> void:
+	var ag: Array = sim.st.agents
+	if ag.is_empty():
+		return
+	var a = ag[randi() % ag.size()]
+	var txt: String
+	if a.log.size() and randf() < .5:
+		txt = a.log[0].txt
+	else:
+		var opts: Array = CHATTER.get(a.mode, CHATTER.car)
+		txt = opts[randi() % opts.size()]
+	city3d.say(int(a.h), "%s: %s" % [a.n.split(" ")[0], txt])
+
+
+func _day_weather() -> void:
+	if not city3d.visible or city3d.weather != "clear":
+		return
+	var d = int(sim.st.clock.day)
+	var winter = d < 60 or d > 335
+	if randf() < (.012 if winter else .006):
+		city3d.set_weather("snow" if winter else "rain", randf_range(25, 60))

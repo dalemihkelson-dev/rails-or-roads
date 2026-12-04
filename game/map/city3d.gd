@@ -1,14 +1,20 @@
 extends SubViewportContainer
-## A full 3D view of the region: real buildings extruded to their heights,
-## roads, water and parks, the simulation's transit lines raised above the
-## streets, and trains you can click to ride along with.
+## The 3D city: real buildings with windows that light up at night, roads with
+## traffic that slows when they jam, the simulation's transit lines glowing above
+## the streets, trains you can ride along with, towers that rise as the region
+## grows, cranes over construction, a day and night cycle, and fireworks when a
+## line opens.
 ##
 ## 3D space uses the 2D map's units on the ground plane (x east, z south),
 ## with y up. One map unit is about 140 m.
 
 signal train_followed(name: String)
+signal zone_hovered(i: int)
+signal zone_clicked(i: int)
+signal ground_clicked(world_pos: Vector2, screen_pos: Vector2)
 
 const World := preload("res://map/world.gd")
+const StreetLife := preload("res://map/street_life.gd")
 const M_PER_UNIT := 140.1
 const H_EXAG := 1.5          # buildings a little taller than life so the skyline reads
 
@@ -18,11 +24,59 @@ var vp: SubViewport
 var root: Node3D
 var cam: Camera3D
 var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var env: Environment
+var sky_mat: ShaderMaterial
 var transit_root: Node3D
-var train_root: Node3D
 var label_root: Node3D
-var trains: Array = []       # [{node, pts: PackedVector3Array, len, u, speed, name, color}]
+var fx_root: Node3D
+var overlay_root: Node3D
+var draft_root: Node3D
 var built = false
+
+# materials that follow the day/night cycle
+var night_mats: Array = []
+var bld_mat: ShaderMaterial
+var road_mat: ShaderMaterial
+var line_mat: ShaderMaterial
+var ghost_mat: ShaderMaterial
+var water_mat: ShaderMaterial
+var veh_mat: ShaderMaterial
+
+# time of day in hours; one full day passes in DAY_SECONDS real seconds
+const DAY_SECONDS := 300.0
+var tod = 10.5
+var daynight = true
+var night = 0.0
+var quality = 2              # 0 low, 1 medium, 2 high
+
+# vehicles
+var car_mm: MultiMesh
+var car_mmi: MultiMeshInstance3D
+var cars: Array = []         # [{w: way index, s, dir, lane, v}]
+var ways: Array = []         # [{pts: PackedVector3Array, cum: PackedFloat32Array, len, cls, z}]
+var train_mm: MultiMesh
+var train_mmi: MultiMeshInstance3D
+var trains: Array = []       # [{pts, len, u, speed, name, kind, cars, gap, first}]
+var cranes: Array = []       # [Node3D]
+var buses: Array = []
+var bus_mm: MultiMesh
+var street: Node3D
+var ground_mat: StandardMaterial3D
+var weather = "clear"
+var weather_t = 0.0
+var wx: GPUParticles3D
+var wx_pm: ParticleProcessMaterial
+var spinners: Array = []    # landmark parts that turn
+var landmarks_built = {}
+
+# growth: new towers that rise as zones gain people
+var grow_mm: MultiMesh
+var grow_sites: Array = []   # per zone: [{p: Vector2, tall: float}]
+var grow_shown: Array = []   # per zone: how many are up
+var grow_slots: Array = []   # per zone: first instance index
+var rising: Array = []       # [{i, t, xf}]
+const GROW_MAX := 140        # towers per zone at most
 
 # orbit camera
 var target = Vector3(724, 0, 590)
@@ -31,9 +85,15 @@ var pitch = deg_to_rad(52.0)
 var dist = 520.0
 var t_target = Vector3(724, 0, 590)
 var t_dist = 520.0
+var t_yaw = deg_to_rad(-20.0)
 var follow = -1             # index into trains, or -1
 var dragging = 0            # 0 none, 1 pan, 2 rotate
+var down_pos = Vector2.ZERO
 var t_anim = 0.0
+var hover_zone = -1
+var hover_t = 0.0
+var metric_on = true
+var stations: Array = []    # [{p: Vector2, n}]
 
 
 func _ready() -> void:
@@ -43,16 +103,18 @@ func _ready() -> void:
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	vp.handle_input_locally = false
 	add_child(vp)
 	root = Node3D.new()
 	vp.add_child(root)
 	cam = Camera3D.new()
-	cam.near = 0.05
-	cam.far = 4000
-	cam.fov = 50
+	cam.near = 0.02
+	cam.far = 5000
+	cam.fov = 45
 	root.add_child(cam)
 	cam.make_current()
+	_materials()
 	_environment()
 
 
@@ -66,45 +128,140 @@ func ensure_built() -> void:
 	if built:
 		return
 	built = true
+	stations = world.stations
 	_ground()
 	_roads()
 	_buildings()
+	_trees()
 	transit_root = Node3D.new()
 	root.add_child(transit_root)
-	train_root = Node3D.new()
-	root.add_child(train_root)
 	label_root = Node3D.new()
 	root.add_child(label_root)
+	fx_root = Node3D.new()
+	root.add_child(fx_root)
+	overlay_root = Node3D.new()
+	root.add_child(overlay_root)
+	draft_root = Node3D.new()
+	root.add_child(draft_root)
+	_vehicles_setup()
+	_growth_setup()
+	_weather_setup()
+	street = StreetLife.new()
+	root.add_child(street)
+	street.setup(self)
 	refresh()
+	growth_update(false)
+	set_quality(quality)
 
 
-# ---------------------------------------------------------------- scene
+# ---------------------------------------------------------------- look
+func _shader_mat(code: String) -> ShaderMaterial:
+	var sh = Shader.new()
+	sh.code = code
+	var m = ShaderMaterial.new()
+	m.shader = sh
+	night_mats.append(m)
+	return m
+
+
+func _materials() -> void:
+	bld_mat = _shader_mat(Shaders.BUILDING)
+	road_mat = _shader_mat(Shaders.ROAD)
+	line_mat = _shader_mat(Shaders.LINE)
+	ghost_mat = _shader_mat(Shaders.LINE)
+	ghost_mat.set_shader_parameter("ghost", 1.0)
+	ghost_mat.render_priority = 1
+	water_mat = _shader_mat(Shaders.WATER)
+	veh_mat = _shader_mat(Shaders.VEHICLE)
+
+
 func _environment() -> void:
-	var env = Environment.new()
+	env = Environment.new()
 	var sky = Sky.new()
-	var sm = ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("#6f9fcf")
-	sm.sky_horizon_color = Color("#d9e4ea")
-	sm.ground_horizon_color = Color("#d9e4ea")
-	sm.ground_bottom_color = Color("#b7b2a4")
-	sky.sky_material = sm
+	sky_mat = ShaderMaterial.new()
+	var sh = Shader.new()
+	sh.code = Shaders.SKY
+	sky_mat.shader = sh
+	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.75
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 6.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.ssao_enabled = true
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 1.6
 	env.fog_enabled = true
-	env.fog_light_color = Color("#d9e4ea")
-	env.fog_density = 0.0009
+	env.fog_light_color = Color("#c9d8e3")
+	env.fog_density = 0.0011
+	env.fog_sky_affect = 0.15
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.05
 	var we = WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -35, 0)
-	sun.light_energy = 1.1
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 60
+	sun.shadow_blur = 1.5
 	root.add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color("#9fb4e8")
+	moon.light_energy = 0.0
+	moon.rotation_degrees = Vector3(-55, 140, 0)
+	root.add_child(moon)
+	_apply_daylight()
+
+
+## Sun position, light colours, sky and fog for the current time of day.
+func _apply_daylight() -> void:
+	var h: float = tod if daynight else 13.0
+	# sun elevation: up at 6, highest at 13, down at 20
+	var elev = sin((h - 6.5) / 14.0 * PI) * 62.0
+	var az = lerpf(-100.0, 100.0, clampf((h - 6.0) / 14.0, 0, 1))
+	sun.rotation_degrees = Vector3(-maxf(elev, 3.0), az + 180.0, 0)
+	var day = clampf((elev + 4.0) / 16.0, 0, 1)            # 0 night, 1 day
+	var golden = clampf(1.0 - absf(elev - 6.0) / 14.0, 0, 1) * day   # low warm sun
+	night = 1.0 - day
+	sun.light_energy = 1.25 * day
+	sun.light_color = Color(1, 0.97, 0.92).lerp(Color(1, 0.62, 0.36), golden)
+	sun.visible = day > 0.01
+	moon.light_energy = 0.22 * night
+	var top = Color(0.30, 0.53, 0.86).lerp(Color(0.02, 0.04, 0.10), night)
+	var hor = Color(0.80, 0.87, 0.93).lerp(Color(0.95, 0.66, 0.45), golden * 0.8).lerp(Color(0.06, 0.09, 0.16), night)
+	sky_mat.set_shader_parameter("top_col", Vector3(top.r, top.g, top.b))
+	sky_mat.set_shader_parameter("hor_col", Vector3(hor.r, hor.g, hor.b))
+	var gnd = Color(0.55, 0.53, 0.48).lerp(Color(0.04, 0.05, 0.07), night)
+	sky_mat.set_shader_parameter("ground_col", Vector3(gnd.r, gnd.g, gnd.b))
+	sky_mat.set_shader_parameter("glow_amt", golden * 1.2)
+	sky_mat.set_shader_parameter("night", night)
+	env.ambient_light_energy = lerpf(0.75, 0.25, night)
+	env.fog_light_color = hor
+	for m in night_mats:
+		m.set_shader_parameter("night", night)
+
+
+func set_quality(q: int) -> void:
+	quality = q
+	if not env:
+		return
+	env.ssao_enabled = q >= 2
+	env.glow_enabled = q >= 1
+	sun.shadow_enabled = q >= 1
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
+	if car_mm:
+		car_mm.visible_instance_count = cars.size() if q >= 1 else mini(cars.size(), 1200)
 
 
 static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> StandardMaterial3D:
@@ -120,19 +277,30 @@ static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> Stand
 	return m
 
 
+static func _glow_mat(col: Color, strength: float) -> StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = strength
+	m.roughness = 0.5
+	return m
+
+
 static func V(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
 
-func _mesh(st: SurfaceTool, mat: Material, shadows := false) -> MeshInstance3D:
+func _mesh(st: SurfaceTool, mat: Material, shadows := false, parent: Node3D = null) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	(parent if parent else root).add_child(mi)
 	return mi
 
 
+# ---------------------------------------------------------------- static city
 ## Flat polygons (water, parks) at height y.
 func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float) -> void:
 	for n in polys.size():
@@ -144,43 +312,66 @@ func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float) -> void:
 		var tri = Geometry2D.triangulate_polygon(pts)
 		st.set_color(cols[n])
 		st.set_normal(Vector3.UP)
-		# triangulate_polygon winds like the input; draw both orders by flipping to face up
 		var k = 0
 		while k + 2 < tri.size():
-			var a = V(pts[tri[k]], y)
-			var b = V(pts[tri[k + 1]], y)
-			var c = V(pts[tri[k + 2]], y)
-			if (b - a).cross(c - a).y < 0:
-				st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
-			else:
-				st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+			st.add_vertex(V(pts[tri[k]], y))
+			st.add_vertex(V(pts[tri[k + 1]], y))
+			st.add_vertex(V(pts[tri[k + 2]], y))
 			k += 3
+
+
+var water_polys: Array = []   # [{poly, rect}] for keeping new towers out of lakes
 
 
 func _ground() -> void:
 	var g = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
-	pm.size = Vector2(6000, 6000)
+	pm.size = Vector2(8000, 8000)
 	g.mesh = pm
 	g.position = Vector3(700, 0, 600)
-	g.material_override = _mat(World.PAL.land, false)
+	var gm = _mat(Color("#d9d3c2"), false)
+	ground_mat = gm
+	g.material_override = gm
 	root.add_child(g)
 	var osm: Dictionary = world.osm
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# water and islands
+	var lakes = SurfaceTool.new()
+	lakes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var land = SurfaceTool.new()
+	land.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wp = []
 	var wc = []
+	var ip = []
+	var ic = []
 	for a in osm.water:
-		wp.append(world._dec(a, 1, 10))
-		wc.append(World.PAL.lake if a[0] else World.PAL.land)
-	_flat_polys(st, wp, wc, 0.02)
+		var poly: PackedVector2Array = world._dec(a, 1, 10)
+		if a[0]:
+			wp.append(poly)
+			wc.append(World.PAL.lake)
+			var r = Rect2(poly[0], Vector2.ZERO)
+			for q in poly:
+				r = r.expand(q)
+			water_polys.append({"poly": poly, "rect": r})
+		else:
+			ip.append(poly)
+			ic.append(Color("#d9d3c2"))
+	_flat_polys(lakes, wp, wc, 0.015)
+	_mesh(lakes, water_mat)
+	_flat_polys(land, ip, ic, 0.02)
 	var pp = []
 	var pc = []
 	for a in osm.parks:
 		pp.append(world._dec(a, 1, 10))
-		pc.append(World.PAL.park)
-	_flat_polys(st, pp, pc, 0.035)
-	_mesh(st, _mat())
+		pc.append(Color("#a9cf8e"))
+	_flat_polys(land, pp, pc, 0.03)
+	_mesh(land, _mat())
+
+
+func in_water(p: Vector2) -> bool:
+	for w in water_polys:
+		if w.rect.has_point(p) and Geometry2D.is_point_in_polygon(p, w.poly):
+			return true
+	return false
 
 
 ## A flat strip along a polyline (mitred joins), for roads and lines.
@@ -191,13 +382,13 @@ static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float,
 	var off = PackedVector2Array()
 	off.resize(n)
 	for i in n:
-		var d1 = (pts[i] - pts[i - 1]).normalized() if i > 0 else Vector2.ZERO
-		var d2 = (pts[i + 1] - pts[i]).normalized() if i < n - 1 else Vector2.ZERO
-		var d = (d1 + d2).normalized()
+		var d1: Vector2 = (pts[i] - pts[i - 1]).normalized() if i > 0 else Vector2.ZERO
+		var d2: Vector2 = (pts[i + 1] - pts[i]).normalized() if i < n - 1 else Vector2.ZERO
+		var d: Vector2 = (d1 + d2).normalized()
 		if d == Vector2.ZERO:
 			d = d1 if d1 != Vector2.ZERO else d2
 		var nm = Vector2(-d.y, d.x)
-		var ref = d2 if d2 != Vector2.ZERO else d1
+		var ref: Vector2 = d2 if d2 != Vector2.ZERO else d1
 		var cosa = absf(nm.dot(Vector2(-ref.y, ref.x)))
 		off[i] = nm * (w / 2.0) / maxf(cosa, .35)
 	st.set_color(col)
@@ -211,22 +402,52 @@ static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float,
 			st.add_vertex(p)
 
 
+## A raised box-section beam along a polyline (for elevated lines).
+static func beam(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float, depth: float, col: Color) -> void:
+	ribbon(st, pts, w, y, col)
+	var side = col.darkened(0.35)
+	st.set_color(side)
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		var d = (b - a).normalized()
+		var nm = Vector2(-d.y, d.x) * (w / 2.0)
+		for sgn in [1.0, -1.0]:
+			var o = nm * sgn
+			st.set_normal(V(o.normalized()))
+			for p in [V(a + o, y), V(b + o, y), V(b + o, y - depth), V(a + o, y), V(b + o, y - depth), V(a + o, y - depth)]:
+				st.add_vertex(p)
+
+
 func _roads() -> void:
 	var roads: Array = world.osm.roads.r
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var spec = [[.30, Color("#4b545d"), .09], [.24, Color("#56606a"), .085], [.12, Color("#f3d27a"), .07], [.055, Color("#fbf8f1"), .06]]
+	# width, colour (alpha = night glow), height
+	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.55, 0.53, 0.50, 0.8), .044], [.06, Color(0.70, 0.68, 0.64, 0.25), .04]]
 	for c in roads.size():
 		for a in roads[c]:
 			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1])
+	_mesh(st, road_mat)
+	var rv = SurfaceTool.new()
+	rv.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for a in world.osm.rivers:
-		ribbon(st, world._dec(a, 0, 10), .08, .03, World.PAL.river)
-	_mesh(st, _mat())
+		ribbon(rv, world._dec(a, 0, 10), .09, .018, World.PAL.river)
+	_mesh(rv, water_mat)
+	# lane markings on highways
+	var mk = SurfaceTool.new()
+	mk.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c in [0, 1]:
+		for a in roads[c]:
+			ribbon(mk, world._dec(a, 1, 10), .012, .052, Color(0.95, 0.85, 0.4, 0.6))
+	_mesh(mk, road_mat)
 
 
 func _buildings() -> void:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r = RandomNumberGenerator.new()
+	r.seed = 11
 	for a in world.osm.bld.b:
 		var pts: PackedVector2Array = world._dec(a, 2, 100)
 		if pts.size() > 2 and pts[0].is_equal_approx(pts[-1]):
@@ -238,75 +459,113 @@ func _buildings() -> void:
 			continue
 		var hm = float(a[0])
 		var h = maxf(4.0, hm) / M_PER_UNIT * H_EXAG
-		var tall = hm >= 90
-		var wall: Color = World.PAL.bldTallW if tall else World.PAL.bldWall
-		var roof: Color = World.PAL.bldTall if tall else World.PAL.bldRoof
-		# the outline's winding decides which side is outside
-		var area = 0.0
-		for i in pts.size():
-			var p: Vector2 = pts[i]
-			var q: Vector2 = pts[(i + 1) % pts.size()]
-			area += p.x * q.y - q.x * p.y
-		var ccw = area > 0
-		for i in pts.size():
-			var p: Vector2 = pts[i]
-			var q: Vector2 = pts[(i + 1) % pts.size()]
-			var e = q - p
-			var nrm = Vector3(e.y, 0, -e.x).normalized() * (-1.0 if ccw else 1.0)
-			# windows: slightly lighter bands on tall towers
-			st.set_color(wall.lightened(.05) if tall and (i % 2 == 0) else wall)
-			st.set_normal(nrm)
-			var p0 = V(p, 0)
-			var q0 = V(q, 0)
-			var p1 = V(p, h)
-			var q1 = V(q, h)
-			if ccw:
-				for v in [p0, q1, q0, p0, p1, q1]:
-					st.add_vertex(v)
-			else:
-				for v in [p0, q0, q1, p0, q1, p1]:
-					st.add_vertex(v)
-		st.set_color(roof)
-		st.set_normal(Vector3.UP)
-		var k = 0
-		while k + 2 < tri.size():
-			var a3 = V(pts[tri[k]], h)
-			var b3 = V(pts[tri[k + 1]], h)
-			var c3 = V(pts[tri[k + 2]], h)
-			if (b3 - a3).cross(c3 - a3).y > 0:
-				st.add_vertex(a3); st.add_vertex(b3); st.add_vertex(c3)
-			else:
-				st.add_vertex(a3); st.add_vertex(c3); st.add_vertex(b3)
-			k += 3
-	_mesh(st, _mat(), true)
+		var tall = hm >= 70
+		var tone = r.randf()
+		var wall: Color
+		if tall:
+			wall = Color(0.62, 0.70, 0.78).lerp(Color(0.80, 0.82, 0.80), tone * 0.6)
+		else:
+			wall = Color(0.86, 0.80, 0.70).lerp(Color(0.72, 0.55, 0.45), tone * 0.7)
+		var roof: Color = wall.darkened(0.25) if tall else Color(0.55, 0.52, 0.50).lerp(Color(0.40, 0.38, 0.40), tone)
+		_extrude(st, pts, tri, h, wall, roof)
+	_mesh(st, bld_mat, true)
+
+
+static func _extrude(st: SurfaceTool, pts: PackedVector2Array, tri: PackedInt32Array, h: float, wall: Color, roof: Color, y0 := 0.0) -> void:
+	var n = pts.size()
+	for i in n:
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % n]
+		var e = q - p
+		st.set_color(wall)
+		st.set_normal(Vector3(e.y, 0, -e.x).normalized())
+		for v in [V(p, y0), V(q, y0), V(q, y0 + h), V(p, y0), V(q, y0 + h), V(p, y0 + h)]:
+			st.add_vertex(v)
+	st.set_color(roof)
+	st.set_normal(Vector3.UP)
+	var k = 0
+	while k + 2 < tri.size():
+		st.add_vertex(V(pts[tri[k]], y0 + h))
+		st.add_vertex(V(pts[tri[k + 1]], y0 + h))
+		st.add_vertex(V(pts[tri[k + 2]], y0 + h))
+		k += 3
+
+
+## Trees scattered through parks (one draw call for all of them).
+func _trees() -> void:
+	var r = RandomNumberGenerator.new()
+	r.seed = 5
+	var spots = []
+	var cap = 32000
+	for a in world.osm.parks:
+		var poly: PackedVector2Array = world._dec(a, 1, 10)
+		if poly.size() < 3:
+			continue
+		var bb = Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			bb = bb.expand(q)
+		var area = bb.size.x * bb.size.y
+		var n = clampi(int(area * 90), 1, 70)
+		var tries = 0
+		var got = 0
+		while got < n and tries < n * 3:
+			tries += 1
+			var p = Vector2(r.randf_range(bb.position.x, bb.end.x), r.randf_range(bb.position.y, bb.end.y))
+			if Geometry2D.is_point_in_polygon(p, poly):
+				spots.append(p)
+				got += 1
+		if spots.size() >= cap:
+			break
+	var crown = SphereMesh.new()
+	crown.radius = 0.035
+	crown.height = 0.06
+	crown.radial_segments = 8
+	crown.rings = 4
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = crown
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		var s = r.randf_range(0.7, 1.5)
+		var xf = Transform3D(Basis().scaled(Vector3(s, s * r.randf_range(0.9, 1.4), s)), V(spots[i], 0.03 + 0.03 * s))
+		mm.set_instance_transform(i, xf)
+		mm.set_instance_color(i, Color(0.24, 0.45, 0.22).lerp(Color(0.45, 0.58, 0.25), r.randf()))
+	var mmi = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	var m = _mat(Color.WHITE, true)
+	m.roughness = 1.0
+	mmi.material_override = m
+	root.add_child(mmi)
 
 
 # ---------------------------------------------------------------- simulation layers
-const LINE_Y := {"subway": .16, "lrt": .45, "go": .30, "up": .34, "brt": .12, "streetcar": .11, "hsr": .55}
-const LINE_W3 := {"subway": .22, "lrt": .18, "go": .16, "up": .14, "brt": .14, "streetcar": .1, "hsr": .2}
+const LINE_Y := {"subway": .07, "lrt": .42, "go": .30, "up": .34, "brt": .065, "streetcar": .06, "hsr": .55}
+const LINE_W3 := {"subway": .2, "lrt": .16, "go": .15, "up": .13, "brt": .13, "streetcar": .09, "hsr": .18}
+const RAIL := ["subway", "lrt", "go", "up", "hsr"]
 
 
-## Rebuild transit lines, trains and labels from the current year.
+## Rebuild transit lines, trains, cranes and labels from the current year.
 func refresh() -> void:
 	if not built:
 		return
 	for c in transit_root.get_children():
 		c.queue_free()
-	for c in train_root.get_children():
-		c.queue_free()
 	for c in label_root.get_children():
 		c.queue_free()
+	cranes = []
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ghost = SurfaceTool.new()
 	ghost.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pylons = SurfaceTool.new()
-	pylons.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var props = SurfaceTool.new()
+	props.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var followed_name = ""
 	if follow >= 0 and follow < trains.size():
 		followed_name = trains[follow].name
-	trains = []
-	follow = -1
+	var new_trains = []
+	var crane_r = RandomNumberGenerator.new()
+	crane_r.seed = 3
 	for l in sim.LINES:
 		if l.kind == "bus":
 			continue
@@ -320,54 +579,58 @@ func refresh() -> void:
 		var w: float = LINE_W3.get(l.kind, .16)
 		var col = Color(l.color)
 		if s == "open":
-			ribbon(st, pts, w, y, col)
-			if y > .25:
+			if y > .2:
+				beam(st, pts, w, y, .05, col)
+				for i in pts.size():
+					_pylon(props, pts[i], y - .05)
+					if i > 0:
+						var seg = pts[i] - pts[i - 1]
+						var nseg = int(seg.length() / 1.6)
+						for k in nseg:
+							_pylon(props, pts[i - 1] + seg * (k + 1) / float(nseg + 1), y - .05)
+			else:
+				ribbon(st, pts, w, y, col)
+			if l.kind in RAIL:
+				_add_trains(new_trains, l, pts, y, col)
+			if l.kind == "subway" or l.kind == "lrt" or l.kind == "go":
 				for p in pts:
-					_pylon(pylons, p, y)
-			if l.kind in ["subway", "lrt", "go", "up", "hsr"]:
-				_add_trains(l, pts, y, col)
+					_station(props, p, y, col)
 		else:
-			col.a = .45
-			ribbon(ghost, pts, w, y, col)
-		if s == "open" and (l.kind == "subway" or l.kind == "lrt"):
-			for p in pts:
-				_station(pylons, p, y, col)
-	var mi = MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = _mat(Color.WHITE, true, false)
-	transit_root.add_child(mi)
-	var gi = MeshInstance3D.new()
-	gi.mesh = ghost.commit()
-	gi.material_override = _mat(Color(1, 1, 1, .99))
-	transit_root.add_child(gi)
-	var pi = MeshInstance3D.new()
-	pi.mesh = pylons.commit()
-	pi.material_override = _mat()
-	transit_root.add_child(pi)
+			ribbon(ghost, pts, w, maxf(y, .07), col)
+			# cranes over the busiest building sites
+			for i in range(0, pts.size(), 2):
+				_crane(V(pts[i]) + Vector3(crane_r.randf_range(-.3, .3), 0, crane_r.randf_range(-.3, .3)), crane_r.randf() * TAU)
+	_mesh(st, line_mat, true, transit_root)
+	_mesh(ghost, ghost_mat, false, transit_root)
+	_mesh(props, _mat(), true, transit_root)
+	_set_trains(new_trains)
+	follow = -1
+	if followed_name != "":
+		for k in trains.size():
+			if trains[k].name == followed_name:
+				follow = k
+				break
 	for i in sim.N:
 		var d = sim.ZD[i]
 		var lb = Label3D.new()
 		lb.text = sim.zname(i)
 		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lb.fixed_size = true
-		lb.pixel_size = 0.0012
-		lb.font_size = 22
-		lb.outline_size = 8
-		lb.modulate = World.PAL.ink
-		lb.outline_modulate = Color(1, 1, 1, .85)
-		lb.position = V(World.P(d.lo, d.la), 3.0)
+		lb.pixel_size = 0.0011
+		lb.font_size = 26
+		lb.outline_size = 10
+		lb.modulate = Color(1, 1, 1)
+		lb.outline_modulate = Color(0.05, 0.08, 0.12, .8)
+		lb.position = V(World.P(d.lo, d.la), 4.0)
 		lb.no_depth_test = true
 		label_root.add_child(lb)
-	if followed_name != "":
-		for k in trains.size():
-			if trains[k].name == followed_name:
-				follow = k
-				break
+	refresh_overlay()
+	_cars_retune()
 
 
 func _pylon(st: SurfaceTool, p: Vector2, y: float) -> void:
-	var c = Color("#9aa1a6")
-	var r = .04
+	var c = Color("#b7bcc0")
+	var r = .035
 	st.set_color(c)
 	for k in 4:
 		var a = Vector2(r, 0).rotated(k * PI / 2)
@@ -378,46 +641,92 @@ func _pylon(st: SurfaceTool, p: Vector2, y: float) -> void:
 
 
 func _station(st: SurfaceTool, p: Vector2, y: float, col: Color) -> void:
-	# a small platform box
-	var hx = .14
-	var hz = .14
-	st.set_color(Color.WHITE)
-	st.set_normal(Vector3.UP)
-	var t = y + .03
-	for v in [Vector3(p.x - hx, t, p.y - hz), Vector3(p.x + hx, t, p.y - hz), Vector3(p.x + hx, t, p.y + hz), Vector3(p.x - hx, t, p.y - hz), Vector3(p.x + hx, t, p.y + hz), Vector3(p.x - hx, t, p.y + hz)]:
-		st.add_vertex(v)
-	st.set_color(col)
-	for k in 4:
-		var a = Vector2(hx, hz).rotated(k * PI / 2)
-		var b = Vector2(hx, hz).rotated((k + 1) * PI / 2)
-		st.set_normal(V((a + b).normalized()))
-		for v in [V(p + a, y - .02), V(p + b, t), V(p + b, y - .02), V(p + a, y - .02), V(p + a, t), V(p + b, t)]:
-			st.add_vertex(v)
+	# a platform box with a canopy in the line's colour
+	var hx = .16
+	var hz = .16
+	var top = y + .05
+	var pts = PackedVector2Array([p + Vector2(-hx, -hz), p + Vector2(hx, -hz), p + Vector2(hx, hz), p + Vector2(-hx, hz)])
+	_extrude(st, pts, PackedInt32Array([0, 1, 2, 0, 2, 3]), top - maxf(0, y - .02), Color("#e9ecef"), col, maxf(0, y - .02))
 
 
-func _add_trains(l: Dictionary, pts: PackedVector2Array, y: float, col: Color) -> void:
+func _crane(p: Vector3, ang: float) -> void:
+	var node = Node3D.new()
+	node.position = p
+	var yel = _mat(Color("#f2b632"), false)
+	var mast = MeshInstance3D.new()
+	var mb = BoxMesh.new()
+	mb.size = Vector3(.04, 1.1, .04)
+	mast.mesh = mb
+	mast.material_override = yel
+	mast.position.y = .55
+	node.add_child(mast)
+	var jib = Node3D.new()
+	jib.position.y = 1.08
+	jib.rotation.y = ang
+	var jm = MeshInstance3D.new()
+	var jb = BoxMesh.new()
+	jb.size = Vector3(.85, .035, .035)
+	jm.mesh = jb
+	jm.material_override = yel
+	jm.position.x = .25
+	jib.add_child(jm)
+	var lamp = MeshInstance3D.new()
+	var lm = SphereMesh.new()
+	lm.radius = .02
+	lm.height = .04
+	lamp.mesh = lm
+	lamp.material_override = _glow_mat(Color(1, .15, .1), 4.0)
+	lamp.position = Vector3(.67, .03, 0)
+	jib.add_child(lamp)
+	node.add_child(jib)
+	transit_root.add_child(node)
+	cranes.append(jib)
+
+
+# ---------------------------------------------------------------- trains
+func _add_trains(out: Array, l: Dictionary, pts: PackedVector2Array, y: float, _col: Color) -> void:
 	var p3 = PackedVector3Array()
 	for p in pts:
-		p3.append(V(p, y + .07))
+		p3.append(V(p, y + .045))
 	var L = 0.0
 	for i in range(1, p3.size()):
 		L += p3[i - 1].distance_to(p3[i])
 	if L < .5:
 		return
-	var n = clampi(int(L / 25.0), 1, 5)
-	var box = BoxMesh.new()
-	box.size = Vector3(.15, .13, .55 if l.kind != "go" else .8)
-	var m = _mat(col, false)
-	m.roughness = .4
-	m.metallic = .2
+	var n = clampi(int(L / 18.0), 1, 6)
+	var kmh: float = {"subway": 60.0, "lrt": 40.0, "go": 90.0, "up": 80.0, "hsr": 220.0}.get(l.kind, 60.0)
+	var ncar: int = {"subway": 6, "lrt": 3, "go": 10, "up": 3, "hsr": 8}.get(l.kind, 4)
 	for k in n:
-		var node = MeshInstance3D.new()
-		node.mesh = box
-		node.material_override = m
-		train_root.add_child(node)
-		# trains cruise at about 60 km/h (subway) to 110 km/h (GO, high speed)
-		var kmh: float = {"subway": 60.0, "lrt": 40.0, "go": 90.0, "up": 80.0, "hsr": 200.0}.get(l.kind, 60.0)
-		trains.append({"node": node, "pts": p3, "len": L, "u": float(k) / n * 2.0, "speed": kmh, "name": l.name, "kind": l.kind})
+		out.append({"pts": p3, "len": L, "u": float(k) / n * 2.0, "speed": kmh, "name": l.name, "kind": l.kind, "cars": ncar, "col": Color(l.color), "gap": .17 if l.kind != "go" else .2})
+
+
+func _set_trains(list: Array) -> void:
+	trains = list
+	var total = 0
+	for t in trains:
+		total += int(t.cars)
+	if train_mmi:
+		train_mmi.queue_free()
+	train_mm = MultiMesh.new()
+	train_mm.transform_format = MultiMesh.TRANSFORM_3D
+	train_mm.use_colors = true
+	train_mm.use_custom_data = true
+	var bm = BoxMesh.new()
+	bm.size = Vector3(.09, .07, .16)
+	train_mm.mesh = bm
+	train_mm.instance_count = total
+	var k = 0
+	for t in trains:
+		t.first = k
+		for j in int(t.cars):
+			var body: Color = Color(0.92, 0.93, 0.94).lerp(t.col, 0.35 if j % 2 == 0 else 0.25)
+			train_mm.set_instance_color(k, body)
+			train_mm.set_instance_custom_data(k, Color(1.0, 0.9, 0.7, 1) if j == 0 else Color(0.9, 0.85, 0.6, 1) * 0.6)
+			k += 1
+	train_mmi = MultiMeshInstance3D.new()
+	train_mmi.multimesh = train_mm
+	train_mmi.material_override = veh_mat
+	transit_root.add_child(train_mmi)
 
 
 ## Position along a polyline ping-ponging end to end; returns [pos, dir].
@@ -437,6 +746,449 @@ static func _along(pts: PackedVector3Array, L: float, u: float) -> Array:
 	return [pts[0], Vector3.RIGHT]
 
 
+func train_pos(k: int) -> Vector3:
+	var t = trains[k]
+	var u: float = t.u + t_anim * (t.speed / 360.0 * 1000.0 / M_PER_UNIT) / t.len
+	return _along(t.pts, t.len, u)[0]
+
+
+func _update_trains() -> void:
+	if not train_mm:
+		return
+	for t in trains:
+		var du: float = (t.speed / 360.0 * 1000.0 / M_PER_UNIT) / t.len
+		var u: float = t.u + t_anim * du
+		var back = fposmod(u, 2.0) > 1.0
+		for j in int(t.cars):
+			# cars trail behind the head in the direction of travel
+			var uj = u - (j * t.gap / t.len) * (1.0 if not back else 1.0)
+			var r = _along(t.pts, t.len, uj)
+			var dir: Vector3 = r[1]
+			var b = Basis.looking_at(dir, Vector3.UP) if dir.length() > .1 else Basis()
+			train_mm.set_instance_transform(int(t.first) + j, Transform3D(b, r[0]))
+
+
+# ---------------------------------------------------------------- traffic
+func _vehicles_setup() -> void:
+	var roads: Array = world.osm.roads.r
+	for c in [0, 1, 2]:
+		for a in roads[c]:
+			var pts: PackedVector2Array = world._dec(a, 1, 10)
+			if pts.size() < 2:
+				continue
+			var p3 = PackedVector3Array()
+			var cum = PackedFloat32Array()
+			var L = 0.0
+			for i in pts.size():
+				if i > 0:
+					L += pts[i].distance_to(pts[i - 1])
+				p3.append(V(pts[i], .07))
+				cum.append(L)
+			if L < 1.0:
+				continue
+			var mid: Vector2 = pts[int(pts.size() / 2)]
+			ways.append({"pts": p3, "cum": cum, "len": L, "cls": c, "z": world._nearest_xy(mid)})
+	car_mm = MultiMesh.new()
+	car_mm.transform_format = MultiMesh.TRANSFORM_3D
+	car_mm.use_colors = true
+	car_mm.use_custom_data = true
+	var bm = BoxMesh.new()
+	bm.size = Vector3(.028, .022, .05)
+	car_mm.mesh = bm
+	bus_mm = MultiMesh.new()
+	bus_mm.transform_format = MultiMesh.TRANSFORM_3D
+	bus_mm.use_colors = true
+	bus_mm.use_custom_data = true
+	var bb = BoxMesh.new()
+	bb.size = Vector3(.03, .03, .09)
+	bus_mm.mesh = bb
+	var bmi = MultiMeshInstance3D.new()
+	bmi.multimesh = bus_mm
+	bmi.material_override = veh_mat
+	bmi.name = "Buses"
+	root.add_child(bmi)
+	car_mmi = MultiMeshInstance3D.new()
+	car_mmi.multimesh = car_mm
+	car_mmi.material_override = veh_mat
+	car_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(car_mmi)
+
+
+const CAR_COLS := [Color("#d8dde2"), Color("#2b2f33"), Color("#8f969c"), Color("#b3262b"), Color("#1f4f8f"), Color("#e8e4d8"), Color("#4d5f4a"), Color("#c9a227")]
+
+
+## Rebuild the car list so traffic matches each area's congestion.
+func _cars_retune() -> void:
+	var r = RandomNumberGenerator.new()
+	r.seed = int(sim.st.year)
+	cars = []
+	var cap = 9000
+	var dens = [3.2, 2.4, 0.9]
+	for wi in ways.size():
+		var w = ways[wi]
+		var tti: float = sim.st.tti[w.z]
+		var n = int(w.len * dens[w.cls] * clampf((tti - 0.95) * 3.0, 0.4, 3.5))
+		for k in n:
+			var dir = 1 if r.randf() < .5 else -1
+			cars.append({"w": wi, "s": r.randf() * w.len, "dir": dir, "lane": (.06 if w.cls <= 1 else .03) * dir, "v": (2.2 if w.cls <= 1 else 1.0) / pow(maxf(1.0, tti), 3.0) * r.randf_range(.85, 1.15), "seg": 1})
+		if cars.size() >= cap:
+			break
+	# buses on the arterials, more where the region runs more bus service
+	buses = []
+	var bus_k: float = 0.9 * float(sim.st.pol.get("go", 100.0)) / 100.0
+	for wi in ways.size():
+		var w = ways[wi]
+		if w.cls != 2 or w.len < 2.0:
+			continue
+		var nb = int(w.len * .35 * bus_k + r.randf())
+		for k in nb:
+			var dir = 1 if r.randf() < .5 else -1
+			var s0 = r.randf() * w.len
+			buses.append({"w": wi, "s": s0, "dir": dir, "lane": .034 * dir, "v": .8 / pow(maxf(1.0, sim.st.tti[w.z]), 2.0), "seg": 1, "next": s0 + .6 * dir, "wait": 0.0})
+		if buses.size() > 1500:
+			break
+	bus_mm.instance_count = buses.size()
+	for i in buses.size():
+		bus_mm.set_instance_color(i, [Color("#d92b2b"), Color("#2b8a3e"), Color("#1d5fb8"), Color("#f0b429")][r.randi() % 4])
+		bus_mm.set_instance_custom_data(i, Color(1.0, 0.95, 0.8, 1))
+	car_mm.instance_count = cars.size()
+	for i in cars.size():
+		car_mm.set_instance_color(i, CAR_COLS[r.randi() % CAR_COLS.size()])
+		car_mm.set_instance_custom_data(i, Color(1.0, 0.92, 0.75, 1) if cars[i].dir > 0 else Color(1.0, 0.12, 0.08, 1))
+	set_quality(quality)
+
+
+func _update_cars(delta: float) -> void:
+	var n = car_mm.visible_instance_count if car_mm.visible_instance_count >= 0 else cars.size()
+	_move_list(cars, car_mm, mini(n, cars.size()), delta, false)
+	_move_list(buses, bus_mm, buses.size(), delta, true)
+
+
+func _move_list(list: Array, mm: MultiMesh, n: int, delta: float, stops: bool) -> void:
+	for i in n:
+		var c = list[i]
+		if stops:
+			if c.wait > 0:
+				c.wait -= delta
+				continue
+			if (c.s - c.next) * c.dir >= 0:
+				c.wait = 1.6
+				c.next = c.s + .6 * c.dir
+		var w = ways[c.w]
+		var L: float = w.len
+		var s: float = c.s + c.dir * c.v * delta
+		if s < 0 or s > L:
+			s = fposmod(s, L)
+			if stops:
+				c.next = s + .6 * c.dir
+		c.s = s
+		var cum: PackedFloat32Array = w.cum
+		var k: int = clampi(c.seg, 1, cum.size() - 1)
+		while k < cum.size() - 1 and cum[k] < s:
+			k += 1
+		while k > 1 and cum[k - 1] > s:
+			k -= 1
+		c.seg = k
+		var a: Vector3 = w.pts[k - 1]
+		var b: Vector3 = w.pts[k]
+		var seg = maxf(cum[k] - cum[k - 1], 1e-5)
+		var p = a.lerp(b, clampf((s - cum[k - 1]) / seg, 0, 1))
+		var d = (b - a).normalized() * c.dir
+		var side = Vector3(-d.z, 0, d.x) * absf(c.lane)
+		var bs = Basis.looking_at(d, Vector3.UP) if d.length() > .1 else Basis()
+		mm.set_instance_transform(i, Transform3D(bs, p + side))
+
+
+# ---------------------------------------------------------------- growth
+func _growth_setup() -> void:
+	var r = RandomNumberGenerator.new()
+	r.seed = 2026
+	grow_sites = []
+	grow_shown = []
+	grow_slots = []
+	var total = 0
+	for i in sim.N:
+		var d = sim.ZD[i]
+		var c = World.P(d.lo, d.la)
+		var rad = sqrt(float(d.pop)) * 42.0 * .55
+		var near = []
+		for s in stations:
+			if s.p.distance_to(c) < rad:
+				near.append(s.p)
+		var sites = []
+		var tries = 0
+		while sites.size() < GROW_MAX and tries < GROW_MAX * 6:
+			tries += 1
+			var p: Vector2
+			var tall = 0.0
+			if near.size() and r.randf() < .6:
+				var s: Vector2 = near[r.randi() % near.size()]
+				p = s + Vector2(r.randf_range(-1, 1), r.randf_range(-1, 1)) * 1.4
+				tall = 1.0 - p.distance_to(s) / 2.0
+			else:
+				var ang = r.randf() * TAU
+				p = c + Vector2(cos(ang), sin(ang)) * sqrt(r.randf()) * rad
+			if in_water(p):
+				continue
+			sites.append({"p": p, "tall": clampf(tall, 0, 1), "rot": r.randf() * PI, "w": r.randf_range(.07, .16), "dd": r.randf_range(.07, .14), "rnd": r.randf()})
+		grow_slots.append(total)
+		total += sites.size()
+		grow_sites.append(sites)
+		grow_shown.append(0)
+	grow_mm = MultiMesh.new()
+	grow_mm.transform_format = MultiMesh.TRANSFORM_3D
+	grow_mm.use_colors = true
+	var bm = BoxMesh.new()
+	bm.size = Vector3(1, 1, 1)
+	grow_mm.mesh = bm
+	grow_mm.instance_count = total
+	for i in total:
+		grow_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(0.001, 0.001, 0.001)), Vector3(0, -10, 0)))
+	var mmi = MultiMeshInstance3D.new()
+	mmi.multimesh = grow_mm
+	mmi.material_override = bld_mat
+	root.add_child(mmi)
+
+
+func _site_xf(i: int, k: int, rise: float) -> Transform3D:
+	var s = grow_sites[i][k]
+	var open_rt = 0.0
+	var hm = lerpf(18.0, 55.0, s.rnd) + 160.0 * s.tall * s.tall * (0.5 + s.rnd)
+	var h = hm / M_PER_UNIT * H_EXAG * maxf(rise, 0.001)
+	var b = Basis(Vector3.UP, s.rot).scaled(Vector3(s.w, h, s.dd))
+	return Transform3D(b, V(s.p, h / 2.0 + open_rt))
+
+
+## Raise new towers where people have moved in since 2026.
+func growth_update(animate: bool) -> void:
+	if not built:
+		return
+	for i in sim.N:
+		var gain: float = sim.st.z[i].pop - float(sim.ZD[i].pop)
+		var want = clampi(int(gain * 90.0), 0, grow_sites[i].size())
+		var have: int = grow_shown[i]
+		while have < want:
+			var idx: int = grow_slots[i] + have
+			var s = grow_sites[i][have]
+			var col = Color(0.70, 0.78, 0.86).lerp(Color(0.86, 0.84, 0.80), s.rnd) if s.tall > .3 else Color(0.88, 0.82, 0.72).lerp(Color(0.76, 0.62, 0.52), s.rnd)
+			grow_mm.set_instance_color(idx, col)
+			if animate:
+				rising.append({"i": i, "k": have, "idx": idx, "t": -randf() * 1.5})
+			else:
+				grow_mm.set_instance_transform(idx, _site_xf(i, have, 1.0))
+			have += 1
+		grow_shown[i] = have
+
+
+# ---------------------------------------------------------------- overlays and draft
+## Coloured discs on the ground showing the map metric, with a value label.
+func refresh_overlay() -> void:
+	if not built:
+		return
+	for c in overlay_root.get_children():
+		c.queue_free()
+	if not metric_on:
+		return
+	for i in sim.N:
+		var d = sim.ZD[i]
+		var met: Dictionary = world.zone_metric(i)
+		var col = UI.scale(met.t)
+		var disc = MeshInstance3D.new()
+		var cm = CylinderMesh.new()
+		var rad = sqrt(float(sim.st.z[i].pop)) * 42.0
+		cm.top_radius = rad
+		cm.bottom_radius = rad
+		cm.height = .02
+		cm.radial_segments = 48
+		disc.mesh = cm
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(col.r, col.g, col.b, .22 if i != world.sel_zone else .4)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.no_depth_test = false
+		disc.material_override = m
+		disc.position = V(World.P(d.lo, d.la), .12)
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		overlay_root.add_child(disc)
+		var lb = Label3D.new()
+		lb.text = met.label
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.fixed_size = true
+		lb.pixel_size = 0.0009
+		lb.font_size = 22
+		lb.outline_size = 8
+		lb.modulate = col.lightened(.35)
+		lb.outline_modulate = Color(0.05, 0.08, 0.12, .85)
+		lb.position = V(World.P(d.lo, d.la), 2.6)
+		lb.no_depth_test = true
+		overlay_root.add_child(lb)
+
+
+func set_draft(d) -> void:
+	if not built:
+		return
+	for c in draft_root.get_children():
+		c.queue_free()
+	if d == null or d.pts.is_empty():
+		return
+	var col = Color(d.color)
+	var pts = PackedVector2Array()
+	for q in d.pts:
+		pts.append(World.P(q[0], q[1]))
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if pts.size() > 1:
+		ribbon(st, pts, .3, .5, Color(1, 1, 1))
+		ribbon(st, pts, .2, .52, col)
+	var mi = _mesh(st, line_mat, false, draft_root)
+	mi.material_override = _glow_mat(col, 1.5)
+	for k in pts.size():
+		var puck = MeshInstance3D.new()
+		var cm = CylinderMesh.new()
+		cm.top_radius = .22 if k == 0 or k == pts.size() - 1 else .16
+		cm.bottom_radius = cm.top_radius
+		cm.height = .06
+		puck.mesh = cm
+		puck.material_override = _glow_mat(col.lightened(.3), 2.0)
+		puck.position = V(pts[k], .52)
+		draft_root.add_child(puck)
+	if d.get("fc"):
+		for i in d.fc.zones.slice(0, 6):
+			var dv: float = d.fc.share[i] * 100
+			var lb = Label3D.new()
+			lb.text = "%s%s pts transit" % ["+" if dv >= 0 else "", JS.fixed_str(dv, 1)]
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lb.fixed_size = true
+			lb.pixel_size = 0.001
+			lb.font_size = 24
+			lb.outline_size = 8
+			lb.modulate = Color("#8fd0ff")
+			lb.outline_modulate = Color(0, 0, 0, .8)
+			lb.no_depth_test = true
+			lb.position = V(World.P(sim.ZD[i].lo, sim.ZD[i].la), 1.8)
+			draft_root.add_child(lb)
+
+
+## A clicked ground point for the line tool, snapped to a real station nearby.
+func snap(w: Vector2) -> Dictionary:
+	var lim = clampf(dist * .02, .15, 1.5)
+	var best = null
+	var bd = lim
+	for s in stations:
+		var d = s.p.distance_to(w)
+		if d < bd:
+			bd = d
+			best = s
+	if best:
+		return {"ll": World.to_lonlat(best.p), "n": best.n}
+	return {"ll": World.to_lonlat(w), "n": ""}
+
+
+# ---------------------------------------------------------------- fun
+## Ribbon cutting: fly to the new line and set off fireworks along it.
+func celebrate_line(l: Dictionary) -> void:
+	if not built or l.is_empty():
+		return
+	var pts = PackedVector2Array()
+	for q in l.pts:
+		pts.append(World.P(q[0], q[1]))
+	if pts.is_empty():
+		return
+	var mid: Vector2 = pts[int(pts.size() / 2)]
+	follow = -1
+	t_target = V(mid)
+	t_dist = 28.0
+	var col = Color(l.color)
+	for k in 10:
+		var p: Vector2 = pts[randi() % pts.size()]
+		var tw = create_tween()
+		tw.tween_interval(0.25 + k * 0.32)
+		tw.tween_callback(firework.bind(V(p, randf_range(2.5, 4.5)), [col.lightened(.3), Color(1, .85, .3), Color(1, 1, 1), Color(.4, .8, 1), Color(1, .4, .6)][k % 5]))
+
+
+func firework(at: Vector3, col: Color) -> void:
+	var p = GPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = 160
+	p.lifetime = 1.8
+	var pm = ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 1.6
+	pm.initial_velocity_max = 2.4
+	pm.gravity = Vector3(0, -1.2, 0)
+	pm.damping_min = 0.8
+	pm.damping_max = 1.2
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	var grad = Gradient.new()
+	grad.set_color(0, Color(col.r * 3, col.g * 3, col.b * 3, 1))
+	grad.set_color(1, Color(col.r, col.g, col.b, 0))
+	var gt = GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	p.process_material = pm
+	var sm = SphereMesh.new()
+	sm.radius = .03
+	sm.height = .06
+	sm.radial_segments = 6
+	sm.rings = 3
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.material = m
+	p.draw_pass_1 = sm
+	p.position = at
+	fx_root.add_child(p)
+	p.emitting = true
+	# a flash of light at the burst
+	var light = OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 6.0
+	light.omni_range = 5.0
+	light.position = at
+	fx_root.add_child(light)
+	var tw = create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.8)
+	tw.tween_callback(light.queue_free)
+	var tw2 = create_tween()
+	tw2.tween_interval(3.0)
+	tw2.tween_callback(p.queue_free)
+
+
+## A resident's speech bubble over their neighbourhood.
+func say(zone: int, text: String) -> void:
+	if not built or zone < 0 or zone >= sim.N:
+		return
+	var d = sim.ZD[zone]
+	var lb = Label3D.new()
+	lb.text = text
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.fixed_size = true
+	lb.pixel_size = 0.0009
+	lb.font_size = 24
+	lb.outline_size = 10
+	lb.width = 420
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.modulate = Color(1, 1, 1, 0)
+	lb.outline_modulate = Color(0.08, 0.12, 0.18, 0)
+	lb.no_depth_test = true
+	var base = V(World.P(d.lo, d.la) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), 3.2)
+	lb.position = base
+	fx_root.add_child(lb)
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lb, "modulate:a", 1.0, .4)
+	tw.tween_property(lb, "outline_modulate:a", .9, .4)
+	tw.tween_property(lb, "position", base + Vector3(0, 1.2, 0), 7.0)
+	tw.chain().tween_property(lb, "modulate:a", 0.0, .8)
+	tw.tween_property(lb, "outline_modulate:a", 0.0, .8)
+	tw.chain().tween_callback(lb.queue_free)
+
+
 # ---------------------------------------------------------------- camera
 func focus(p: Vector2, d: float) -> void:
 	follow = -1
@@ -448,7 +1200,7 @@ func follow_next() -> void:
 	if trains.is_empty():
 		return
 	follow = (follow + 1) % trains.size()
-	t_dist = minf(t_dist, 6.0)
+	t_dist = minf(t_dist, 5.0)
 	train_followed.emit(trains[follow].name)
 
 
@@ -461,16 +1213,33 @@ func _process(delta: float) -> void:
 	if not built or not is_visible_in_tree():
 		return
 	t_anim += delta
-	# trains run at 10x real time so you can watch them move
-	for tr in trains:
-		var km_per_s: float = tr.speed / 360.0
-		var u: float = tr.u + t_anim * (km_per_s * 1000.0 / M_PER_UNIT) / tr.len
-		var r = _along(tr.pts, tr.len, u)
-		tr.node.position = r[0]
-		if r[1].length() > .1:
-			tr.node.look_at(r[0] + r[1], Vector3.UP)
+	if daynight:
+		tod = fposmod(tod + delta * 24.0 / DAY_SECONDS, 24.0)
+	_apply_daylight()
+	_update_trains()
+	var close = dist < 160
+	car_mmi.visible = close
+	root.get_node("Buses").visible = close
+	if close:
+		_update_cars(delta)
+	street.update(delta, target, dist)
+	_update_weather(delta)
+	for sp in spinners:
+		sp.rotate_object_local(Vector3.UP, delta * .15)
+	for j in cranes:
+		j.rotation.y += delta * .25
+	if rising.size():
+		var keep = []
+		for r in rising:
+			r.t += delta / 2.5
+			var k = clampf(r.t, 0, 1)
+			var e = 1.0 - pow(1.0 - k, 3.0)
+			grow_mm.set_instance_transform(r.idx, _site_xf(r.i, r.k, maxf(e, 0.001)) if r.t > 0 else Transform3D(Basis().scaled(Vector3(0.001, 0.001, 0.001)), Vector3(0, -10, 0)))
+			if r.t < 1:
+				keep.append(r)
+		rising = keep
 	if follow >= 0 and follow < trains.size():
-		t_target = trains[follow].node.position
+		t_target = train_pos(follow)
 	# keyboard pan and rotate
 	if has_focus():
 		var mv = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
@@ -480,24 +1249,29 @@ func _process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S): mv.y += 1
 		if mv != Vector2.ZERO:
 			follow = -1
-			var f = Vector3(sin(yaw), 0, cos(yaw)) * -1.0
-			var r = Vector3(cos(yaw), 0, -sin(yaw))
-			t_target += (r * mv.x - f * mv.y) * t_dist * delta * .8
-		if Input.is_key_pressed(KEY_Q): yaw += delta * 1.4
-		if Input.is_key_pressed(KEY_E): yaw -= delta * 1.4
-	var k = minf(1, delta * 8)
-	target = target.lerp(t_target, k)
-	dist = lerpf(dist, t_dist, k)
+			var f = Vector3(sin(yaw), 0, cos(yaw))
+			var rt = Vector3(cos(yaw), 0, -sin(yaw))
+			t_target += (rt * mv.x + f * mv.y) * t_dist * delta * .8
+		if Input.is_key_pressed(KEY_Q): t_yaw += delta * 1.4
+		if Input.is_key_pressed(KEY_E): t_yaw -= delta * 1.4
+	var k2 = minf(1, delta * 6)
+	target = target.lerp(t_target, k2)
+	dist = lerpf(dist, t_dist, k2)
+	yaw = lerp_angle(yaw, t_yaw, k2)
 	_place_cam()
 
 
 func _place_cam() -> void:
-	var off = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	# tilt down toward the horizon as you zoom in, like a city builder
+	var p = pitch if dist > 60 else lerpf(deg_to_rad(28), pitch, clampf(dist / 60.0, 0, 1))
+	var off = Vector3(sin(yaw) * cos(p), sin(p), cos(yaw) * cos(p)) * dist
 	cam.position = target + off
 	cam.look_at(target, Vector3.UP)
-	sun.directional_shadow_max_distance = clampf(dist * 3, 20, 120)
+	sun.directional_shadow_max_distance = clampf(dist * 3, 12, 140)
 	if label_root:
-		label_root.visible = dist > 25
+		label_root.visible = dist > 18
+	if overlay_root:
+		overlay_root.visible = dist > 30
 
 
 func _ground_at(sp: Vector2) -> Vector3:
@@ -509,29 +1283,42 @@ func _ground_at(sp: Vector2) -> Vector3:
 	return o + d * t
 
 
+func zone_at(w: Vector2) -> int:
+	var best = -1
+	var bd = 1e18
+	for i in sim.N:
+		var c = World.P(sim.ZD[i].lo, sim.ZD[i].la)
+		var d = w.distance_to(c)
+		var r: float = maxf(sqrt(float(sim.st.z[i].pop)) * 42.0, 3.0)
+		if d < r and d < bd:
+			bd = d
+			best = i
+	return best
+
+
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
-			t_dist = clampf(t_dist / 1.15, 1.5, 1200)
+			t_dist = clampf(t_dist / 1.15, 0.3, 1400)
 			accept_event()
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
-			t_dist = clampf(t_dist * 1.15, 1.5, 1200)
+			t_dist = clampf(t_dist * 1.15, 0.3, 1400)
 			accept_event()
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			grab_focus()
 			if e.pressed:
 				dragging = 1
-				set_meta("down", e.position)
+				down_pos = e.position
 			else:
 				dragging = 0
-				if e.position.distance_to(get_meta("down", e.position)) < 4:
+				if e.position.distance_to(down_pos) < 4:
 					_click(e.position)
 			accept_event()
 		elif e.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			grab_focus()
 			dragging = 2 if e.pressed else 0
 			accept_event()
-	elif e is InputEventMouseMotion and dragging:
+	elif e is InputEventMouseMotion:
 		if dragging == 1:
 			if e.relative.length() > 0:
 				follow = -1
@@ -539,22 +1326,29 @@ func _gui_input(e: InputEvent) -> void:
 			var b = _ground_at(e.position)
 			t_target -= b - a
 			target -= b - a
+		elif dragging == 2:
+			t_yaw -= e.relative.x * .006
+			yaw = t_yaw
+			pitch = clampf(pitch + e.relative.y * .004, deg_to_rad(14), deg_to_rad(88))
 		else:
-			yaw -= e.relative.x * .006
-			pitch = clampf(pitch + e.relative.y * .004, deg_to_rad(12), deg_to_rad(88))
+			var g = _ground_at(e.position)
+			var z = zone_at(Vector2(g.x, g.z))
+			if z != hover_zone:
+				hover_zone = z
+				zone_hovered.emit(z)
 	elif e is InputEventMagnifyGesture:
-		t_dist = clampf(t_dist / e.factor, 1.5, 1200)
+		t_dist = clampf(t_dist / e.factor, 0.3, 1400)
 	elif e is InputEventPanGesture:
-		yaw -= e.delta.x * .03
-		pitch = clampf(pitch + e.delta.y * .02, deg_to_rad(12), deg_to_rad(88))
+		t_yaw -= e.delta.x * .03
+		pitch = clampf(pitch + e.delta.y * .02, deg_to_rad(14), deg_to_rad(88))
 
 
-## Click a train to ride along with it.
+## Click a train to ride along with it; otherwise pick the place under the mouse.
 func _click(sp: Vector2) -> void:
 	var best = -1
 	var bd = 22.0
 	for k in trains.size():
-		var p: Vector3 = trains[k].node.position
+		var p = train_pos(k)
 		if cam.is_position_behind(p):
 			continue
 		var d = cam.unproject_position(p).distance_to(sp)
@@ -563,7 +1357,220 @@ func _click(sp: Vector2) -> void:
 			best = k
 	if best >= 0:
 		follow = best
-		t_dist = minf(t_dist, 6.0)
+		t_dist = minf(t_dist, 5.0)
 		train_followed.emit(trains[best].name)
-	elif follow >= 0:
+		return
+	if follow >= 0:
 		stop_follow()
+	var g = _ground_at(sp)
+	var w = Vector2(g.x, g.z)
+	ground_clicked.emit(w, sp)
+	zone_clicked.emit(zone_at(w))
+
+
+# ---------------------------------------------------------------- weather
+func _weather_setup() -> void:
+	wx = GPUParticles3D.new()
+	wx.amount = 6000
+	wx.lifetime = 1.6
+	wx.visibility_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))
+	wx_pm = ParticleProcessMaterial.new()
+	wx_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	wx_pm.direction = Vector3(0, -1, 0)
+	wx_pm.spread = 4.0
+	wx.process_material = wx_pm
+	wx.emitting = false
+	root.add_child(wx)
+
+
+## Rain, snow or clear skies; it passes after a while.
+func set_weather(kind: String, seconds := 40.0) -> void:
+	weather = kind
+	weather_t = seconds
+	if kind == "clear":
+		wx.emitting = false
+		return
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var qm = QuadMesh.new()
+	if kind == "snow":
+		m.albedo_color = Color(1, 1, 1, .9)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		qm.size = Vector2(1, 1)
+		wx_pm.spread = 25.0
+	else:
+		m.albedo_color = Color(.75, .82, .9, .45)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		qm.size = Vector2(.15, 1.6)
+		wx_pm.spread = 3.0
+	qm.material = m
+	wx.draw_pass_1 = qm
+	wx.emitting = true
+
+
+func _update_weather(delta: float) -> void:
+	if weather != "clear":
+		weather_t -= delta
+		if weather_t <= 0:
+			set_weather("clear")
+	var w_on = 1.0 if weather != "clear" else 0.0
+	var snow = 1.0 if weather == "snow" else 0.0
+	env.fog_density = lerpf(env.fog_density, 0.0011 + w_on * 0.004, delta)
+	ground_mat.albedo_color = ground_mat.albedo_color.lerp(Color("#d9d3c2").lerp(Color("#f4f6f8"), snow), delta * .3)
+	if wx.emitting:
+		var sz = clampf(dist, 1.0, 120.0)
+		wx.position = target + Vector3(0, sz * .9, 0)
+		wx_pm.emission_box_extents = Vector3(sz * 1.2, sz * .2, sz * 1.2)
+		var fall = sz * (0.45 if weather == "snow" else 1.6)
+		wx_pm.initial_velocity_min = fall
+		wx_pm.initial_velocity_max = fall * 1.2
+		wx_pm.scale_min = sz * (0.006 if weather == "snow" else 0.012)
+		wx_pm.scale_max = wx_pm.scale_min * 1.6
+		wx_pm.gravity = Vector3(sz * .05 * sin(t_anim * .3), 0, 0)
+
+
+# ---------------------------------------------------------------- landmarks
+const LANDMARK_SPOTS := {"hall": Vector2(-79.381, 43.6455), "tower": Vector2(-79.370, 43.6405), "wheel": Vector2(-79.352, 43.6375), "arena": Vector2(-79.414, 43.6370), "dome": Vector2(-79.395, 43.6720), "spire": Vector2(-79.383, 43.6560)}
+
+
+## A landmark the region earned (built with a rising animation if animate).
+func add_landmark(kind: String, animate := true) -> void:
+	if not built or landmarks_built.has(kind):
+		return
+	var ll: Vector2 = LANDMARK_SPOTS.get(kind, Vector2(-79.38, 43.65))
+	var p = World.P(ll.x, ll.y)
+	var node = Node3D.new()
+	node.position = V(p)
+	match kind:
+		"hall":
+			# a glass transit hall with a glowing roof
+			var b = MeshInstance3D.new()
+			var bm = BoxMesh.new()
+			bm.size = Vector3(.9, .28, .45)
+			b.mesh = bm
+			var gm = StandardMaterial3D.new()
+			gm.albedo_color = Color(.55, .75, .9, .55)
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.metallic = .6
+			gm.roughness = .05
+			gm.emission_enabled = true
+			gm.emission = Color(.4, .7, 1)
+			gm.emission_energy_multiplier = .6
+			b.material_override = gm
+			b.position.y = .14
+			node.add_child(b)
+			var roof = MeshInstance3D.new()
+			var cm = CylinderMesh.new()
+			cm.top_radius = .25
+			cm.bottom_radius = .25
+			cm.height = .9
+			roof.mesh = cm
+			roof.rotation_degrees = Vector3(0, 0, 90)
+			roof.scale = Vector3(1, 1, .9)
+			roof.position.y = .28
+			roof.material_override = _glow_mat(Color(.95, .8, .4), 1.2)
+			node.add_child(roof)
+		"tower":
+			var shaft = MeshInstance3D.new()
+			var cm = CylinderMesh.new()
+			cm.top_radius = .03
+			cm.bottom_radius = .07
+			cm.height = 4.2
+			shaft.mesh = cm
+			shaft.position.y = 2.1
+			shaft.material_override = _mat(Color("#d7dadd"), false)
+			node.add_child(shaft)
+			var pod = MeshInstance3D.new()
+			var sm = SphereMesh.new()
+			sm.radius = .16
+			sm.height = .22
+			pod.mesh = sm
+			pod.position.y = 3.2
+			pod.material_override = _glow_mat(Color(1, .35, .25), 1.6)
+			node.add_child(pod)
+			var tip = MeshInstance3D.new()
+			var tm = SphereMesh.new()
+			tm.radius = .03
+			tm.height = .06
+			tip.mesh = tm
+			tip.position.y = 4.25
+			tip.material_override = _glow_mat(Color(1, .1, .1), 6.0)
+			node.add_child(tip)
+		"wheel":
+			var ring = MeshInstance3D.new()
+			var tor = TorusMesh.new()
+			tor.inner_radius = .5
+			tor.outer_radius = .54
+			tor.rings = 48
+			ring.mesh = tor
+			ring.rotation_degrees = Vector3(90, 0, 0)
+			ring.position.y = .62
+			ring.material_override = _glow_mat(Color(.3, .8, 1), 2.0)
+			node.add_child(ring)
+			spinners.append(ring)
+			for sgn in [-1.0, 1.0]:
+				var leg = MeshInstance3D.new()
+				var lb = BoxMesh.new()
+				lb.size = Vector3(.03, .7, .03)
+				leg.mesh = lb
+				leg.position = Vector3(sgn * .18, .33, 0)
+				leg.rotation_degrees = Vector3(0, 0, -sgn * 15)
+				leg.material_override = _mat(Color("#e6e8ea"), false)
+				node.add_child(leg)
+		"arena":
+			var bowl = MeshInstance3D.new()
+			var cm = CylinderMesh.new()
+			cm.top_radius = .55
+			cm.bottom_radius = .45
+			cm.height = .22
+			cm.radial_segments = 48
+			bowl.mesh = cm
+			bowl.scale = Vector3(1.3, 1, 1)
+			bowl.position.y = .11
+			bowl.material_override = _mat(Color("#cfd4d8"), false)
+			node.add_child(bowl)
+			var top = MeshInstance3D.new()
+			var tm = CylinderMesh.new()
+			tm.top_radius = .5
+			tm.bottom_radius = .55
+			tm.height = .03
+			tm.radial_segments = 48
+			top.mesh = tm
+			top.scale = Vector3(1.3, 1, 1)
+			top.position.y = .235
+			top.material_override = _glow_mat(Color(.6, .3, 1), 1.4)
+			node.add_child(top)
+		"dome":
+			var d = MeshInstance3D.new()
+			var sm = SphereMesh.new()
+			sm.radius = .45
+			sm.height = .45
+			sm.is_hemisphere = true
+			d.mesh = sm
+			var gm = StandardMaterial3D.new()
+			gm.albedo_color = Color(.5, .9, .6, .5)
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.emission_enabled = true
+			gm.emission = Color(.3, 1, .5)
+			gm.emission_energy_multiplier = .8
+			d.material_override = gm
+			node.add_child(d)
+		_:
+			var sp = MeshInstance3D.new()
+			var pm = PrismMesh.new()
+			pm.size = Vector3(.18, 2.4, .18)
+			sp.mesh = pm
+			sp.position.y = 1.2
+			sp.material_override = _glow_mat(Color(.9, .85, 1), 1.0)
+			node.add_child(sp)
+	root.add_child(node)
+	landmarks_built[kind] = node
+	if animate:
+		node.scale = Vector3(1, .01, 1)
+		var tw = create_tween()
+		tw.tween_property(node, "scale", Vector3.ONE, 3.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		for k in 6:
+			var t2 = create_tween()
+			t2.tween_interval(.4 + k * .4)
+			t2.tween_callback(firework.bind(V(p, randf_range(2.0, 4.0)) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), [Color(1, .85, .3), Color(.4, .8, 1), Color(1, .4, .6)][k % 3]))

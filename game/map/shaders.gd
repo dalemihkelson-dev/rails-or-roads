@@ -1,0 +1,134 @@
+class_name Shaders
+## Shader code for the 3D city. Every material that changes between day and
+## night reads the global-style uniform `night` (0 = noon, 1 = midnight), which
+## the city sets each frame.
+
+## Buildings: vertex colour walls with a window grid; windows light up at night.
+const BUILDING := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float night = 0.0;
+uniform float floor_h = 0.03;
+uniform float bay_w = 0.028;
+varying vec3 wpos;
+varying vec3 wnrm;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec3 base = COLOR.rgb;
+	ALBEDO = base;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.3;
+	if (abs(wnrm.y) < 0.5 && wpos.y > 0.012) {
+		float along = dot(wpos.xz, vec2(-wnrm.z, wnrm.x));
+		vec2 cell = vec2(along / bay_w, wpos.y / floor_h);
+		vec2 f = fract(cell);
+		float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.28, f.y) * step(f.y, 0.82);
+		float r = h21(floor(cell) + floor(wpos.xz * 7.0));
+		vec3 glass = mix(vec3(0.16, 0.22, 0.30), base * 0.6, 0.35);
+		ALBEDO = mix(base, glass, win * 0.85);
+		ROUGHNESS = mix(0.85, 0.12, win);
+		METALLIC = win * 0.25;
+		float lit = step(0.42, r) * win * night;
+		vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.75, 0.85, 1.0), step(0.85, r));
+		EMISSION = warm * lit * 2.4;
+	} else if (wnrm.y > 0.5) {
+		// roofs: a few rooftop lights at night
+		EMISSION = vec3(1.0, 0.3, 0.2) * night * step(0.995, h21(floor(wpos.xz * 30.0))) * 4.0;
+	}
+}
+"""
+
+## Roads: vertex colour by day; dark asphalt with sodium glow at night.
+const ROAD := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float night = 0.0;
+void fragment() {
+	ALBEDO = mix(COLOR.rgb, COLOR.rgb * 0.45, night * 0.6);
+	ROUGHNESS = 0.9;
+	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * 0.55;
+}
+"""
+
+## Transit lines: their own colour, glowing softly (more at night).
+const LINE := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float night = 0.0;
+uniform float ghost = 0.0;
+uniform float time_scale = 1.0;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.4;
+	float pulse = ghost > 0.5 ? 0.5 + 0.5 * sin(TIME * 3.0) : 1.0;
+	EMISSION = COLOR.rgb * (0.35 + night * 1.6) * pulse;
+	ALPHA = ghost > 0.5 ? 0.55 : 1.0;
+}
+"""
+
+## Lake and river water with moving ripples and sky reflections.
+const WATER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float night = 0.0;
+uniform vec3 deep = vec3(0.13, 0.35, 0.52);
+uniform vec3 shallow = vec3(0.42, 0.68, 0.82);
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wpos.xz;
+	float t = TIME * 0.35;
+	float a = sin(p.x * 1.7 + t * 2.0) * 0.5 + sin(p.y * 2.3 - t * 1.6) * 0.5 + sin((p.x + p.y) * 4.1 + t * 3.1) * 0.25;
+	float b = cos(p.x * 2.1 - t * 1.3) * 0.5 + cos(p.y * 1.9 + t * 2.2) * 0.5 + cos((p.x - p.y) * 3.7 - t * 2.7) * 0.25;
+	NORMAL_MAP = normalize(vec3(0.5 + a * 0.07, 0.5 + b * 0.07, 1.0));
+	vec3 col = mix(shallow, deep, 0.6);
+	ALBEDO = mix(col, col * 0.25, night * 0.8);
+	ROUGHNESS = 0.06;
+	METALLIC = 0.1;
+	SPECULAR = 0.7;
+}
+"""
+
+## Cars and trains: body colour by day, head- and tail-lights (custom data) at night.
+const VEHICLE := """
+shader_type spatial;
+uniform float night = 0.0;
+varying vec4 glow;
+void vertex() { glow = INSTANCE_CUSTOM; }
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.35;
+	METALLIC = 0.3;
+	EMISSION = glow.rgb * (0.15 + night * 3.0);
+}
+"""
+
+## Sky with a sun disc, a warm glow at dawn and dusk, and stars at night.
+const SKY := """
+shader_type sky;
+uniform vec3 top_col = vec3(0.32, 0.55, 0.85);
+uniform vec3 hor_col = vec3(0.78, 0.86, 0.92);
+uniform vec3 ground_col = vec3(0.55, 0.53, 0.48);
+uniform vec3 glow_col = vec3(1.0, 0.55, 0.25);
+uniform float glow_amt = 0.0;
+uniform float night = 0.0;
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+void sky() {
+	float y = EYEDIR.y;
+	vec3 c = mix(hor_col, top_col, smoothstep(0.0, 0.55, y));
+	c = mix(c, ground_col, smoothstep(0.0, -0.08, y));
+	if (LIGHT0_ENABLED) {
+		float d = dot(EYEDIR, LIGHT0_DIRECTION);
+		c += LIGHT0_COLOR * smoothstep(0.9993, 0.9998, d) * 6.0 * LIGHT0_ENERGY;
+		c += glow_col * pow(max(d, 0.0), 6.0) * glow_amt * (1.0 - smoothstep(0.0, 0.5, y));
+	}
+	vec3 g = floor(EYEDIR * 260.0);
+	float s = step(0.9975, hash(g)) * night * smoothstep(0.02, 0.25, y);
+	c += vec3(s) * (0.6 + 0.4 * sin(TIME * 2.0 + hash(g + 3.0) * 30.0));
+	COLOR = c;
+}
+"""

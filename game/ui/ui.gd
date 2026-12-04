@@ -2,19 +2,19 @@ class_name UI
 ## Colours and small builders for the interface (same palette as the browser game:
 ## cream land, lake blue, TTC red accent, charcoal sign-band header).
 
-const INK := Color("#15202a")
-const MUT := Color("#5a6771")
-const PANEL := Color("#ffffff")
-const SOFT := Color("#f5f3ec")
-const RULE := Color("#dcd8cc")
-const BG := Color("#e9e6dc")
-const HEAD := Color("#17212a")
+const INK := Color("#e8eef3")
+const MUT := Color("#93a3b0")
+const PANEL := Color(0.098, 0.13, 0.16, 0.96)
+const SOFT := Color(0.13, 0.17, 0.21, 1.0)
+const RULE := Color(0.22, 0.28, 0.33, 1.0)
+const BG := Color("#0b1014")
+const HEAD := Color(0.04, 0.06, 0.08, 0.97)
 const HEAD_INK := Color("#f2f5f7")
 const RED := Color("#da251d")
 const GOOD := Color("#2e9e5b")
 const WARN := Color("#d9941e")
 const BAD := Color("#d63a2a")
-const BLUE := Color("#1f6fb2")
+const BLUE := Color("#5aa9e6")
 
 
 static func make_theme() -> Theme:
@@ -23,15 +23,17 @@ static func make_theme() -> Theme:
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = PANEL
 	t.set_stylebox("panel", "PanelContainer", panel)
-	var btn = _box(PANEL, RULE, 8, 1)
+	var btn = _box(SOFT, RULE, 8, 1)
 	btn.content_margin_left = 12
 	btn.content_margin_right = 12
 	btn.content_margin_top = 6
 	btn.content_margin_bottom = 6
 	var hov = btn.duplicate()
-	hov.border_color = MUT
+	hov.border_color = BLUE
+	hov.bg_color = Color(0.16, 0.21, 0.26)
 	var prs = btn.duplicate()
-	prs.bg_color = SOFT
+	prs.bg_color = Color(0.12, 0.30, 0.45)
+	prs.border_color = BLUE
 	var dis = btn.duplicate()
 	dis.bg_color = SOFT
 	t.set_stylebox("normal", "Button", btn)
@@ -67,7 +69,7 @@ static func make_theme() -> Theme:
 	t.set_color("font_unselected_color", "TabContainer", MUT)
 	t.set_color("font_hovered_color", "TabContainer", INK)
 	t.set_stylebox("panel", "PopupPanel", _box(PANEL, RULE, 10, 1))
-	t.set_stylebox("panel", "TooltipPanel", _box(Color("#ffffff"), RULE, 6, 1))
+	t.set_stylebox("panel", "TooltipPanel", _box(SOFT, RULE, 6, 1))
 	t.set_color("font_color", "TooltipLabel", INK)
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = RULE
