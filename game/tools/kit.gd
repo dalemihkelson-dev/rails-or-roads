@@ -31,8 +31,9 @@ func _place(m, lo: float, la: float, d: float, yaw_deg: float, pitch_deg: float,
 	c.t_yaw = deg_to_rad(yaw_deg)
 	c.yaw = c.t_yaw
 	c.pitch = deg_to_rad(pitch_deg)
+	c.daynight = true
+	c.tod0 = fposmod(tod - c.ct * 24.0 / c.DAY_SECONDS, 24.0)
 	c.tod = tod
-	c.daynight = false
 	c._apply_daylight()
 
 
@@ -55,9 +56,17 @@ func _run() -> void:
 	c.set_weather("clear", 1)
 	c.ground_snow = 0.0
 	await m._photo_mode(true)
+	if m.photo_hint and is_instance_valid(m.photo_hint):
+		m.photo_hint.visible = false
+	# let any opening-day ride-along start now, so it doesn't grab the camera later
+	await _wait(60)
+	c.stop_follow()
 	# cover: downtown at golden hour
 	_place(m, -79.383, 43.645, 9, -35, 30, 18.6)
 	await _wait(30)
+	c.stop_follow()
+	_place(m, -79.383, 43.645, 9, -35, 30, 18.6)
+	await _wait(10)
 	await _grab("cover")
 	# gif: sweep along the waterfront at dusk while trains and people move
 	_place(m, -79.385, 43.646, 7, -60, 32, 18.9)
