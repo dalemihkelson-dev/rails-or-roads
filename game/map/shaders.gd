@@ -84,8 +84,8 @@ const WATER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform float night = 0.0;
-uniform vec3 deep = vec3(0.13, 0.35, 0.52);
-uniform vec3 shallow = vec3(0.42, 0.68, 0.82);
+uniform vec3 deep = vec3(0.06, 0.2, 0.33);
+uniform vec3 shallow = vec3(0.2, 0.42, 0.55);
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -96,9 +96,9 @@ void fragment() {
 	NORMAL_MAP = normalize(vec3(0.5 + a * 0.07, 0.5 + b * 0.07, 1.0));
 	vec3 col = mix(shallow, deep, 0.6);
 	ALBEDO = mix(col, col * 0.25, night * 0.8);
-	ROUGHNESS = 0.06;
-	METALLIC = 0.1;
-	SPECULAR = 0.7;
+	ROUGHNESS = 0.16;
+	METALLIC = 0.0;
+	SPECULAR = 0.35;
 }
 """
 
@@ -127,6 +127,40 @@ void fragment() {
 		METALLIC = 0.0;
 	}
 	EMISSION = e;
+}
+"""
+
+## Ground: fields and lawns, greyer and more built up toward town centres,
+## with a fine detail texture (two scales so it doesn't look tiled) and snow.
+const GROUND := """
+shader_type spatial;
+uniform float night = 0.0;
+uniform vec3 base_col = vec3(0.49, 0.57, 0.39);
+uniform vec3 town_col = vec3(0.62, 0.61, 0.57);
+uniform float snow = 0.0;
+uniform float has_tex = 0.0;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 towns[48];
+uniform int n_towns = 0;
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float lum(vec3 c) { return dot(c, vec3(0.333)); }
+void fragment() {
+	float urban = 0.0;
+	for (int i = 0; i < n_towns; i++) {
+		float d = distance(wpos.xz, towns[i].xy);
+		urban = max(urban, towns[i].w * (1.0 - smoothstep(towns[i].z * 0.35, towns[i].z, d)));
+	}
+	vec3 c = mix(base_col, town_col, urban);
+	if (has_tex > 0.5) {
+		float avg = max(lum(textureLod(tex, vec2(0.5), 12.0).rgb), 0.05);
+		float a = lum(texture(tex, wpos.xz * 0.35).rgb) / avg;
+		float b = lum(texture(tex, wpos.xz * 0.043 + 0.37).rgb) / avg;
+		c *= mix(1.0, clamp(a * 0.5 + b * 0.5, 0.4, 1.8), 0.5 * (1.0 - urban * 0.6));
+	}
+	c = mix(c, vec3(0.88, 0.9, 0.93), snow);
+	ALBEDO = c;
+	ROUGHNESS = 0.95;
 }
 """
 

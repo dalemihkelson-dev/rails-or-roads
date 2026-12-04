@@ -53,7 +53,7 @@ func _run() -> void:
 	var c = m.city3d
 	m.sim.st.clock.day = 190
 	c.set_weather("clear", 1)
-	c.ground_mat.albedo_color = c.ground_tint
+	c.ground_snow = 0.0
 	c.daynight = false
 	_place(m, -79.60, 43.75, 420, -20, 52, 13.0)
 	await _shot(m, "1_region_day")
@@ -73,7 +73,7 @@ func _run() -> void:
 	await _wait(40)
 	await _shot(m, "7_snow")
 	c.set_weather("clear", 1)
-	c.ground_mat.albedo_color = c.ground_tint
+	c.ground_snow = 0.0
 	# a summer morning rush hour, with everybody out and about
 	m.sim.st.clock.day = 190
 	_place(m, -79.398, 43.706, 5, -30, 40, 7.0)

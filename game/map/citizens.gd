@@ -40,6 +40,15 @@ var boat_mm: MultiMesh
 var bus_mm: MultiMesh
 var route_q: Array = []                # citizens waiting for a route to be computed
 var day_n = -1
+var base_n = 0                         # people who live across the region; the rest live near the camera
+const LOCAL_MAX := 900
+const LOCAL_R := 9.0
+var local_c = Vector2(INF, INF)
+var local_queue: Array = []
+var zp: Array = []
+var zj: Array = []
+var tp = 0.0
+var tj = 0.0
 var stats = {}                         # trips taken by mode chain
 const SHOW_DIST := 260.0
 var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
@@ -386,79 +395,31 @@ func bus_s(r: int, k: int) -> Array:
 ## Create the population: homes spread by where people live, jobs by where the jobs are.
 func populate(n: int) -> void:
 	people = []
-	var zp = []
-	var zj = []
-	var tp = 0.0
-	var tj = 0.0
+	zp = []
+	zj = []
+	tp = 0.0
+	tj = 0.0
 	for i in sim.N:
 		tp += float(sim.st.z[i].pop)
 		tj += float(sim.st.z[i].jobs)
 		zp.append(tp)
 		zj.append(tj)
-	var FN: Array = sim.FN
-	var shares = []
-	for i in sim.N:
-		shares.append(sim.st.last.m.share[i] if sim.st.get("last") else .1)
 	for k in n:
 		var hz = _pick_cum(zp, tp)
-		var home = -1
-		for t in 6:
-			home = nearest_node(_zone_point(hz, .55), 4.0)
-			if home >= 0 and gcls[home] >= 2:
-				break
-		if home < 0:
-			continue
-		var age = rng.randi_range(6, 88)
-		var role = "worker"
-		if age < 18:
-			role = "student"
-		elif age < 23 and rng.randf() < .55:
-			role = "uni"
-		elif age >= 67:
-			role = "retiree"
-		elif rng.randf() < .05:
-			role = "driver"
-		var car_p = clampf(.92 - shares[hz] * 1.6, .25, .95)
-		var p = {
-			"name": "%s %s." % [FN[rng.randi() % FN.size()], char(65 + rng.randi() % 26)],
-			"age": age, "role": role, "job": "student" if role in ["student", "uni"] else ("retired" if role == "retiree" else ("delivery driver" if role == "driver" else JOBS[rng.randi() % (JOBS.size() - 2)])),
-			"hz": hz, "home": home, "car": age >= 18 and rng.randf() < car_p, "bike": rng.randf() < .25, "boat": age >= 25 and rng.randf() < .06,
-			"work": -1, "plan": [], "step": 0, "state": "home", "legs": [], "leg": 0, "s": 0.0, "until": 0.0, "where": "home", "dest_name": "",
-			"car_at": Vector2(gpos[home]) + Vector2(.02, .02), "veh": -1, "wait": 0.0, "col": city.CAR_COLS[rng.randi() % city.CAR_COLS.size()], "shirt": rng.randf(), "trips": 0, "log": [],
-		}
-		if role == "worker" or role == "driver":
-			var wz = _pick_cum(zj, tj)
-			p.work = _place_in("work", wz).node
-		elif role == "student":
-			p.work = _nearest_place("school", gpos[home]).node
-		elif role == "uni":
-			p.work = _nearest_place("uni", gpos[home]).node
-		if p.boat:
-			var bm = -1
-			var bd = 1e9
-			for mi in marinas.size():
-				var d = gpos[home].distance_to(marinas[mi].p)
-				if d < bd and marinas[mi].node >= 0:
-					bd = d
-					bm = mi
-			p.boat = bm >= 0 and bd < 140
-			p.marina = bm
-		people.append(p)
-	person_mm.instance_count = people.size()
-	car_mm.instance_count = people.size()
-	boat_mm.instance_count = people.size()
-	for i in people.size():
-		var p = people[i]
-		var shirt = Color.from_hsv(p.shirt, .55, .85)
-		person_mm.set_instance_color(i, shirt)
-		person_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-		car_mm.set_instance_color(i, p.col if p.role != "driver" else Color("#f3f3f3"))
-		car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-		boat_mm.set_instance_color(i, [Color("#1f4f8f"), Color("#b3262b"), Color("#2b8a3e"), Color("#222831"), Color("#c9a227")][i % 5])
-		boat_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+		var p = _new_person(hz, func(): return _zone_point(hz, .55))
+		if p.size():
+			people.append(p)
+	base_n = people.size()
+	var total = base_n + LOCAL_MAX
+	person_mm.instance_count = total
+	car_mm.instance_count = total
+	boat_mm.instance_count = total
+	for i in total:
 		person_mm.set_instance_transform(i, HIDDEN)
-		_park_car(i)
-		_moor_boat(i)
+		car_mm.set_instance_transform(i, HIDDEN)
+		boat_mm.set_instance_transform(i, HIDDEN)
+	for i in base_n:
+		_dress(i)
 	bus_mm.instance_count = 0
 	var nb = 0
 	for r in routes:
@@ -471,6 +432,130 @@ func populate(n: int) -> void:
 			bus_mm.set_instance_custom_data(k2, Color(0, 0, 0, 0))
 			k2 += 1
 	day_n = -1
+	local_c = Vector2(INF, INF)
+
+
+## One person living in zone hz, with a home near where(), a job or school, and maybe a car, bike or boat.
+func _new_person(hz: int, where: Callable) -> Dictionary:
+	var home = -1
+	for t in 6:
+		home = nearest_node(where.call(), 4.0)
+		if home >= 0 and gcls[home] >= 2:
+			break
+	if home < 0:
+		return {}
+	var age = rng.randi_range(6, 88)
+	var role = "worker"
+	if age < 18:
+		role = "student"
+	elif age < 23 and rng.randf() < .55:
+		role = "uni"
+	elif age >= 67:
+		role = "retiree"
+	elif rng.randf() < .05:
+		role = "driver"
+	var share: float = sim.st.last.m.share[hz] if sim.st.get("last") else .1
+	var car_p = clampf(.92 - share * 1.6, .25, .95)
+	var FN: Array = sim.FN
+	var p = {
+		"name": "%s %s." % [FN[rng.randi() % FN.size()], char(65 + rng.randi() % 26)],
+		"age": age, "role": role, "job": "student" if role in ["student", "uni"] else ("retired" if role == "retiree" else ("delivery driver" if role == "driver" else JOBS[rng.randi() % (JOBS.size() - 2)])),
+		"hz": hz, "home": home, "car": age >= 18 and rng.randf() < car_p, "bike": rng.randf() < .25, "boat": age >= 25 and rng.randf() < .06,
+		"work": -1, "plan": [], "step": 0, "state": "home", "legs": [], "leg": 0, "s": 0.0, "until": 0.0, "where": "home", "dest_name": "",
+		"car_at": Vector2(gpos[home]) + Vector2(.02, .02), "veh": -1, "wait": 0.0, "col": city.CAR_COLS[rng.randi() % city.CAR_COLS.size()], "shirt": rng.randf(), "trips": 0, "log": [],
+	}
+	if role == "worker" or role == "driver":
+		# most people work close to home; some commute across the region
+		if rng.randf() < .45:
+			p.work = _nearest_place("work", gpos[home], 40).node
+		else:
+			p.work = _place_in("work", _pick_cum(zj, tj)).node
+	elif role == "student":
+		p.work = _nearest_place("school", gpos[home]).node
+	elif role == "uni":
+		p.work = _nearest_place("uni", gpos[home]).node
+	if p.boat:
+		var bm = -1
+		var bd = 1e9
+		for mi in marinas.size():
+			var d = gpos[home].distance_to(marinas[mi].p)
+			if d < bd and marinas[mi].node >= 0:
+				bd = d
+				bm = mi
+		p.boat = bm >= 0 and bd < 140
+		p.marina = bm
+	return p
+
+
+## Colour person i's clothes, car and boat, and park the car and boat.
+func _dress(i: int) -> void:
+	var p = people[i]
+	person_mm.set_instance_color(i, Color.from_hsv(p.shirt, .55, .85))
+	person_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	person_mm.set_instance_transform(i, HIDDEN)
+	car_mm.set_instance_color(i, p.col if p.role != "driver" else Color("#f3f3f3"))
+	car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	boat_mm.set_instance_color(i, [Color("#1f4f8f"), Color("#b3262b"), Color("#2b8a3e"), Color("#222831"), Color("#c9a227")][i % 5])
+	boat_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	_park_car(i)
+	_moor_boat(i)
+
+
+# ---------------------------------------------------------------- the neighbourhood you are looking at
+## When you zoom in, the streets around you fill with more of the people who live
+## there, each with a home, a plan for the day, and somewhere they are going right now.
+func _spawn_local(c: Vector2) -> void:
+	local_c = c
+	people.resize(base_n)
+	local_queue = []
+	for j in LOCAL_MAX:
+		person_mm.set_instance_transform(base_n + j, HIDDEN)
+		car_mm.set_instance_transform(base_n + j, HIDDEN)
+		boat_mm.set_instance_transform(base_n + j, HIDDEN)
+	var hz: int = city.world._nearest_xy(c)
+	for k in LOCAL_MAX:
+		var p = _new_person(hz, func(): return c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * LOCAL_R)
+		if p.is_empty():
+			continue
+		p.local = true
+		people.append(p)
+		var i = people.size() - 1
+		_dress(i)
+		_plan_day(i)
+		local_queue.append(i)
+
+
+## Put a local person somewhere along the trip they would be on right now.
+func _kick(i: int) -> void:
+	var p = people[i]
+	var h: float = city.tod
+	if p.plan.is_empty():
+		return
+	var k = 0
+	for j in p.plan.size():
+		if p.plan[j][0] <= h:
+			k = j
+	var from: int = p.home if k == 0 else int(p.plan[k - 1][2])
+	if from < 0:
+		from = p.home
+	p.at_node = from
+	p.car_at = Vector2(gpos[from]) + Vector2(.02, .02)
+	if p.car or p.role == "driver":
+		_park_car(i)
+	p.step = k
+	_depart(i)
+	if p.state != "move":
+		return
+	var tries = 0
+	p.leg = rng.randi() % p.legs.size()
+	while p.legs[p.leg].type in ["train", "bus"] and tries < 4:
+		p.leg = rng.randi() % p.legs.size()
+		tries += 1
+	if p.legs[p.leg].type in ["train", "bus"]:
+		p.leg = 0
+	p.s = rng.randf() * float(p.legs[p.leg].get("len", 0.0))
+	if p.legs[p.leg].type in ["car", "van"]:
+		person_mm.set_instance_transform(i, HIDDEN)
 
 
 func _pick_cum(cum: Array, tot: float) -> int:
@@ -746,6 +831,16 @@ func update(delta: float, cam_target: Vector3, cam_dist: float) -> void:
 	var dt = delta * city.clock_mul
 	var near = cam_dist < SHOW_DIST
 	visible = near
+	# fill the neighbourhood you are looking at with the people who live there
+	var c2 = Vector2(cam_target.x, cam_target.z)
+	if cam_dist < 40 and c2.distance_to(local_c) > LOCAL_R * .8 and int(city.follow_p) < base_n:
+		_spawn_local(c2)
+	var kicks = 30
+	while local_queue.size() and kicks > 0:
+		var li: int = local_queue.pop_back()
+		if li < people.size():
+			_kick(li)
+		kicks -= 1
 	var budget = 12
 	for i in people.size():
 		var p = people[i]

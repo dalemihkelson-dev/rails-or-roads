@@ -83,6 +83,17 @@ func _run() -> void:
 			boaters += 1
 	print("smoke: boat owners ", boaters)
 	print("smoke: trips by mode ", cz.stats)
+	var tgt = Vector3(m.map.world.P(-79.398, 43.706).x, 0, m.map.world.P(-79.398, 43.706).y)
+	var t1 = Time.get_ticks_msec()
+	for k in 40:
+		cz.update(0.5, tgt, 6.0)
+	var lm = {}
+	for i in range(cz.base_n, cz.people.size()):
+		var p = cz.people[i]
+		if p.state == "move":
+			var t: String = p.legs[p.leg].type
+			lm[t] = lm.get(t, 0) + 1
+	print("smoke: local people ", cz.people.size() - cz.base_n, " moving ", lm, " ms ", Time.get_ticks_msec() - t1)
 	m.city3d.follow_next()
 	await _wait(10)
 	m.city3d.stop_follow()

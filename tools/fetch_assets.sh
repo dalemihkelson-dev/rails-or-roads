@@ -13,7 +13,7 @@ kenney() {  # kenney <asset page slug> <dir>
   html=$(curl -sSL -A "$UA" -w "\nHTTP %{http_code}" "$page")
   url=$(echo "$html" | grep -oE "(https://kenney.nl)?/media/pages/assets/[^\"' ]+\.zip" | head -1)
   [ -n "$url" ] && [ "${url:0:1}" = "/" ] && url="https://kenney.nl$url"
-  if [ -z "$url" ]; then echo "ASSET MISS kenney $1 $(echo "$html" | tail -1) $(echo "$html" | grep -oiE '.{0,120}(download|\.zip|media/pages).{0,160}' | head -6 | tr '\n' ' ')"; return; fi
+  if [ -z "$url" ]; then echo "ASSET MISS kenney $1 $(echo "$html" | tail -1) $(echo "$html" | grep -A12 -iE "id=.inline-download" | head -14 | tr '\n' ' ' | cut -c1-1500)"; return; fi
   curl -fsSL -A "$UA" -o "/tmp/fa/$1.zip" "$url" || { echo "ASSET MISS kenney $1 download"; return; }
   mkdir -p "$OUT/$2"
   unzip -q -o "/tmp/fa/$1.zip" -d "/tmp/fa/$1"

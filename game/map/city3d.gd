@@ -73,7 +73,8 @@ var cranes: Array = []       # [Node3D]
 var buses: Array = []
 var bus_mm: MultiMesh
 var street: Node3D
-var ground_mat: StandardMaterial3D
+var ground_mat: ShaderMaterial
+var ground_snow = 0.0
 var weather = "clear"
 var weather_t = 0.0
 var wx: GPUParticles3D
@@ -341,7 +342,6 @@ var water_polys: Array = []   # [{poly, rect}] for keeping new towers out of lak
 
 
 const GROUND := Color("#7d9163")   # farmland and lawns
-var ground_tint = GROUND
 
 
 func _ground() -> void:
@@ -350,20 +350,19 @@ func _ground() -> void:
 	pm.size = Vector2(8000, 8000)
 	g.mesh = pm
 	g.position = Vector3(700, 0, 600)
-	var gm = _mat(GROUND, false)
-	# CC0 grass texture from Poly Haven (fetched by the build), tiled in world space
+	var gm = _shader_mat(Shaders.GROUND)
+	# CC0 grass texture from Poly Haven (fetched by the build) as fine detail
 	if ResourceLoader.exists("res://assets/ext/grass/Diffuse.jpg"):
-		gm.albedo_texture = load("res://assets/ext/grass/Diffuse.jpg")
-		ground_tint = Color(1.05, 1.12, 0.95)
-		gm.albedo_color = ground_tint
-		gm.uv1_triplanar = true
-		gm.uv1_world_triplanar = true
-		gm.uv1_scale = Vector3(.35, .35, .35)
-		gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		if ResourceLoader.exists("res://assets/ext/grass/nor_gl.jpg"):
-			gm.normal_enabled = true
-			gm.normal_texture = load("res://assets/ext/grass/nor_gl.jpg")
-			gm.normal_scale = .6
+		gm.set_shader_parameter("tex", load("res://assets/ext/grass/Diffuse.jpg"))
+		gm.set_shader_parameter("has_tex", 1.0)
+	# town centres are greyer and more paved
+	var towns = []
+	for i in mini(sim.N, 48):
+		var d = sim.ZD[i]
+		var c = World.P(d.lo, d.la)
+		towns.append(Vector4(c.x, c.y, sqrt(float(d.pop)) * 48.0, clampf(float(d.pop) * 0.9 + float(d.jobs) * 0.4, 0.25, 0.85)))
+	gm.set_shader_parameter("towns", towns)
+	gm.set_shader_parameter("n_towns", towns.size())
 	ground_mat = gm
 	g.material_override = gm
 	root.add_child(g)
@@ -388,7 +387,7 @@ func _ground() -> void:
 			water_polys.append({"poly": poly, "rect": r})
 		else:
 			ip.append(poly)
-			ic.append(GROUND)
+			ic.append(Color("#7d9163"))
 	_flat_polys(lakes, wp, wc, 0.015)
 	_mesh(lakes, water_mat)
 	_flat_polys(land, ip, ic, 0.02)
@@ -1333,7 +1332,8 @@ func _update_weather(delta: float) -> void:
 	# light haze that thins as you zoom out, so the whole region stays readable
 	var haze = 0.12 / (dist * 1.3 + 80.0)
 	env.fog_density = lerpf(env.fog_density, haze + w_on * 0.004, minf(1.0, delta * 2.0))
-	ground_mat.albedo_color = ground_mat.albedo_color.lerp(ground_tint.lerp(Color("#e6eaee") * (2.4 if ground_tint != GROUND else 1.0), snow * .85), delta * .3)
+	ground_snow = lerpf(ground_snow, snow * .85, delta * .3)
+	ground_mat.set_shader_parameter("snow", ground_snow)
 	if wx.emitting:
 		var sz = clampf(dist, 1.0, 120.0)
 		wx.position = target + Vector3(0, sz * .9, 0)
