@@ -3,10 +3,10 @@ extends Node2D
 ## zoom (widths are in screen pixels). Redrawn only when the zoom changes.
 
 var groups: Array = []   # [{segs: PackedVector2Array, color: Color, px: float, aa: bool}]
-var zoom := 1.0
-var fade_from := -99.0   # map zoom level (ZL) where the layer starts to appear
-var fade_to := -99.0     # ZL where it is fully visible
-var zl := 0.0
+var zoom = 1.0
+var fade_from = -99.0   # map zoom level (ZL) where the layer starts to appear
+var fade_to = -99.0     # ZL where it is fully visible
+var zl = 0.0
 
 
 ## px is a fixed pixel width, or an array of [zoom level, width] stops.
@@ -28,7 +28,7 @@ static func interp(stops: Array, z: float) -> float:
 func set_view(z: float, level: float) -> void:
 	zoom = z
 	zl = level
-	var a := 1.0
+	var a = 1.0
 	if fade_to > fade_from:
 		a = clampf((level - fade_from) / (fade_to - fade_from), 0, 1)
 	modulate.a = a
@@ -47,7 +47,7 @@ func _draw() -> void:
 
 ## Turn a polyline into pairs of points for draw_multiline.
 static func to_segs(pts: PackedVector2Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
+	var out = PackedVector2Array()
 	for i in range(1, pts.size()):
 		out.append(pts[i - 1])
 		out.append(pts[i])

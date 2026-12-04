@@ -41,11 +41,11 @@ var HW_BY_PROJ: Dictionary = {}
 
 # ---------------------------------------------------------------- state
 var st: Dictionary = {}
-var batch_busy := false
+var batch_busy = false
 
 
 func _init() -> void:
-	var f := FileAccess.open("res://data/tables.json", FileAccess.READ)
+	var f = FileAccess.open("res://data/tables.json", FileAccess.READ)
 	T = JSON.parse_string(f.get_as_text())
 	ZD = T.ZD
 	N = ZD.size()
@@ -59,7 +59,7 @@ func _init() -> void:
 	DIST = T.DIST
 	MID = []
 	for row in T.MID:
-		var r2 := []
+		var r2 = []
 		for v in row:
 			r2.append(int(v))
 		MID.append(r2)
@@ -85,7 +85,7 @@ func _reset_tables() -> void:
 	LINES = T.LINES.duplicate(true)
 	HW = T.HW.duplicate(true)
 	for l in LINES:
-		var zs := []
+		var zs = []
 		for v in l.zs:
 			zs.append(int(v))
 		l.zs = zs
@@ -131,11 +131,11 @@ func hypot(x: float, y: float) -> float:
 
 
 func nearest(p: Array) -> int:
-	var b := 0
-	var bd := 1e9
+	var b = 0
+	var bd = 1e9
 	for i in N:
 		var z = ZD[i]
-		var d := hypot((p[0] - z.lo) * .723, p[1] - z.la)
+		var d = hypot((p[0] - z.lo) * .723, p[1] - z.la)
 		if d < bd:
 			bd = d
 			b = i
@@ -150,7 +150,7 @@ func by_city(by: String) -> Dictionary:
 
 
 func city_zones(c: Dictionary) -> Array:
-	var zs := []
+	var zs = []
 	for id in c.zones:
 		zs.append(ZI[id])
 	return zs
@@ -190,7 +190,7 @@ func defaultPol() -> Dictionary:
 
 
 func evShare(y: float) -> float:
-	var sh := 0.0
+	var sh = 0.0
 	if not st.is_empty():
 		sh = st.pol.fuel * .05 + st.get("evShift", 0.0) + ((st.fed.get("evm", .5) - .3) * 3 if st.get("fed") else 0.0) + ((st.glob.oil - 1) * 4 if st.get("glob") else 0.0)
 	return .95 / (1 + exp(-(y - 2045 + sh) / 7.0))
@@ -198,15 +198,15 @@ func evShare(y: float) -> float:
 
 func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 	_reset_tables()
-	var r := Rg([seed, "init"])
+	var r = Rg([seed, "init"])
 	st = {}
-	var z := []
+	var z = []
 	for zd in ZD:
 		z.append({"pop": zd.pop, "jobs": zd.jobs, "intPop": zd.pop, "greenPop": 0.0, "green": zd.green, "cap": zd.cap, "artSpent": 0.0, "artAdd": 0.0, "brtSpent": 0.0, "brt": 0.0, "upz": 0.0, "bike": zd.bike, "busX": 0.0, "lastDP": 0.0})
-	var tti := []
+	var tti = []
 	for zd in ZD:
 		tti.append(zd.tti)
-	var city := []
+	var city = []
 	for c in CITIES:
 		city.append({"lean": c.lean, "tax": c.tax, "nimby": c.nimby, "levy": R.jround(c.tax * 4), "bus": 100, "upzone": c.nimby < .45, "roadShare": R.fixed(1 - c.lean, 2), "leader": c.leader, "statement": "", "src": "personality", "deficit": 0.0, "due": false, "appr": 0.0})
 	st = {"v": 3, "scn": opt.get("scn", "free"), "whatIf": opt.get("wi", "today"), "ach": {}, "agents": [], "stories": [],
@@ -222,11 +222,11 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 		"mx": {"priorities": PROV_PARTIES.PC.mx.duplicate(), "reformInvest": 1, "statement": "", "src": "personality", "due": false},
 		"pots": {}, "life": null, "events": [], "aust": 0.0, "alert": null, "justOpened": [], "toasts": []}
 	for p in PJ:
-		var s := {"status": p.get("status", "proposed"), "spent": 0.0, "by": null}
+		var s = {"status": p.get("status", "proposed"), "spent": 0.0, "by": null}
 		if p.get("status") == "building":
-			var rr := Rg([seed, "delay", p.id])
+			var rr = Rg([seed, "delay", p.id])
 			var lateMean: float = (1.3 if p.side == "r" else 2.2) * p.risk
-			var d := R.jround(minf(lateMean * 2.6, -log(1 - rr.n() * .98) * lateMean))
+			var d = R.jround(minf(lateMean * 2.6, -log(1 - rr.n() * .98) * lateMean))
 			if p.id == "c_gard":
 				d = 0
 			s.official = int(p.open)
@@ -235,7 +235,7 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 			s.by = p.by
 		st.proj[p.id] = s
 	# macro event schedule (depends only on seed, not on choices)
-	var er := Rg([seed, "events"])
+	var er = Rg([seed, "events"])
 	for y in range(2027, 2127):
 		if er.n() < .07: st.events.append({"y": y, "t": "rec"})
 		if er.n() < .04: st.events.append({"y": y, "t": "fedT"})
@@ -252,9 +252,9 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 		if er.n() < .04 + (y - 2026) * .0006: st.events.append({"y": y, "t": "fail", "r": er.n()})
 		if er.n() < .06: st.events.append({"y": y, "t": "land", "r": er.n()})
 		if er.n() < .04: st.events.append({"y": y, "t": "greenbelt"})
-	var gr2 := Rg([seed, "gev"])
+	var gr2 = Rg([seed, "gev"])
 	for y in range(2027, 2127):
-		var x := gr2.n()
+		var x = gr2.n()
 		if x < .04: st.gev.append({"y": y, "t": "tariffUp"})
 		elif x < .075: st.gev.append({"y": y, "t": "tariffDn"})
 		elif x < .12: st.gev.append({"y": y, "t": "rateUp"})
@@ -268,12 +268,12 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 	initSocial()
 	calibrate()
 	applyWhatIf(st.whatIf)
-	var net := network()
-	var m := settle(net)
+	var net = network()
+	var m = settle(net)
 	rebaseSocial(m)
 	st.life = lifeYear(m, net, 2026)
 	economy(m)
-	var fin := finance(m, net, st.life, true)
+	var fin = finance(m, net, st.life, true)
 	st.last = {"m": m, "fin": fin, "net": net}
 	initAgents()
 	v3Init()
@@ -299,9 +299,9 @@ func hwOpen(h: Dictionary) -> bool:
 
 
 func network() -> Dictionary:
-	var RT := R.filled(N, 0.0)
-	var GO := R.filled(N, 0.0)
-	var CAP := []
+	var RT = R.filled(N, 0.0)
+	var GO = R.filled(N, 0.0)
+	var CAP = []
 	for i in N:
 		CAP.append(ZD[i].art * (1 + st.z[i].artAdd))
 	for l in LINES:
@@ -317,7 +317,7 @@ func network() -> Dictionary:
 				GO[zi] += w
 			else:
 				RT[zi] += w
-	var laneKm := 0.0
+	var laneKm = 0.0
 	for h in HW:
 		if not hwOpen(h):
 			continue
@@ -328,10 +328,10 @@ func network() -> Dictionary:
 		for sg in h.seg:
 			CAP[sg[0]] += lanes * sg[1] * 3 * util
 			laneKm += lanes * sg[1]
-	var art := 0.0
+	var art = 0.0
 	for i in N:
 		art += ZD[i].art * (1 + st.z[i].artAdd) * .3
-	var cap2 := []
+	var cap2 = []
 	for c in CAP:
 		cap2.append(c * st.capMul)
 	return {"RT": RT, "GO": GO, "CAP": cap2, "laneKm": laneKm + art, "hsr": st.flags.hsr}
@@ -345,28 +345,28 @@ func travel(net: Dictionary) -> Dictionary:
 	var GO: Array = net.GO
 	var pol: Dictionary = st.pol
 	var y: float = st.year
-	var ev := evShare(y)
+	var ev = evShare(y)
 	var oil: float = st.glob.oil if st.get("glob") else 1.0
 	var cm: float = st.carTimeMul
 	var carb: float = st.fed.get("carbon", 0.0) * .00018 if st.get("fed") else 0.0
-	var nf := []
+	var nf = []
 	for i in N:
 		nf.append(Z[i].get("newc", 0.0) / Z[i].pop - st.nf0[i] if st.get("nf0") else 0.0)
 	var bans: Dictionary = {} if st.sandbox else st.prov.bans
 	var toll: float = 0.0 if bans.get("toll") else pol.toll
 	var fuel: float = 0.0 if bans.get("fuel") else pol.fuel
 	var cordon: float = 0.0 if bans.get("cordon") else pol.cordon
-	var out := {"share": [], "avgT": [], "acc": [], "carAcc": [], "lab": R.filled(N, 0.0), "L": R.filled(N, 0.0), "rides": 0.0, "fareFlow": 0.0, "vkt": 0.0, "interVKT": 0.0, "delay": 0.0, "carTrips": 0.0, "carTEY": 0.0, "trTEY": 0.0, "tripsTot": 0.0}
-	var park := []
+	var out = {"share": [], "avgT": [], "acc": [], "carAcc": [], "lab": R.filled(N, 0.0), "L": R.filled(N, 0.0), "rides": 0.0, "fareFlow": 0.0, "vkt": 0.0, "interVKT": 0.0, "delay": 0.0, "carTrips": 0.0, "carTEY": 0.0, "trTEY": 0.0, "tripsTot": 0.0}
+	var park = []
 	for zd in ZD:
 		park.append(zd.park + pol.park / 250.0 * .6)
-	var hsrPairs := {}
+	var hsrPairs = {}
 	for id in net.hsr:
 		hsrPairs[ZI[id]] = true
 	out.trOnly = R.filled(N, 0.0); out.act = R.filled(N, 0.0); out.ct = []; out.tt = []; out.sp = []; out.ac = []
 	out.vktZ = R.filled(N, 0.0); out.ridesZ = R.filled(N, 0.0); out.actTrips = 0.0; out.bikeKm = 0.0
 	out.share = R.filled(N, 0.0); out.avgT = R.filled(N, 0.0); out.acc = R.filled(N, 0.0); out.carAcc = R.filled(N, 0.0)
-	var A := []
+	var A = []
 	for i in N:
 		var zd = ZD[i]
 		A.append(clamp_(zd.act * pow(Z[i].bike / zd.bike, .5) * pow(Z[i].pop / zd.pop, .25) * (1 + .25 * tanh((y - 2026) / 25.0)) * (1 + .15 * (Z[i].get("culture", 0.0) - (st.cul0[i] if st.get("cul0") else 0.0))), 0, .6))
@@ -374,12 +374,12 @@ func travel(net: Dictionary) -> Dictionary:
 		var zi: Dictionary = Z[i]
 		var c: Dictionary = st.city[CITY_OF[i]]
 		var busEff: float = c.bus / 100.0 * (1 + zi.brt + zi.busX) * (1 - st.get("aust", 0.0)) * v3busM(i)
-		var W := 0.0
-		var CA := 0.0
-		var rows := []
-		var ct := []; var tt := []; var sp := []; var ac := []
+		var W = 0.0
+		var CA = 0.0
+		var rows = []
+		var ct = []; var tt := []; var sp := []; var ac := []
 		for j in N:
-			var same := i == j
+			var same = i == j
 			var d: float = ZD[i].intra if same else DIST[i][j]
 			var tti: float = TT_[i] if same else (TT_[i] + TT_[j]) / 2.0
 			var ff: float = 5 + d / (28.0 if same else 55.0) * 60
@@ -409,10 +409,10 @@ func travel(net: Dictionary) -> Dictionary:
 			out.lab[j] += zi.pop * exp(-t / 20.0)
 			rows.append([j, d, sh, t, w, trC, carT, (5 + (ff - 5)) * cm, act, trT])
 		out.ct.append(ct); out.tt.append(tt); out.sp.append(sp); out.ac.append(ac)
-		var S := 0.0
-		var TT := 0.0
-		var AC := 0.0
-		var TO := 0.0
+		var S = 0.0
+		var TT = 0.0
+		var AC = 0.0
+		var TO = 0.0
 		for row in rows:
 			var j: int = row[0]
 			var d: float = row[1]
@@ -424,13 +424,13 @@ func travel(net: Dictionary) -> Dictionary:
 			var ffT: float = row[7]
 			var act: float = row[8]
 			var trT: float = row[9]
-			var f := w / W
+			var f = w / W
 			var p: float = zi.pop * f * st.tripRate
-			var sh := sh0 * (1 - act)
-			var cs := (1 - sh0) * (1 - act)
+			var sh = sh0 * (1 - act)
+			var cs = (1 - sh0) * (1 - act)
 			S += f * sh; TT += f * t; AC += f * act; TO += f * trT
 			out.rides += p * sh; out.ridesZ[i] += p * sh; out.fareFlow += p * sh * trC; out.tripsTot += p; out.actTrips += p * act
-			var cv := p * cs * d
+			var cv = p * cs * d
 			out.vkt += cv; out.vktZ[i] += cv; out.carTrips += p * cs; out.delay += p * cs * maxf(0, carT - ffT)
 			if i == j:
 				out.L[i] += cv
@@ -445,7 +445,7 @@ func travel(net: Dictionary) -> Dictionary:
 func settle(net: Dictionary) -> Dictionary:
 	var gj: float = totals().jobs / st.base.jobs if st.get("base") else 1.0
 	for k in 4:
-		var m := travel(net)
+		var m = travel(net)
 		for i in N:
 			var fr: float = st.base.L[i] * .16 * gj * v3truck() * (.92 if st.fx.rec > 0 else 1.0) if st.get("base") else 0.0
 			var v: float = (m.L[i] * v4load(i) + fr) / (st.k[i] * net.CAP[i])
@@ -458,18 +458,18 @@ func lg(p: float) -> float:
 
 
 func calibrate() -> void:
-	var net := network()
+	var net = network()
 	for it in 40:
-		var m := travel(net)
+		var m = travel(net)
 		for i in N:
 			st.asc[i] += lg(ZD[i].share) - lg(clamp_(m.share[i], .001, .999))
-	var m := travel(net)
+	var m = travel(net)
 	st.k = []
 	for i in N:
 		var z = ZD[i]
 		st.k.append(m.L[i] * 1.16 / (net.CAP[i] * pow((z.tti - 1) / .15, .25)))
-	var g := totals()
-	var occ := []
+	var g = totals()
+	var occ = []
 	for i in N:
 		occ.append(st.z[i].pop / (st.z[i].cap + ZD[i].green * .0045))
 	st.base = {"pop": g.pop, "jobs": g.jobs, "rides": m.rides, "fareFlow": m.fareFlow, "vkt": m.vkt, "interVKT": m.interVKT, "delay": m.delay, "carTEY": m.carTEY, "trTEY": m.trTEY, "carTrips": m.carTrips, "laneKm": net.laneKm, "assetT": 60.0,
@@ -478,8 +478,8 @@ func calibrate() -> void:
 
 
 func totals() -> Dictionary:
-	var pop := 0.0
-	var jobs := 0.0
+	var pop = 0.0
+	var jobs = 0.0
 	for z in st.z:
 		pop += z.pop
 		jobs += z.jobs
@@ -487,8 +487,8 @@ func totals() -> Dictionary:
 
 
 func popAvg(a: Array) -> float:
-	var s := 0.0
-	var p := 0.0
+	var s = 0.0
+	var p = 0.0
 	for i in st.z.size():
 		s += a[i] * st.z[i].pop
 		p += st.z[i].pop
@@ -497,13 +497,13 @@ func popAvg(a: Array) -> float:
 
 # ---------------------------------------------------------------- daily life
 func climate(y: float) -> Dictionary:
-	var t := (y - 2026) / 74.0
+	var t = (y - 2026) / 74.0
 	return {"snow": maxf(2, 6.5 - 3.5 * t), "frz": maxf(1.5, 3 - 1 * t), "rain": 8 + 9 * t, "heat": minf(48, 12 + 28 * t), "flood": .06 + .14 * t}
 
 
 func _place(days: Array, r: JS.Rng, n: int, from: int, to: int, kind: String, val: String) -> void:
 	for k in n:
-		var dd := int(floor(from + r.n() * (to - from))) % 365
+		var dd = int(floor(from + r.n() * (to - from))) % 365
 		var day: Dictionary = days[(dd + 365) % 365]
 		if kind == "wx":
 			if day.wx == null:
@@ -513,12 +513,12 @@ func _place(days: Array, r: JS.Rng, n: int, from: int, to: int, kind: String, va
 
 
 func lifeYear(m: Dictionary, net: Dictionary, y: int) -> Dictionary:
-	var r := Rg([st.seed, "life", y])
-	var cl := climate(y)
-	var days := []
+	var r = Rg([st.seed, "life", y])
+	var cl = climate(y)
+	var days = []
 	for d in 365:
 		days.append({"d": d, "w": (d + 3) % 7 < 5, "wx": null, "ev": []})
-	var wx := {"snow": R.poisson(cl.snow, r), "frz": R.poisson(cl.frz, r), "rain": R.poisson(cl.rain, r), "heat": R.poisson(cl.heat, r)}
+	var wx = {"snow": R.poisson(cl.snow, r), "frz": R.poisson(cl.frz, r), "rain": R.poisson(cl.rain, r), "heat": R.poisson(cl.heat, r)}
 	_place(days, r, wx.snow, -60, 80, "wx", "snow")
 	_place(days, r, wx.frz, -45, 75, "wx", "frz")
 	_place(days, r, wx.rain, 95, 300, "wx", "rain")
@@ -526,7 +526,7 @@ func lifeYear(m: Dictionary, net: Dictionary, y: int) -> Dictionary:
 	var flood: bool = r.n() < cl.flood * (1 + st.get("farmland", 0.0) / 1500.0)
 	if flood:
 		days[180 + int(floor(r.n() * 40))].wx = "flood"
-	var cnt := {}
+	var cnt = {}
 	cnt.leafs = 41 + R.poisson(4, r)
 	cnt.raptors = 41 + (R.poisson(6, r) if r.n() < .4 else 0)
 	cnt.jays = 81 + (R.poisson(7, r) if r.n() < .25 else 0)
@@ -548,22 +548,22 @@ func lifeYear(m: Dictionary, net: Dictionary, y: int) -> Dictionary:
 		champ = ["Leafs", "Raptors", "Jays"][int(floor(r.n() * 3))]
 	if champ:
 		days[170].ev.append(champ + " parade")
-	var wsum := 0.0
-	var vcA := 0.0
+	var wsum = 0.0
+	var vcA = 0.0
 	for i in N:
 		var v: float = m.L[i] / (st.k[i] * net.CAP[i])
 		vcA += m.L[i] * v
 		wsum += m.L[i]
 	vcA /= wsum
 	var rtTot: float = R.asum(net.RT) + R.asum(net.GO)
-	var res := tanh(rtTot / 180.0)
-	var base := 1 + .15 * pow(vcA, 4)
-	var rd := 0.0
-	var tr := 0.0
-	var eventRiders := 0.0
-	var worst := {"x": 0.0, "day": null}
+	var res = tanh(rtTot / 180.0)
+	var base = 1 + .15 * pow(vcA, 4)
+	var rd = 0.0
+	var tr = 0.0
+	var eventRiders = 0.0
+	var worst = {"x": 0.0, "day": null}
 	for day in days:
-		var k := dayFx(day)
+		var k = dayFx(day)
 		var dem: float = (1.0 if day.w else .68) * k.dem * (1 + k.down * .25)
 		var v: float = vcA * dem / k.cap
 		var x: float = (1 + .15 * pow(v, 4)) / (base if day.w else (1 + .15 * pow(vcA * .68, 4))) - 1
@@ -574,7 +574,7 @@ func lifeYear(m: Dictionary, net: Dictionary, y: int) -> Dictionary:
 			eventRiders += k.down * 30000 * m.share[0]
 		if x + tx > worst.x:
 			worst = {"x": x + tx, "day": day}
-	var dayList := []
+	var dayList = []
 	for d in days:
 		dayList.append([d.wx if d.wx else "", "|".join(PackedStringArray(d.ev))])
 	var wd = worst.day
@@ -585,10 +585,10 @@ func lifeYear(m: Dictionary, net: Dictionary, y: int) -> Dictionary:
 
 ## Base weather/event effects for one day (v4 adds holidays on top).
 func dayFx(day: Dictionary) -> Dictionary:
-	var cap := 1.0
-	var dem := 1.0
-	var tcap := 1.0
-	var down := 0.0
+	var cap = 1.0
+	var dem = 1.0
+	var tcap = 1.0
+	var down = 0.0
 	match day.get("wx"):
 		"snow": cap = .66; dem = .88; tcap = .8
 		"frz": cap = .55; dem = .85; tcap = .7
@@ -605,11 +605,11 @@ func dayFx(day: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- finance
 func cityShares() -> Array:
-	var t := totals()
-	var out := []
+	var t = totals()
+	var out = []
 	for c in CITIES:
-		var p := 0.0
-		var j := 0.0
+		var p = 0.0
+		var j = 0.0
 		for id in c.zones:
 			p += st.z[ZI[id]].pop
 			j += st.z[ZI[id]].jobs
@@ -618,7 +618,7 @@ func cityShares() -> Array:
 
 
 func newOpex() -> float:
-	var o := 0.0
+	var o = 0.0
 	for p in PJ:
 		if p.get("opex") and st.proj[p.id].status == "open" and p.get("status") != "open":
 			o += p.opex * (.5 if (p.by == "mx" or p.by == "fed") else 1.0)
@@ -629,19 +629,19 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	var pol: Dictionary = st.pol
 	var b: Dictionary = st.base
 	var y: float = st.year
-	var t := totals()
+	var t = totals()
 	var g: float = t.pop / b.pop
 	var gj: float = t.jobs / b.jobs
-	var ev := evShare(y)
-	var ev0 := evShare(2026)
-	var rec := .93 if st.fx.rec > 0 else 1.0
+	var ev = evShare(y)
+	var ev0 = evShare(2026)
+	var rec = .93 if st.fx.rec > 0 else 1.0
 	var eI: float = st.get("eIdx", 1.0)
 	if eI == 0: eI = 1.0
-	var assess := pow(g, .85) * pow(gj, .15) * rec * eI
+	var assess = pow(g, .85) * pow(gj, .15) * rec * eI
 	var bans: Dictionary = {} if st.sandbox else st.prov.bans
-	var Rv := {}
-	var X := {}
-	var tools := {}
+	var Rv = {}
+	var X = {}
+	var tools = {}
 	Rv.muni = 4.3 * assess
 	Rv.fares = 2.45 * (m.fareFlow / b.fareFlow) + life.eventRiders * pol.fare * 1e-9 * 0.7
 	Rv.prov = 2.9 * sqrt(g) * eI
@@ -653,13 +653,13 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	tools.hst = 0.0 if bans.get("hst") else pol.hst * 1.35 * g * rec
 	tools.reg = pol.reg * .0047 * sqrt(m.carTrips / b.carTrips)
 	tools.dc = pol.dc * st.lastDP * .385
-	var lvcBase := 0.0
+	var lvcBase = 0.0
 	for i in N:
 		var z = st.z[i]
 		lvcBase += z.get("lastDP", 0.0) * tanh(net.RT[i] / 15.0) * (1.0 if z.upz > 0 else .3)
 	tools.lvc = pol.lvc / 100.0 * 25 * lvcBase
-	var busBase := 3.0 * sqrt(g)
-	var wage := pow(1.003, y - 2026)
+	var busBase = 3.0 * sqrt(g)
+	var wage = pow(1.003, y - 2026)
 	var aus: float = st.get("aust", 0.0)
 	X.bus = busBase * wage * (1 - aus)
 	X.rail = (1.9 + newOpex() + 1.0 * (pol.go - 100) / 100.0) * wage * (1 - aus * .5)
@@ -676,16 +676,16 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	X.ev = pol.ev
 	var rate: float = (st.glob.rate + .012 if st.get("glob") else .043) - (.008 if st.fed.get("cib") else 0.0) + (.015 if st.debt > 4 * R.dsum(Rv) else 0.0)
 	X.debt = st.debt * rate + st.debt / 30.0
-	var own := R.dsum(Rv) + R.dsum(tools)
-	var need := R.dsum(X)
+	var own = R.dsum(Rv) + R.dsum(tools)
+	var need = R.dsum(X)
 	var borrow: float = 0.0 if st.debt > (3.5 if st.fed.get("cib") else 3.0) * own else pol.borrow
-	var free := own - need + borrow
-	var emergency := 0.0
+	var free = own - need + borrow
+	var emergency = 0.0
 	if free < 0:
 		emergency = -free
 		free = 0.0
-	var sh := cityShares()
-	var city := []
+	var sh = cityShares()
+	var city = []
 	for ci in CITIES.size():
 		var s: Dictionary = st.city[ci]
 		var lev: float = s.levy * .145 * sh[ci].a * assess / eI * (st.cityE[ci] if st.get("cityE") else 1.0)
@@ -694,7 +694,7 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	var provBase: float = (1.5 if y <= 2029 else minf(5, 1.5 + (y - 2029) * .7)) * sqrt(g) * rec
 	var provCap: float = provBase * (1.0 if st.sandbox else st.prov.cap)
 	var fp: Dictionary = {"transit": 1.0, "road": .35} if st.sandbox else st.fed
-	var comp := compliance()
+	var comp = compliance()
 	var fedT: float = .9 * fp.transit * sqrt(g) * comp
 	var fedR: float = .6 * fp.road * sqrt(g)
 	return {"R": Rv, "tools": tools, "X": X, "own": own, "need": need, "borrow": borrow, "emergency": emergency, "free": free, "rate": rate, "city": city, "provCap": provCap, "fedT": fedT, "fedR": fedR, "comp": comp, "assetT": assetT, "preview": preview}
@@ -703,34 +703,34 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 # ---------------------------------------------------------------- household costs
 func household(m: Dictionary, fin: Dictionary) -> Dictionary:
 	var y: float = st.year
-	var ev := evShare(y)
+	var ev = evShare(y)
 	var pol: Dictionary = st.pol
 	var b: Dictionary = st.base
 	var bans: Dictionary = {} if st.sandbox else st.prov.bans
 	var KKM: float = 18000 / (b.vkt / b.pop * 2.6)
 	var KTR: float = 1100 / (3.3 * b.rides / b.pop * 2.6)
 	var hhs: float = totals().pop / 2.6
-	var cl := 0.0
+	var cl = 0.0
 	for ci in st.city.size():
 		cl += fin.city[ci].lev
 	var taxes: float = (fin.R.muni + R.dsum(fin.tools) + cl) / hhs * 1e3
-	var agg := {"car": 0.0, "fuel": 0.0, "park": 0.0, "transit": 0.0, "bike": 0.0, "tax": 0.0, "total": 0.0, "hours": 0.0, "cars": 0.0}
-	var P := 0.0
-	var zones := []
+	var agg = {"car": 0.0, "fuel": 0.0, "park": 0.0, "transit": 0.0, "bike": 0.0, "tax": 0.0, "total": 0.0, "hours": 0.0, "cars": 0.0}
+	var P = 0.0
+	var zones = []
 	for i in N:
 		var Zp: float = st.z[i].pop
 		var sh: float = m.share[i]
 		var ac: float = m.act[i]
-		var cars := clamp_(.35 + 1.6 * pow(maxf(0, 1 - sh - ac), 1.3), .3, 2.2)
+		var cars = clamp_(.35 + 1.6 * pow(maxf(0, 1 - sh - ac), 1.3), .3, 2.2)
 		var kmv: float = m.vktZ[i] / Zp * 2.6 * KKM
 		var own: float = cars * (7800 + pol.reg)
 		var run: float = kmv * ((1 - ev) * (.13 * (.7 + .3 * st.glob.oil if st.get("glob") else 1.0) + (0.0 if bans.get("fuel") else pol.fuel) / 100.0 * .08 + st.fed.get("carbon", 0.0) * .00018 * .1) + ev * .035 + .05) + kmv * .35 * (0.0 if bans.get("toll") else pol.toll)
 		var park: float = kmv / 18000.0 * 380 + pol.park / 250.0 * .6 * 250 * cars * .45 + (((0.0 if bans.get("cordon") else pol.cordon) * 60 * cars) if i == 0 else 0.0)
 		var transit: float = m.ridesZ[i] / Zp * 2.6 * KTR * pol.fare
-		var bike := ac * 2.6 * 260
+		var bike = ac * 2.6 * 260
 		var hours: float = m.avgT[i] * 2 * 240 / 60.0 * 1.3
-		var total := own + run + park + transit + bike + taxes
-		var o := {"cars": cars, "car": own, "fuel": run, "park": park, "transit": transit, "bike": bike, "tax": taxes, "total": total, "hours": hours}
+		var total = own + run + park + transit + bike + taxes
+		var o = {"cars": cars, "car": own, "fuel": run, "park": park, "transit": transit, "bike": bike, "tax": taxes, "total": total, "hours": hours}
 		for k in agg:
 			agg[k] += o[k] * Zp
 		P += Zp
@@ -759,19 +759,19 @@ func homePrice(i: int) -> float:
 
 func equity(m: Dictionary, _fin: Dictionary) -> Dictionary:
 	var pol: Dictionary = st.pol
-	var tOnly := popAvg(m.trOnly)
+	var tOnly = popAvg(m.trOnly)
 	var pass_: float = pol.fare * 47 * 12 * 1.6
-	var carFree := pass_ + 260
-	var e := evShare(st.year)
+	var carFree = pass_ + 260
+	var e = evShare(st.year)
 	var lowCar: float = 5200 + 12000 * ((1 - e) * (.13 + (pol.fuel / 100.0 * .08 if (st.sandbox or not st.prov.bans.get("fuel")) else 0.0)) + e * .035 + .05) + pol.reg
 	return {"tOnly": tOnly, "carFree": carFree, "lowCar": lowCar, "carFreeShare": carFree / 45000.0, "lowCarShare": lowCar / 45000.0}
 
 
 func deaths(m: Dictionary) -> float:
-	var bk := 0.0
+	var bk = 0.0
 	for z in st.z:
 		bk += z.bike
-	var bk0 := 0.0
+	var bk0 = 0.0
 	for z in ZD:
 		bk0 += z.bike
 	return 230 * pow(m.vkt / st.base.vkt, .9) * (1 - .25 * tanh((bk - bk0) / 1500.0)) * (.75 if st.get("av") else 1.0)
@@ -797,7 +797,7 @@ func provApply(party: String, leader: String) -> void:
 		if not s:
 			continue
 		if s.status == "building":
-			var prog := projProgress(id)
+			var prog = projProgress(id)
 			if prog < .65:
 				s.status = "cancelled"
 				news("The new %s government cancels %s." % [P.name, PI[id].name])
@@ -809,7 +809,7 @@ func projProgress(id: String) -> float:
 	if s.status == "open":
 		return 1.0
 	if s.get("official"):
-		var span := maxf(1, s.official - 2022)
+		var span = maxf(1, s.official - 2022)
 		return clamp_((st.year - 2022) / span, 0, 1)
 	if s.status == "building":
 		var tc = s.get("true")
@@ -818,11 +818,11 @@ func projProgress(id: String) -> float:
 
 
 func elections(y: int) -> void:
-	var r := Rg([st.seed, "elect", y])
+	var r = Rg([st.seed, "elect", y])
 	var appr: float = st.approval
 	# Ontario (no fixed date after 2025; must be held by early 2030)
 	if y == st.prov.next:
-		var late := 0
+		var late = 0
 		for p in PJ:
 			var sp: Dictionary = st.proj[p.id]
 			if sp.get("official") and sp.open > sp.official + 1:
@@ -830,22 +830,22 @@ func elections(y: int) -> void:
 		st.prov.appr = clamp_(appr - late * 1.5, 5, 95)
 		var inc: String = st.prov.party
 		var hpI: float = st.hist[-1].homePrice / st.hist[0].homePrice if st.hist.size() else 1.0
-		var hv := 0.0
+		var hv = 0.0
 		for ci in CITIES.size():
 			hv += voters(ci).housing
 		hv /= CITIES.size()
 		var keep: bool = r.n() < clamp_(.42 + (st.prov.appr - 50) / 70.0 + (.08 if inc == "PC" and y < 2031 else 0.0) - maxf(0, hpI - 1.1) * hv * .8, .12, .85)
-		var party := inc
+		var party = inc
 		if not keep:
-			var pool := []
+			var pool = []
 			for p in PROV_PARTIES:
 				if p != inc:
 					pool.append(p)
-			var w := {"PC": .48, "LIB": .34, "NDP": .26, "GRN": .06}
-			var tot := 0.0
+			var w = {"PC": .48, "LIB": .34, "NDP": .26, "GRN": .06}
+			var tot = 0.0
 			for p in pool:
 				tot += w[p]
-			var x := r.n() * tot
+			var x = r.n() * tot
 			for p in pool:
 				x -= w[p]
 				if x <= 0:
@@ -867,10 +867,10 @@ func elections(y: int) -> void:
 		var debate: bool = hpI > 1.12 and st.fed.get("imm", 1.0) >= .95
 		if debate:
 			news("Housing costs and immigration levels dominate the federal campaign.")
-		var keep := r.n() < (.4 if debate else .5)
-		var party := inc
+		var keep = r.n() < (.4 if debate else .5)
+		var party = inc
 		if not keep:
-			var pool := []
+			var pool = []
 			for p in FED_PARTIES:
 				if p != inc:
 					pool.append(p)
@@ -902,19 +902,19 @@ func elections(y: int) -> void:
 		for ci in CITIES.size():
 			var c: Dictionary = CITIES[ci]
 			var s: Dictionary = st.city[ci]
-			var zs := city_zones(c)
+			var zs = city_zones(c)
 			var h: Array = st.hist
 			var prev = h[h.size() - 4] if h.size() > 4 else (h[0] if h.size() else null)
-			var tNow := 0.0
+			var tNow = 0.0
 			for i in zs:
 				tNow += st.last.m.avgT[i] if st.get("last") else 0.0
 			tNow /= zs.size()
 			var tPrev: float = prev.cityT[ci] if prev else tNow
 			s.appr = clamp_(55 - (tNow - tPrev) * 3 - s.levy * .8 + (s.bus - 100) * .05, 10, 90)
 			var upset: bool = r.n() < clamp_(.25 + (50 - s.appr) / 80.0, .08, .75)
-			var vt := voters(ci)
+			var vt = voters(ci)
 			if upset:
-				var dir := 1 if (vt.housing + vt.transit) - (vt.roads + vt.cost) + (r.n() - .5) * .4 > 0 else -1
+				var dir = 1 if (vt.housing + vt.transit) - (vt.roads + vt.cost) + (r.n() - .5) * .4 > 0 else -1
 				s.nimby = clamp_(s.nimby - (vt.housing - .25) * .3, .1, .9)
 				s.lean = clamp_(s.lean + dir * (.12 + r.n() * .18), .1, .95)
 				s.tax = clamp_(s.tax + (r.n() - .55) * .2, .1, .9)
@@ -929,11 +929,11 @@ func elections(y: int) -> void:
 func ruleCity(ci: int, _y: int, term: bool) -> void:
 	var c: Dictionary = CITIES[ci]
 	var s: Dictionary = st.city[ci]
-	var zs := city_zones(c)
+	var zs = city_zones(c)
 	var m: Dictionary = st.last.m
-	var tti := 0.0
-	var share := 0.0
-	var room := 0.0
+	var tti = 0.0
+	var share = 0.0
+	var room = 0.0
 	for i in zs:
 		tti += st.tti[i]
 		share += m.share[i]
@@ -972,7 +972,7 @@ func ruleFed(term: bool) -> void:
 
 
 func ruleMx(term: bool) -> void:
-	var late := 0
+	var late = 0
 	for id in st.proj:
 		var s: Dictionary = st.proj[id]
 		if s.get("official") and s.actual > s.official:
@@ -1032,7 +1032,7 @@ func macro(y: int) -> void:
 				fx.grantR += 2.5
 				news("Queen's Park announces a $2.5B one-time \"Get It Built\" roads fund.")
 			"tbm":
-				var b := PJ.filter(func(p): return st.proj[p.id].status == "building" and p.side == "t" and p.get("line"))
+				var b = PJ.filter(func(p): return st.proj[p.id].status == "building" and p.side == "t" and p.get("line"))
 				if b.size():
 					var p: Dictionary = b[int(floor(e.r * b.size()))]
 					var s: Dictionary = st.proj[p.id]
@@ -1086,12 +1086,12 @@ func macro(y: int) -> void:
 							s["true"] *= 1.06
 				news("Skilled trades shortage: construction wages jump, projects slow down and cost more.")
 			"fail":
-				var opts := ["A Line 2 signal failure shuts the subway east of Yonge for days. The old system is past its life.", "A chunk of concrete falls from the Gardiner; emergency lane closures for a month.", "A water main break floods a major intersection and shuts a streetcar line for weeks.", "A bridge on the 401 collector lanes needs emergency repairs."]
+				var opts = ["A Line 2 signal failure shuts the subway east of Yonge for days. The old system is past its life.", "A chunk of concrete falls from the Gardiner; emergency lane closures for a month.", "A water main break floods a major intersection and shuts a streetcar line for weeks.", "A bridge on the 401 collector lanes needs emergency repairs."]
 				news(opts[int(floor(e.r * opts.size()))])
 				fx.storm += .3
 				st.buzz -= 2
 			"land":
-				var b := PJ.filter(func(p): return st.proj[p.id].status == "building" and (p.get("line") or p.get("hwy")))
+				var b = PJ.filter(func(p): return st.proj[p.id].status == "building" and (p.get("line") or p.get("hwy")))
 				if b.size():
 					var p: Dictionary = b[int(floor(e.r * b.size()))]
 					var s: Dictionary = st.proj[p.id]
@@ -1103,7 +1103,7 @@ func macro(y: int) -> void:
 					news("Expropriation dispute: landowners take %s to the tribunal. One more year and higher land costs." % p.name)
 			"greenbelt":
 				if not st.sandbox and st.prov.party == "PC":
-					var room := 0.0
+					var room = 0.0
 					for z in st.z:
 						room += z.green
 					if room < 500:
@@ -1135,7 +1135,7 @@ func construction(y: int) -> void:
 		if s.status != "building" or not s.get("official"):
 			continue
 		if y >= s.open - 1 and s.actual > s.open:
-			var slip := maxi(1, int(ceil((s.actual - s.open) / 2.0)))
+			var slip = maxi(1, int(ceil((s.actual - s.open) / 2.0)))
 			s.open += slip
 			var late_txt: String = (" (%d years late)" % (s.open - s.official)) if s.open - s.official >= 3 else ""
 			news("%s is delayed again. New target: %d%s." % [p.name, s.open, late_txt])
@@ -1169,7 +1169,7 @@ func openProject(p: Dictionary, y: int) -> void:
 			st.z[ZI[zk]].green += p.green[zk]
 	if p.get("hsr"):
 		st.flags.hsr.append_array(p.hsr)
-	var late := ""
+	var late = ""
 	if s.get("official") and y > s.official:
 		var n: int = y - s.official
 		late = " (%d year%s late)" % [n, "s" if n > 1 else ""]
@@ -1183,7 +1183,7 @@ func startProject(id: String, by: String) -> void:
 	var s: Dictionary = st.proj[id]
 	if s.status != "proposed":
 		return
-	var r := Rg([st.seed, "start", id, st.year])
+	var r = Rg([st.seed, "start", id, st.year])
 	var rf: float = 1 - .6 * st.reform
 	s.status = "building"
 	s.by = by
@@ -1204,20 +1204,20 @@ func byName(by: String) -> String:
 	if by == "mx": return "Metrolinx"
 	if by == "prov": return "Ontario"
 	if by == "fed": return "Ottawa"
-	var c := by_city(by)
+	var c = by_city(by)
 	return c.name if c else by
 
 
 # ---------------------------------------------------------------- AI players invent projects
 func _segs(pts: Array) -> Array:
-	var seg := []
+	var seg = []
 	for i in pts.size() - 1:
 		var a: Array = pts[i]
 		var b: Array = pts[i + 1]
-		var len_ := km(a, b)
-		var n := maxi(1, int(ceil(len_ / 2.0)))
+		var len_ = km(a, b)
+		var n = maxi(1, int(ceil(len_ / 2.0)))
 		for k in n:
-			var t := (k + .5) / n
+			var t = (k + .5) / n
 			seg.append([nearest([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), len_ / n])
 	return seg
 
@@ -1228,7 +1228,7 @@ func registerGen(g: Dictionary) -> void:
 	PI[p.id] = p
 	if g.get("line"):
 		var l: Dictionary = g.line.duplicate(true)
-		var zs := []
+		var zs = []
 		for pt in l.pts:
 			zs.append(nearest(pt))
 		l.zs = zs
@@ -1243,31 +1243,31 @@ func registerGen(g: Dictionary) -> void:
 
 func genProject(by: String, side: String) -> String:
 	var y: int = st.year
-	var r := Rg([st.seed, "gen", by, side, y, st.gen.size()])
+	var r = Rg([st.seed, "gen", by, side, y, st.gen.size()])
 	var m: Dictionary = st.last.m
 	var pool: Array = city_zones(by_city(by)) if by.begins_with("city:") else all_zones()
-	var need := func(i: int) -> float:
+	var need = func(i: int) -> float:
 		return st.z[i].pop * (1 - m.share[i]) * (st.tti[i] - .9) if side == "t" else st.z[i].pop * (st.tti[i] - 1)
-	var sorted_pool := R.sort_by(pool, func(a, b): return need.call(b) - need.call(a))
+	var sorted_pool = R.sort_by(pool, func(a, b): return need.call(b) - need.call(a))
 	var i: int = sorted_pool[int(floor(r.n() * mini(2, pool.size())))]
-	var others := []
+	var others = []
 	for j in N:
 		if j != i:
 			others.append(j)
 	others = R.sort_by(others, func(a, b): return DIST[i][a] - DIST[i][b])
 	var j: int = others[int(floor(r.n() * 2))]
-	var a := [ZD[i].lo + (r.n() - .5) * .06, ZD[i].la + (r.n() - .5) * .04]
-	var bb := [ZD[j].lo, ZD[j].la]
-	var t := .55 + r.n() * .3
-	var end := [a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t]
-	var mid := [(a[0] + end[0]) / 2.0 + (r.n() - .5) * .03, (a[1] + end[1]) / 2.0 + (r.n() - .5) * .03]
-	var pts := [[a[0] - (end[0] - a[0]) * .15, a[1] - (end[1] - a[1]) * .15], a, mid, end]
-	var L := km(pts[0], pts[3]) * 1.1
-	var id := "g%d_%d" % [st.gen.size(), y]
-	var nm := func(n: int) -> String: return _first_word(ZD[n].name)
+	var a = [ZD[i].lo + (r.n() - .5) * .06, ZD[i].la + (r.n() - .5) * .04]
+	var bb = [ZD[j].lo, ZD[j].la]
+	var t = .55 + r.n() * .3
+	var end = [a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t]
+	var mid = [(a[0] + end[0]) / 2.0 + (r.n() - .5) * .03, (a[1] + end[1]) / 2.0 + (r.n() - .5) * .03]
+	var pts = [[a[0] - (end[0] - a[0]) * .15, a[1] - (end[1] - a[1]) * .15], a, mid, end]
+	var L = km(pts[0], pts[3]) * 1.1
+	var id = "g%d_%d" % [st.gen.size(), y]
+	var nm = func(n: int) -> String: return _first_word(ZD[n].name)
 	var g: Dictionary
 	if side == "t":
-		var dense := i < 5
+		var dense = i < 5
 		if by.begins_with("city:") and r.n() < .5:
 			g = {"p": {"id": id, "name": "%s frequent bus network expansion" % nm.call(i), "side": "t", "by": by, "cost": R.fixed(.15 + st.z[i].pop * .1, 2), "yrs": 2, "opex": R.fixed(.03 + st.z[i].pop * .03, 3), "risk": .2, "upg": {"bus": [i]}, "desc": "New all-day frequent bus routes with transit signal priority.", "gen": 1}}
 		else:
@@ -1280,11 +1280,11 @@ func genProject(by: String, side: String) -> String:
 			var yrs: int = {"subway": 11, "lrt": 8, "brt": 4, "go": 6}[kind]
 			var suffix: String = {"subway": "subway", "lrt": "LRT", "brt": "BRT", "go": "GO rail line"}[kind]
 			var col: String = {"subway": "#00838f", "lrt": "#2b8a86", "brt": "#7a4b2a", "go": "#5b6e7a"}[kind]
-			var nmx := "%s–%s %s" % [nm.call(i), nm.call(j), suffix]
+			var nmx = "%s–%s %s" % [nm.call(i), nm.call(j), suffix]
 			g = {"p": {"id": id, "name": nmx, "side": "t", "by": by, "cost": R.fixed(L * rate, 2), "yrs": yrs, "opex": R.fixed(L * rate * .012, 3), "risk": 1.1 if kind == "subway" else .8, "line": id, "desc": "A new %s idea from %s, about %d km." % [suffix, byName(by), R.jround(L)], "gen": 1},
 				"line": {"id": id, "name": nmx, "kind": kind, "color": col, "status": "proposed", "pts": pts, "proj": id}}
 	else:
-		var widen := r.n() < .65
+		var widen = r.n() < .65
 		var green = null if widen else {ZD[j].id: 25.0}
 		g = {"p": {"id": id, "name": ("%s road widening & interchange package" % nm.call(i)) if widen else ("%s–%s expressway" % [nm.call(i), nm.call(j)]), "side": "r", "by": by, "cost": R.fixed(L * (.05 if widen else .16), 2), "yrs": 4 if widen else 9, "risk": .5 if widen else .9, "hwy": id,
 			"desc": "More lanes and rebuilt interchanges where traffic is worst." if widen else "A new %d km expressway link." % R.jround(L), "gen": 1, "green": green},
@@ -1298,7 +1298,7 @@ func genProject(by: String, side: String) -> String:
 ## ZD[n].name.split(/[ ,&]/)[0]
 func _first_word(s: String) -> String:
 	for k in s.length():
-		var ch := s[k]
+		var ch = s[k]
 		if ch == " " or ch == "," or ch == "&":
 			return s.substr(0, k)
 	return s
@@ -1306,7 +1306,7 @@ func _first_word(s: String) -> String:
 
 # ---------------------------------------------------------------- capital
 func _active(by: String) -> int:
-	var n := 0
+	var n = 0
 	for p in PJ:
 		var s: Dictionary = st.proj[p.id]
 		if s.status == "building" and s.by == by and not s.get("official"):
@@ -1316,7 +1316,7 @@ func _active(by: String) -> int:
 
 func capital(fin: Dictionary) -> void:
 	var y: int = st.year
-	var pots := {}
+	var pots = {}
 	var sp: float = st.pol.split / 100.0
 	pots.you = {"t": fin.free * sp + fin.fedT + st.fx.grantT, "r": fin.free * (1 - sp) + fin.fedR + st.fx.grantR}
 	st.fx.grantT = 0.0
@@ -1376,7 +1376,7 @@ func capital(fin: Dictionary) -> void:
 			var c: Dictionary = CITIES[ci]
 			var by: String = "city:" + c.id
 			var pt: Dictionary = pots[by]
-			var cr := Rg([st.seed, "cg", c.id, y]).n()
+			var cr = Rg([st.seed, "cg", c.id, y]).n()
 			if pt.t > .2 and _active(by) < 1 and st.city[ci].lean > .45:
 				var found = null
 				for p in PJ:
@@ -1387,20 +1387,20 @@ func capital(fin: Dictionary) -> void:
 				if id and PI[id].cost < pt.t * 12:
 					startProject(id, by)
 			elif pt.r > .2 and _active(by) < 1 and st.city[ci].lean < .45 and cr < .3:
-				var id := genProject(by, "r")
+				var id = genProject(by, "r")
 				if PI[id].cost < pt.r * 10:
 					startProject(id, by)
-	var spent := {"t": 0.0, "r": 0.0, "gen": {"t": 0.0, "r": 0.0}}
+	var spent = {"t": 0.0, "r": 0.0, "gen": {"t": 0.0, "r": 0.0}}
 	for by in pots:
 		var pot: Dictionary = pots[by]
 		for side in ["t", "r"]:
 			var money: float = pot[side]
-			var list := PJ.filter(func(p): return p.side == side and st.proj[p.id].status == "building" and st.proj[p.id].by == by and not st.proj[p.id].get("official"))
+			var list = PJ.filter(func(p): return p.side == side and st.proj[p.id].status == "building" and st.proj[p.id].by == by and not st.proj[p.id].get("official"))
 			list = R.sort_by(list, func(a, b): return st.proj[a.id].start - st.proj[b.id].start)
 			for p in list:
 				var s: Dictionary = st.proj[p.id]
-				var need := minf(s["true"] - s.spent, s["true"] / p.yrs * 1.15)
-				var pay := minf(need, money)
+				var need = minf(s["true"] - s.spent, s["true"] / p.yrs * 1.15)
+				var pay = minf(need, money)
 				s.spent += pay
 				money -= pay
 				spent[side] += pay
@@ -1419,20 +1419,20 @@ func capital(fin: Dictionary) -> void:
 func bikeProgram(zs: Array, money: float) -> void:
 	if money <= 0:
 		return
-	var tw := 0.0
+	var tw = 0.0
 	for i in zs:
 		tw += st.z[i].pop
 	for i in zs:
-		var pc := .004 if (not st.sandbox and st.prov.party == "PC" and CITY_OF[i] == 0) else .0025
+		var pc = .004 if (not st.sandbox and st.prov.party == "PC" and CITY_OF[i] == 0) else .0025
 		st.z[i].bike += money * st.z[i].pop / tw / pc
 
 
 func generic(by: String, side: String, money: float) -> void:
 	var zs: Array = city_zones(by_city(by)) if by.begins_with("city:") else all_zones()
-	var w := []
+	var w = []
 	for i in zs:
 		w.append(st.z[i].pop if side == "t" else st.z[i].pop * maxf(.05, st.tti[i] - 1))
-	var tw := R.asum(w)
+	var tw = R.asum(w)
 	for k in zs.size():
 		var i: int = zs[k]
 		var z: Dictionary = st.z[i]
@@ -1448,7 +1448,7 @@ func generic(by: String, side: String, money: float) -> void:
 # ---------------------------------------------------------------- growth & land use
 func growth(m: Dictionary, _net: Dictionary) -> void:
 	var y: float = st.year
-	var t := totals()
+	var t = totals()
 	var gr: float = .017 - (y - 2026) * .0003 if y < 2056 else maxf(.003, .008 - (y - 2056) * .00007)
 	if st.fx.rec > 0: gr -= .004
 	if st.fx.imm > 0: gr += .005 * st.fx.immSign
@@ -1456,13 +1456,13 @@ func growth(m: Dictionary, _net: Dictionary) -> void:
 	gr += (st.fed.get("imm", 1.0) - 1) * .012
 	gr += (st.get("eIdx", 1.0) - 1) * .02
 	gr *= 1 - maxf(0, (st.glob.rate if st.get("glob") else .03) - .035) * 3
-	var acc := 0.0
+	var acc = 0.0
 	for i in N:
 		acc += st.z[i].pop * m.acc[i] / st.base.acc[i]
 	acc /= t.pop
 	gr *= (.8 + .2 * acc) * (1 - .004 * st.pol.dc / 10.0)
 	# people leaving: long commutes, no housing, recessions
-	var left := 0.0
+	var left = 0.0
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var stress: float = maxf(0, (m.avgT[i] - st.base.avgTz[i]) / 8.0) + maxf(0, z.intPop / intCap(i) - .97) * 20 + (.3 if st.fx.rec > 0 else 0.0)
@@ -1475,7 +1475,7 @@ func growth(m: Dictionary, _net: Dictionary) -> void:
 	st.leavers = st.get("leavers", 0.0) + left
 	var dP: float = t.pop * gr
 	if dP < 0:
-		var tw := 0.0
+		var tw = 0.0
 		for z in st.z:
 			tw += z.pop
 		for z in st.z:
@@ -1486,23 +1486,23 @@ func growth(m: Dictionary, _net: Dictionary) -> void:
 			z.pop = z.intPop + z.greenPop
 			z.lastDP = -out
 		st.lastDP = 0.0
-		var t3 := totals()
+		var t3 = totals()
 		for z in st.z:
 			z.jobs *= t3.pop / (t3.pop - dP)
 		return
-	var wI := []; var wG := []; var roomI := []; var roomG := []
+	var wI = []; var wG := []; var roomI := []; var roomG := []
 	for i in N:
 		var z: Dictionary = st.z[i]
 		roomI.append(maxf(0, intCap(i) - z.intPop) * v3wsF(i))
 		roomG.append(z.green * .0045 * v3wsF(i))
-		var a := pow(m.acc[i] / st.base.acc[i], 2)
-		var ca := pow(m.carAcc[i] / st.base.carAcc[i], 2)
-		var pj := pow(ZD[i].prj / 1.4, 1.5)
-		var at := v3attr(i)
+		var a = pow(m.acc[i] / st.base.acc[i], 2)
+		var ca = pow(m.carAcc[i] / st.base.carAcc[i], 2)
+		var pj = pow(ZD[i].prj / 1.4, 1.5)
+		var at = v3attr(i)
 		wI.append(a * roomI[i] * pj * at)
 		wG.append(ca * roomG[i] * .45 * pj * at)
-	var W := R.asum(wI) + R.asum(wG)
-	var placed := 0.0
+	var W = R.asum(wI) + R.asum(wG)
+	var placed = 0.0
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var ai: float = minf(roomI[i], dP * wI[i] / W) if W > 0 else 0.0
@@ -1517,15 +1517,15 @@ func growth(m: Dictionary, _net: Dictionary) -> void:
 	st.unmet += maxf(0, dP - placed)
 	st.lastDP = placed
 	# jobs follow labour access; downtown limited by transit crowding
-	var t2 := totals()
+	var t2 = totals()
 	var dJ: float = .49 * placed + (.49 * t2.pop - t2.jobs) * .05
-	var wj := []
+	var wj = []
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var prod: float = z.get("prod", 1.0)
 		if prod == 0: prod = 1.0
 		wj.append(pow(z.jobs, .7) * pow(m.lab[i] / st.base.lab[i], 2) * pow(prod, 3) * ((1 / pow(maxf(1, st.crowd), 3) * 1.1) if i == 0 else 1.0) * (1.15 if st.flags.hsr.has(ZD[i].id) else 1.0))
-	var tw := R.asum(wj)
+	var tw = R.asum(wj)
 	for i in N:
 		st.z[i].jobs = maxf(.01, st.z[i].jobs + dJ * wj[i] / tw)
 
@@ -1534,9 +1534,9 @@ func growth(m: Dictionary, _net: Dictionary) -> void:
 func painOf() -> Dictionary:
 	var p: Dictionary = st.pol
 	var b: Dictionary = {} if st.sandbox else st.prov.bans
-	var cs := cityShares()
-	var levy := 0.0
-	var upz := 0.0
+	var cs = cityShares()
+	var levy = 0.0
+	var upz = 0.0
 	for ci in st.city.size():
 		levy += st.city[ci].levy * cs[ci].p
 		upz += 3 * cs[ci].p if st.city[ci].upzone else 0.0
@@ -1545,9 +1545,9 @@ func painOf() -> Dictionary:
 
 func approval(m: Dictionary, life: Dictionary, fin: Dictionary) -> void:
 	var h: Dictionary = st.hist[0]
-	var avgT := popAvg(m.avgT)
-	var pain := R.dsum(painOf())
-	var building := 0
+	var avgT = popAvg(m.avgT)
+	var pain = R.dsum(painOf())
+	var building = 0
 	for id in st.proj:
 		if st.proj[id].status == "building":
 			building += 1
@@ -1570,18 +1570,18 @@ func step() -> void:
 	elections(y)
 	aiTurn(y)
 	construction(y)
-	var net := network()
-	var m := settle(net)
+	var net = network()
+	var m = settle(net)
 	economy(m)
-	var core := 1.0
+	var core = 1.0
 	for p in PJ:
 		if p.get("core") and st.proj[p.id].status == "open":
 			core += p.core
 	st.crowd = (m.trTEY / st.base.trTEY) / core
 	st.crowdF = 1 + .6 * maxf(0, st.crowd - 1)
-	var life := lifeYear(m, net, y)
+	var life = lifeYear(m, net, y)
 	st.life = life
-	var fin := finance(m, net, life)
+	var fin = finance(m, net, life)
 	st.debt = maxf(0, st.debt + fin.borrow + fin.emergency - st.debt / 30.0)
 	var a0: float = st.get("aust", 0.0)
 	st.aust = minf(.4, a0 + .05) if fin.emergency > .2 else maxf(0, a0 - .02)
@@ -1616,15 +1616,15 @@ func step() -> void:
 
 
 func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
-	var t := totals()
-	var ev := evShare(st.year)
-	var tev := .9 / (1 + exp(-(st.year - 2058 + st.get("evShift", 0.0) * .5) / 8.0))
+	var t = totals()
+	var ev = evShare(st.year)
+	var tev = .9 / (1 + exp(-(st.year - 2058 + st.get("evShift", 0.0) * .5) / 8.0))
 	var co2: float = m.vkt / st.base.vkt * 60e9 * (.21 * (1 - ev) + .012 * ev) / 1e9 + 5 * (t.jobs / st.base.jobs) * (1 - tev)
-	var hh := household(m, fin)
+	var hh = household(m, fin)
 	st.hh = hh
-	var eq := equity(m, fin)
-	var dth := deaths(m)
-	var hp := 0.0
+	var eq = equity(m, fin)
+	var dth = deaths(m)
+	var hp = 0.0
 	for i in N:
 		hp += homePrice(i) * st.z[i].pop
 	hp /= t.pop
@@ -1632,14 +1632,14 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 	var freight: float = m.delay / st.base.delay * 3.2
 	var gdp: float = st.get("gdp", GDP0)
 	if gdp == 0: gdp = GDP0
-	var cityT := []
+	var cityT = []
 	for c in CITIES:
-		var zs := city_zones(c)
-		var s := 0.0
+		var zs = city_zones(c)
+		var s = 0.0
 		for i in zs:
 			s += m.avgT[i]
 		cityT.append(s / zs.size())
-	var bikeKm := 0.0
+	var bikeKm = 0.0
 	for z in st.z:
 		bikeKm += z.bike
 	var imm: float = st.get("immFlow", .115)
@@ -1664,7 +1664,7 @@ func decadeRecap() -> void:
 func projCity(id: String) -> int:
 	var l = LINE_BY_PROJ.get(id)
 	var h = HW_BY_PROJ.get(id)
-	var zs := []
+	var zs = []
 	if l:
 		zs = l.zs
 	elif h:
@@ -1672,13 +1672,13 @@ func projCity(id: String) -> int:
 			zs.append(s[0])
 	if zs.is_empty():
 		return -1
-	var c := {}
+	var c = {}
 	for z in zs:
 		var ci: int = CITY_OF[z]
 		c[ci] = c.get(ci, 0) + 1
-	var keys := c.keys()
+	var keys = c.keys()
 	keys.sort()  # JS lists integer keys in ascending order
-	var entries := []
+	var entries = []
 	for k in keys:
 		entries.append([k, c[k]])
 	entries = R.sort_by(entries, func(a, b): return b[1] - a[1])
@@ -1690,17 +1690,17 @@ func applyPreset(k: String) -> void:
 	for key in p.pol:
 		st.pol[key] = p.pol[key]
 	var dir = "t" if p.pol.split >= 60 else ("r" if p.pol.split <= 40 else null)
-	var hold := {}
+	var hold = {}
 	if dir and not st.sandbox:
-		var r := Rg([st.seed, "buyin", k, st.year])
-		var sc := []
+		var r = Rg([st.seed, "buyin", k, st.year])
+		var sc = []
 		for ci in CITIES.size():
 			var s: Dictionary = st.city[ci]
-			var v := voters(ci)
+			var v = voters(ci)
 			var fit: float = (s.lean + v.transit + v.housing * .5 - s.nimby * .3) if dir == "t" else ((1 - s.lean) + v.roads + v.cost * .5)
 			sc.append([ci, fit + (r.n() - .5) * .6])
 		sc = R.sort_by(sc, func(a, b): return b[1] - a[1])
-		var nIn := R.jround(CITIES.size() * (.62 + r.n() * .2))
+		var nIn = R.jround(CITIES.size() * (.62 + r.n() * .2))
 		for idx in sc.size():
 			var ci: int = sc[idx][0]
 			var s: Dictionary = st.city[ci]
@@ -1712,17 +1712,17 @@ func applyPreset(k: String) -> void:
 			else:
 				hold[ci] = true
 				s.lean = clamp_(s.lean + (-.05 if dir == "t" else .05), .05, .95)
-		var names := []
+		var names = []
 		for ci in hold:
 			names.append(CITIES[ci].name)
 		if names.size():
 			news("Not everyone is on board: %s %s to back the \"%s\" plan and will keep doing things their own way." % [", ".join(PackedStringArray(names)), "refuse" if names.size() > 1 else "refuses", p.label])
 		st.holdouts = hold.keys()
-	var skipped := []
+	var skipped = []
 	for id in p.build:
 		if st.proj[id].status != "proposed":
 			continue
-		var ci := projCity(id)
+		var ci = projCity(id)
 		if ci >= 0 and hold.has(ci) and PI[id].by != "prov":
 			skipped.append(PI[id].name)
 			continue
@@ -1742,8 +1742,8 @@ func fedApply(party: String) -> void:
 func compliance() -> float:
 	if st.sandbox:
 		return 1.0
-	var sh := cityShares()
-	var s := 0.0
+	var sh = cityShares()
+	var s = 0.0
 	for ci in CITIES.size():
 		s += sh[ci].p * (1.0 if st.city[ci].upzone else 1 - st.fed.get("hcond", 0.0) * .6)
 	return s
@@ -1751,7 +1751,7 @@ func compliance() -> float:
 
 func globalYear(y: int) -> void:
 	var g: Dictionary = st.glob
-	var r := Rg([st.seed, "glob", y])
+	var r = Rg([st.seed, "glob", y])
 	g.us = clamp_(g.us + (1 - g.us) * .35 + (r.n() - .5) * .04, .85, 1.15)
 	g.oil = clamp_(g.oil + (1 - g.oil) * .3 + (r.n() - .5) * .18, .6, 2.2)
 	g.rate = clamp_(g.rate + (.0275 - g.rate) * .25 + (r.n() - .5) * .008, .01, .09)
@@ -1797,7 +1797,7 @@ func initSocial() -> void:
 
 
 func immW(m: Dictionary) -> Array:
-	var w := []
+	var w = []
 	for i in N:
 		var z: Dictionary = st.z[i]
 		w.append(HUB[ZD[i].id] * maxf(.02, intCap(i) - z.intPop + z.green * .003) / maxf(.5, homePrice(i) / ZD[i].price) * sqrt(m.acc[i] / st.base.acc[i]))
@@ -1805,8 +1805,8 @@ func immW(m: Dictionary) -> Array:
 
 
 func rebaseSocial(m: Dictionary) -> void:
-	var w := immW(m)
-	var W := R.asum(w)
+	var w = immW(m)
+	var W = R.asum(w)
 	for i in N:
 		var z: Dictionary = st.z[i]
 		z.newc = minf(z.pop * .3, 1.15 * w[i] / W)
@@ -1824,27 +1824,27 @@ func immigration(m: Dictionary, net: Dictionary) -> void:
 	if eI == 0: eI = 1.0
 	var flow: float = .115 * st.fed.get("imm", 1.0) * ((1 + .3 * fx.immSign) if fx.imm > 0 else 1.0) * (.6 if st.get("demo") else 1.0) * clamp_(1 + (eI - 1) * 1.5, .6, 1.4)
 	st.immFlow = flow
-	var w := immW(m)
-	var W := R.asum(w)
+	var w = immW(m)
+	var W = R.asum(w)
 	for i in N:
 		var z: Dictionary = st.z[i]
 		z.newc = z.newc * .9 + flow * w[i] / W
 		var nf: float = z.newc / z.pop
 		z.culture = z.culture * .93 + .07 * (.3 + 2 * nf + .25 * tanh(net.RT[i] / 30.0))
 	if Rg([st.seed, "cul", st.year]).n() < .35:
-		var arr := []
+		var arr = []
 		for i in N:
 			arr.append([st.z[i].culture - st.cul0[i], i])
 		arr = R.sort_by(arr, func(a, b): return b[0] - a[0])
 		var i: int = arr[int(floor(Rg([st.seed, "cul2", st.year]).n() * 3))][1]
-		var opts := ["a new night market draws crowds every summer weekend", "a food district of family restaurants turns a strip-mall stretch into a destination", "a community festival now fills the streets every August", "new community centres, places of worship and sports leagues open", "a cricket and soccer complex hosts regional finals", "small businesses fill empty storefronts along the main street"]
+		var opts = ["a new night market draws crowds every summer weekend", "a food district of family restaurants turns a strip-mall stretch into a destination", "a community festival now fills the streets every August", "new community centres, places of worship and sports leagues open", "a cricket and soccer complex hosts regional finals", "small businesses fill empty storefronts along the main street"]
 		news("In %s, %s. Evening and weekend trips rise." % [ZD[i].name, opts[int(floor(Rg([st.seed, "cul3", st.year]).n() * opts.size()))]])
 
 
 func voters(ci: int) -> Dictionary:
-	var zs := city_zones(CITIES[ci])
+	var zs = city_zones(CITIES[ci])
 	var m: Dictionary = st.last.m
-	var p := 0.0; var nf := 0.0; var pr := 0.0; var sh := 0.0; var car := 0.0
+	var p = 0.0; var nf := 0.0; var pr := 0.0; var sh := 0.0; var car := 0.0
 	for i in zs:
 		var w: float = st.z[i].pop
 		p += w
@@ -1855,8 +1855,8 @@ func voters(ci: int) -> Dictionary:
 	nf /= p; pr /= p; sh /= p; car /= p
 	var age: float = (st.year - 2026) / 100.0 * .3
 	var cost: float = st.hh.avg.total / 15000.0 - 1 if st.get("hh") else 0.0
-	var v := {"housing": .25 + 1.5 * nf + .6 * maxf(0, pr - 1), "transit": .2 + nf + sh, "cost": .25 + .5 * maxf(0, cost) + .5 * nf, "roads": .2 + .6 * car + age}
-	var t := R.dsum(v)
+	var v = {"housing": .25 + 1.5 * nf + .6 * maxf(0, pr - 1), "transit": .2 + nf + sh, "cost": .25 + .5 * maxf(0, cost) + .5 * nf, "roads": .2 + .6 * car + age}
+	var t = R.dsum(v)
 	for k in v:
 		v[k] /= t
 	return v
@@ -1866,12 +1866,12 @@ func voters(ci: int) -> Dictionary:
 func economy(m: Dictionary) -> void:
 	var g: Dictionary = st.glob
 	var y: float = st.year
-	var J := 0.0
-	var JP := 0.0
+	var J = 0.0
+	var JP = 0.0
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var id: String = ZD[i].id
-		var agg := pow(m.lab[i] / st.base.lab[i], .06)
+		var agg = pow(m.lab[i] / st.base.lab[i], .06)
 		var cong: float = 1 - .05 * maxf(0, st.tti[i] - ZD[i].tti)
 		var cul: float = 1 + .08 * (z.culture - st.cul0[i])
 		var trade: float = 1 + EXPO[id] * ((g.us - 1) * .7 - (g.tariff - .1) * .9 + (.74 - g.cad) * .4) + (((.75 - g.cad) * .25) if (id == "ni" or id == "tey") else 0.0)
@@ -1884,19 +1884,19 @@ func economy(m: Dictionary) -> void:
 	st.eIdx = JP / J
 	st.cityE = []
 	for c in CITIES:
-		var a := 0.0
-		var b := 0.0
+		var a = 0.0
+		var b = 0.0
 		for id in c.zones:
 			var z: Dictionary = st.z[ZI[id]]
 			a += z.jobs * z.prod
 			b += z.jobs
 		st.cityE.append(a / b)
-	var tr := pow(1.009, y - 2026)
+	var tr = pow(1.009, y - 2026)
 	st.gdpZ = []
 	for z in st.z:
 		st.gdpZ.append(GDP0 * z.jobs / st.base.jobs * z.prod * tr)
 	st.gdp = R.asum(st.gdpZ)
-	var farmLeft := clamp_(1 - st.farmland / 1800.0 - st.get("greenbelt", 0.0) / 3000.0, .3, 1)
+	var farmLeft = clamp_(1 - st.farmland / 1800.0 - st.get("greenbelt", 0.0) / 3000.0, .3, 1)
 	var heat: float = 1 - .002 * maxf(0, y - 2040) * (.5 if (st.get("fed") and st.fed.get("carbon", 0.0) > 50) else 1.0)
 	st.sec = []
 	for i in N:
@@ -1905,11 +1905,11 @@ func economy(m: Dictionary) -> void:
 		var off: float = sh[0] * pow(st.last.m.lab[i] / st.base.lab[i] if st.get("last") else 1.0, .05) * ((1 / pow(maxf(1, st.crowd), .5)) if i == 0 else 1.0)
 		var ind: float = sh[1] * (1 - .08 * maxf(0, st.tti[i] - ZD[i].tti)) * (1 + EXPO[ZD[i].id] * (st.glob.us - 1) * .5)
 		var farm: float = sh[2] * farmLeft * heat
-		var t := off + ind + farm
+		var t = off + ind + farm
 		st.sec.append([gz * off / t, gz * ind / t, gz * farm / t])
 	st.secT = []
 	for k in 3:
-		var s := 0.0
+		var s = 0.0
 		for v in st.sec:
 			s += v[k]
 		st.secT.append(s)
@@ -1921,8 +1921,8 @@ func zname(i: int) -> String:
 
 
 func pickW(r: JS.Rng, ws: Array) -> int:
-	var t := R.asum(ws)
-	var x := r.n() * t
+	var t = R.asum(ws)
+	var x = r.n() * t
 	for i in ws.size():
 		x -= ws[i]
 		if x <= 0:
@@ -1935,18 +1935,18 @@ func newAgent(r: JS.Rng, opt: Dictionary = {}) -> Dictionary:
 	if opt.get("h") != null:
 		h = opt.h
 	else:
-		var ws := []
+		var ws = []
 		for z in st.z:
 			ws.append(z.pop)
 		h = pickW(r, ws)
 	var age: int = opt.age if opt.get("age") else 20 + int(floor(r.n() * 58))
 	var w = null
 	if not (age >= 67 and r.n() < .85):
-		var ws := []
+		var ws = []
 		for j in N:
 			ws.append(st.z[j].jobs * exp(-DIST[h][j] / 14.0) * (2.0 if h == j else 1.0))
 		w = pickW(r, ws)
-	var a := {"id": st.agN, "n": FN[int(floor(r.n() * FN.size()))] + " " + LN[int(floor(r.n() * LN.size()))], "age": age, "h": h, "w": w, "kids": age > 28 and age < 55 and r.n() < .45,
+	var a = {"id": st.agN, "n": FN[int(floor(r.n() * FN.size()))] + " " + LN[int(floor(r.n() * LN.size()))], "age": age, "h": h, "w": w, "kids": age > 28 and age < 55 and r.n() < .45,
 		"t": {"car": r.n(), "green": r.n(), "thrift": r.n(), "habit": .3 + r.n() * .7, "odd": r.n()}, "bad": {"car": 0, "transit": 0}, "mode": "car", "cars": 0, "log": [], "since": st.year, "newc": bool(opt.get("newc", false)), "bk0": st.z[h].bike, "ev": false}
 	st.agN += 1
 	a.mode = "none" if w == null else agentChoose(a, true)
@@ -1956,7 +1956,7 @@ func newAgent(r: JS.Rng, opt: Dictionary = {}) -> Dictionary:
 
 func initAgents() -> void:
 	st.agN = 0
-	var r := Rg([st.seed, "agents"])
+	var r = Rg([st.seed, "agents"])
 	st.agents = []
 	for k in 260:
 		st.agents.append(newAgent(r))
@@ -1983,17 +1983,17 @@ func agentChoose(a: Dictionary, init := false) -> String:
 	var sp: float = m.sp[i][j]
 	var ac: float = m.ac[i][j]
 	if not a.get("e"):
-		var rr := Rg([st.seed, "eps", a.id])
-		var gum := func() -> float: return -log(-log(minf(.999, maxf(.001, rr.n()))))
+		var rr = Rg([st.seed, "eps", a.id])
+		var gum = func() -> float: return -log(-log(minf(.999, maxf(.001, rr.n()))))
 		a.e = {"car": gum.call(), "transit": gum.call(), "walk": gum.call(), "bike": gum.call()}
 	var wf: float = .75 if T_.d < 2.5 else (.45 if T_.d < 5 else .1)
 	var bk: float = tanh((st.z[i].bike - a.bk0) / 250.0) * .6
-	var U := {"car": log(maxf(1e-4, (1 - sp) * (1 - ac))) + (a.t.car - .5) * 1.4 + (.4 if a.kids else 0.0) - a.bad.car * .8 + (.25 if a.cars > 0 else -.35) + a.e.car,
+	var U = {"car": log(maxf(1e-4, (1 - sp) * (1 - ac))) + (a.t.car - .5) * 1.4 + (.4 if a.kids else 0.0) - a.bad.car * .8 + (.25 if a.cars > 0 else -.35) + a.e.car,
 		"transit": log(maxf(1e-4, sp * (1 - ac))) + (a.t.green - .5) * .7 - a.bad.transit * .9 + (.35 if a.newc else 0.0) + a.e.transit,
 		"walk": log(maxf(1e-5, ac * wf)) + (a.t.green - .5) * .4 + a.e.walk,
 		"bike": log(maxf(1e-5, ac * (1 - wf))) + (a.t.green - .5) * .6 + bk - (.8 if a.age > 62 else 0.0) + a.e.bike}
-	var best := "car"
-	var bu := -1e9
+	var best = "car"
+	var bu = -1e9
 	for k in U:
 		if U[k] > bu:
 			bu = U[k]
@@ -2011,14 +2011,14 @@ func say(a: Dictionary, txt: String, big := false) -> void:
 
 
 func agentsYear() -> void:
-	var r := Rg([st.seed, "agy", st.year])
+	var r = Rg([st.seed, "agy", st.year])
 	st.stories = []
-	var opened := []
+	var opened = []
 	for id in st.get("justOpened", []):
 		var l = LINE_BY_PROJ.get(id)
 		if l and l.get("zs"):
 			opened.append({"id": id, "l": l, "told": 0})
-	var strike := false
+	var strike = false
 	for k in mini(30, st.news.size()):
 		var n: Dictionary = st.news[k]
 		if n.y == st.year and "strike" in n.txt:
@@ -2030,8 +2030,8 @@ func agentsYear() -> void:
 		a.bad.transit = maxi(0, a.bad.transit - 1)
 		var T_ = agentTimes(a)
 		var tti: float = st.tti[a.h]
-		var x := r.n()
-		var ev := false
+		var x = r.n()
+		var ev = false
 		var old: String = a.mode
 		if a.w != null and a.age >= 65 and x < .25:
 			a.w = null
@@ -2066,22 +2066,22 @@ func agentsYear() -> void:
 			say(a, "Daycare drop-off, groceries, hockey practice... we got a minivan." if a.cars else "New baby! We're figuring out the stroller on the streetcar.")
 			ev = true
 		elif a.t.thrift > .6 and a.age < 70 and homePrice(a.h) > ZD[a.h].price * 1.2 and x < .06 and _any_cheaper(a.h):
-			var hpa := homePrice(a.h)
-			var opts := []
+			var hpa = homePrice(a.h)
+			var opts = []
 			for i in N:
-				var hp := homePrice(i)
+				var hp = homePrice(i)
 				if hp < hpa * .85:
 					opts.append([hp, i])
 			opts = R.sort_by(opts, func(p, q): return p[0] - q[0])
 			var cheap: int = opts[int(floor(r.n() * mini(3, opts.size())))][1]
-			var from := zname(a.h)
+			var from = zname(a.h)
 			var rural: bool = ZD[cheap].pop < ZD[a.h].pop
 			a.h = cheap
 			a.mode = agentChoose(a, true)
 			say(a, ("We sold our place in %s and moved to %s. Longer commute, but a real backyard." % [from, zname(cheap)]) if rural else ("Prices in %s got silly. We found a cheaper place in %s." % [from, zname(cheap)]), true)
 			ev = true
 		elif T_ and a.mode != "wfh" and minf(T_.ct, T_.tt) > 60 and x < .08:
-			var from := zname(a.h)
+			var from = zname(a.h)
 			a.h = a.w
 			a.mode = agentChoose(a, true)
 			say(a, "Moved from %s to be near work in %s. Got ten hours a week of my life back." % [from, zname(a.w)])
@@ -2124,7 +2124,7 @@ func agentsYear() -> void:
 			say(a, "Bought an EV. Charging for $8 a week feels illegal.")
 			ev = true
 		if not ev and a.t.odd > .9 and r.n() < .05:
-			var q := ["commute by canoe on the Humber every summer", "rollerblade the Martin Goodman Trail to work, even in October", "drive to the subway, then ride it exactly one stop", "ride the 501 Queen end to end on Sundays, just for fun", "walk 12 km to work to train for the Toronto Marathon", "take the UP Express \"for the Wi-Fi\" though they live nowhere near it", "still drive even with a station next door: \"it's my thinking time\""]
+			var q = ["commute by canoe on the Humber every summer", "rollerblade the Martin Goodman Trail to work, even in October", "drive to the subway, then ride it exactly one stop", "ride the 501 Queen end to end on Sundays, just for fun", "walk 12 km to work to train for the Toronto Marathon", "take the UP Express \"for the Wi-Fi\" though they live nowhere near it", "still drive even with a station next door: \"it's my thinking time\""]
 			say(a, "Neighbours say they " + q[int(floor(r.n() * q.size()))] + ".")
 			ev = true
 		if not ev and a.t.car > .85 and st.z[a.h].bike > a.bk0 + 250 and r.n() < .08:
@@ -2132,7 +2132,7 @@ func agentsYear() -> void:
 			say(a, "Spoke at council against the new bike lane. Lost. Honestly, traffic isn't worse.")
 			ev = true
 		if not ev and a.w != null:
-			var nm := agentChoose(a)
+			var nm = agentChoose(a)
 			if nm != a.mode:
 				a.mode = nm
 				if nm == "car" and a.cars == 0:
@@ -2141,22 +2141,22 @@ func agentsYear() -> void:
 			a.cars -= 1
 	# ageing out and newcomers
 	st.agents = st.agents.filter(func(a): return not (a.age > 80 and r.n() < .3))
-	var work := 0
+	var work = 0
 	for a in st.agents:
 		if a.age < 65:
 			work += 1
 	while float(work) / st.agents.size() < .74 and st.agents.size() > 50:
-		var kx := 0
+		var kx = 0
 		for ix in st.agents.size():
 			if st.agents[ix].age > st.agents[kx].age:
 				kx = ix
 		st.agents.remove_at(kx)
 		st.agents.append(newAgent(r, {"age": 20 + int(floor(r.n() * 12))}))
 		work += 1
-	var nNew := R.jround(260 * st.get("immFlow", .1) / totals().pop * 1.6 + (260 - st.agents.size()) * .5)
+	var nNew = R.jround(260 * st.get("immFlow", .1) / totals().pop * 1.6 + (260 - st.agents.size()) * .5)
 	for k in nNew:
-		var nc := r.n() < .7
-		var a := newAgent(r, {"newc": nc, "age": 22 + int(floor(r.n() * 18))})
+		var nc = r.n() < .7
+		var a = newAgent(r, {"newc": nc, "age": 22 + int(floor(r.n() * 18))})
 		st.agents.append(a)
 		if a.newc and k < 2:
 			var trm: bool = a.mode == "transit" or a.mode == "walk"
@@ -2175,7 +2175,7 @@ func agentsYear() -> void:
 
 
 func _any_cheaper(h: int) -> bool:
-	var hp := homePrice(h)
+	var hp = homePrice(h)
 	for i in N:
 		if homePrice(i) < hp * .85:
 			return true
@@ -2183,8 +2183,8 @@ func _any_cheaper(h: int) -> bool:
 
 
 func agentMix() -> Dictionary:
-	var c := {"car": 0.0, "transit": 0.0, "walk": 0.0, "bike": 0.0, "wfh": 0.0}
-	var n := 0
+	var c = {"car": 0.0, "transit": 0.0, "walk": 0.0, "bike": 0.0, "wfh": 0.0}
+	var n = 0
 	for a in st.agents:
 		if a.mode == "none":
 			continue
@@ -2197,8 +2197,8 @@ func agentMix() -> Dictionary:
 
 # ---------------------------------------------------------------- moments, achievements, scenarios
 func moments(y: int) -> void:
-	var r := Rg([st.seed, "mom", y])
-	var n := 1 if r.n() < .5 else 2
+	var r = Rg([st.seed, "mom", y])
+	var n = 1 if r.n() < .5 else 2
 	for k in n:
 		var mo: Array = MOMENTS[int(floor(r.n() * MOMENTS.size()))]
 		news("Toronto moment: " + mo[0])
@@ -2234,7 +2234,7 @@ func achTest(id: String, h: Dictionary) -> bool:
 				if st.proj[k].by == "you": return true
 			return false
 		"ribbon5":
-			var n := 0
+			var n = 0
 			for k in st.proj:
 				if st.proj[k].get("opened"): n += 1
 			return n >= 5
@@ -2283,8 +2283,8 @@ const SCN := {
 
 func torontoGreen() -> float:
 	var m: Dictionary = st.last.m
-	var p := 0.0
-	var s := 0.0
+	var p = 0.0
+	var s = 0.0
 	for i in city_zones(CITIES[0]):
 		p += st.z[i].pop
 		s += st.z[i].pop * (m.share[i] + m.act[i])

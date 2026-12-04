@@ -76,7 +76,7 @@ func evApply(id: String, k: int, c: Dictionary) -> void:
 
 
 static func uniq(a: Array) -> Array:
-	var out := []
+	var out = []
 	for x in a:
 		if not out.has(x):
 			out.append(x)
@@ -84,7 +84,7 @@ static func uniq(a: Array) -> Array:
 
 
 func lineLenKm(pts: Array) -> float:
-	var L := 0.0
+	var L = 0.0
 	for i in range(1, pts.size()):
 		L += km(pts[i - 1], pts[i])
 	return L
@@ -92,14 +92,14 @@ func lineLenKm(pts: Array) -> float:
 
 func customCost(type: String, pts: Array) -> Dictionary:
 	var t: Dictionary = LKIND[type]
-	var L := lineLenKm(pts)
-	var per := .12 if type == "subway" else .06 if type == "elev" else .03 if type == "lrt" else .005
+	var L = lineLenKm(pts)
+	var per = .12 if type == "subway" else .06 if type == "elev" else .03 if type == "lrt" else .005
 	return {"L": L, "cost": R.fixed(L * t.rate + pts.size() * per, 2), "yrs": int(t.yrs) + (2 if L > 25 else 0), "opex": R.fixed(L * t.rate * .012 + .01, 3)}
 
 
 func ridersOn(l: Dictionary, net: Dictionary, m: Dictionary) -> int:
 	var w: float = KW[l.kind] * float(l.get("w", 1.0) if l.get("w") else 1.0)
-	var r := 0.0
+	var r = 0.0
 	for i in l.zs:
 		var tot: float = net.GO[i] if l.kind == "go" or l.kind == "up" else net.RT[i]
 		if tot > 0:
@@ -112,17 +112,17 @@ func forecastLine(type: String, pts: Array):
 	if not st.get("last") or pts.size() < 2:
 		return null
 	var t: Dictionary = LKIND[type]
-	var m0 := travel(network())
-	var zs := []
+	var m0 = travel(network())
+	var zs = []
 	for p in pts:
 		zs.append(nearest(p))
-	var l := {"id": "__fc", "name": "", "kind": t.k, "color": "#000", "status": "open", "pts": pts, "zs": uniq(zs), "w": t.w}
+	var l = {"id": "__fc", "name": "", "kind": t.k, "color": "#000", "status": "open", "pts": pts, "zs": uniq(zs), "w": t.w}
 	LINES.append(l)
-	var n1 := network()
-	var m1 := travel(n1)
+	var n1 = network()
+	var m1 = travel(n1)
 	LINES.pop_back()
-	var d := maxf(0, m1.rides - m0.rides)
-	var sh := []
+	var d = maxf(0, m1.rides - m0.rides)
+	var sh = []
 	for i in N:
 		sh.append(m1.share[i] - m0.share[i])
 	return {"perDay": ridersOn(l, n1, m1), "newTrips": R.jround(d * 2e6), "zones": l.zs, "share": sh}
@@ -145,10 +145,10 @@ func registerGen(g: Dictionary) -> void:
 
 func addCustomLine(type: String, pts: Array, name: String, color: String, build: bool) -> String:
 	var t: Dictionary = LKIND[type]
-	var c := customCost(type, pts)
+	var c = customCost(type, pts)
 	var y: int = st.year
-	var id := "gu%d_%d" % [st.gen.size(), y]
-	var g := {"p": {"id": id, "name": name, "side": "t", "by": "you", "cost": c.cost, "yrs": c.yrs, "opex": c.opex, "risk": 1.1 if type == "subway" else .8, "line": id,
+	var id = "gu%d_%d" % [st.gen.size(), y]
+	var g = {"p": {"id": id, "name": name, "side": "t", "by": "you", "cost": c.cost, "yrs": c.yrs, "opex": c.opex, "risk": 1.1 if type == "subway" else .8, "line": id,
 			"desc": "Your own %s: %d km, %d stations." % [String(t.n).to_lower(), R.jround(c.L), pts.size()], "gen": 1, "custom": 1},
 		"line": {"id": id, "name": name, "kind": t.k, "color": color, "status": "proposed", "pts": pts, "proj": id, "custom": 1, "w": t.w, "stns": pts.size()}}
 	st.gen.append(g)
@@ -181,7 +181,7 @@ func chalTest(id: String) -> bool:
 		"barrie": return st.get("last") != null and st.last.m.share[ZI.ba] >= .10
 		"carbon": return h.size() > 0 and h[-1].co2 <= h[0].co2 * .5
 		"builder":
-			var n := 0
+			var n = 0
 			for pid in st.proj:
 				var s: Dictionary = st.proj[pid]
 				var p = PI.get(pid)
@@ -201,11 +201,11 @@ func chalYear() -> void:
 	var C = st.v6.chal
 	if not C or C.get("done"):
 		return
-	var d := chalById(C.id)
+	var d = chalById(C.id)
 	if d.is_empty():
 		return
 	if chalTest(C.id):
-		var s := 1
+		var s = 1
 		if st.year <= d[4] - 5:
 			s = 2
 		if s == 2 and st.approval >= 55:

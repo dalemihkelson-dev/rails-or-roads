@@ -6,7 +6,7 @@ extends "res://sim/sim_v3.gd"
 
 
 func v4Init() -> void:
-	var V := {}
+	var V = {}
 	st.v4 = V
 	V.old = .175; V.wt = 4.08; V.wt0 = 4.08; V.access = .94; V.school = .12; V.ecom = .08; V.rh = .2; V.rh0 = .2; V.carShare = .02; V.safe = 62.0; V.safe0 = 62.0
 	V.night = 1; V.backlog = 3.0; V.slowKm = 8.0; V.gent = R.filled(N, 0.0); V.displaced = R.filled(N, 0.0); V.dispTot = 0.0
@@ -55,7 +55,7 @@ func v3busM(i: int) -> float:
 
 
 func network() -> Dictionary:
-	var o := super()
+	var o = super()
 	var V = st.get("v4")
 	if not V:
 		return o
@@ -69,7 +69,7 @@ func network() -> Dictionary:
 		var surf: bool = l.kind == "lrt" or l.kind == "streetcar" or l.kind == "brt"
 		for zi in l.zs:
 			o.CAP[zi] *= 1 - (.03 if surf else .01)
-	var slow := minf(.25, V.slowKm / 300.0)
+	var slow = minf(.25, V.slowKm / 300.0)
 	for i in 4:
 		o.RT[i] *= 1 - slow
 	return o
@@ -77,7 +77,7 @@ func network() -> Dictionary:
 
 func intCap(i: int) -> float:
 	var V = st.get("v4")
-	var f := 1.0
+	var f = 1.0
 	if V:
 		f = 1 + .035 * V.pl.zone - .03 * V.pl.incl / 10.0
 	return super(i) * f
@@ -85,12 +85,12 @@ func intCap(i: int) -> float:
 
 # ---------------------------------------------------------------- holidays
 func holidayOf(day: int, y: int):
-	var d := JS.date_of(y, day)
+	var d = JS.date_of(y, day)
 	var m: int = d.m
 	var dt: int = d.dt
 	var wd: int = d.wd
-	var mon := func(mo: int, n: int) -> int:
-		var f := JS.date_of(y, _doy(y, mo, 1))
+	var mon = func(mo: int, n: int) -> int:
+		var f = JS.date_of(y, _doy(y, mo, 1))
 		var first: int = (8 - f.wd) % 7 + 1
 		return first + 7 * (n - 1)
 	if m == 0 and dt == 1: return ["New Year's Day", .5]
@@ -112,15 +112,15 @@ func holidayOf(day: int, y: int):
 
 ## Day of year (0-based) for month mo (0-11), date dt.
 func _doy(y: int, mo: int, dt: int) -> int:
-	var a := Time.get_unix_time_from_datetime_dict({"year": y, "month": 1, "day": 1, "hour": 12})
-	var b := Time.get_unix_time_from_datetime_dict({"year": y, "month": mo + 1, "day": dt, "hour": 12})
+	var a = Time.get_unix_time_from_datetime_dict({"year": y, "month": 1, "day": 1, "hour": 12})
+	var b = Time.get_unix_time_from_datetime_dict({"year": y, "month": mo + 1, "day": dt, "hour": 12})
 	return int(round((b - a) / 86400.0))
 
 
 ## The browser applies the holiday of the *current clock day* (always Jan 1 when
 ## a year is simulated) to every day of lifeYear. Kept for identical results.
 func dayFx(day: Dictionary) -> Dictionary:
-	var k := super(day)
+	var k = super(day)
 	if st.is_empty() or not st.get("clock"):
 		return k
 	var h = holidayOf(int(st.clock.day), st.year)
@@ -136,15 +136,15 @@ func v4Year(m: Dictionary) -> void:
 		v4Init()
 	var V: Dictionary = st.v4
 	var y: int = st.year
-	var r := Rg([st.seed, "v4", y])
-	var t := totals()
+	var r = Rg([st.seed, "v4", y])
+	var t = totals()
 	var P: Dictionary = V.pl
 	# ageing and accessible transit
 	var imm: float = st.fed.get("imm", 1.0) if st.get("fed") else 1.0
 	if imm == 0: imm = 1.0
 	V.old = clamp_(V.old + (.0024 if y < 2066 else .0008) * (1.25 - .5 * imm) - (.001 if st.fx.imm > 0 and st.fx.immSign > 0 else 0.0), .15, .32)
 	V.access = minf(1, V.access + .012)
-	var fosF := 1.0
+	var fosF = 1.0
 	if P.fos:
 		V.fosY = V.get("fosY", 0) + 1
 		fosF = 1 - .18 * minf(1, V.fosY / 5.0)
@@ -153,9 +153,9 @@ func v4Year(m: Dictionary) -> void:
 	var wtCost: float = (wt - V.wt0) * .058
 	V.wtCost = wtCost
 	# school runs
-	var crowd := 1.0
+	var crowd = 1.0
 	if st.get("v3"):
-		var kids := 0.0
+		var kids = 0.0
 		for z in st.z:
 			kids += z.pop * kidShare()
 		crowd = kids / R.asum(st.v3.seats)
@@ -183,7 +183,7 @@ func v4Year(m: Dictionary) -> void:
 	V.safe = clamp_(V.safe + ds, 25, 90)
 	# health
 	var h0: Dictionary = st.hist[0]
-	var act := popAvg(m.act)
+	var act = popAvg(m.act)
 	var co2: float = st.hist[-1].co2 if st.hist.size() else h0.co2
 	V.health.pol = 700 * pow(maxf(.05, co2) / h0.co2, .9) * pow(t.pop / st.base.pop, .3)
 	V.health.act = 2600 * (act - h0.act)
@@ -213,14 +213,14 @@ func v4Year(m: Dictionary) -> void:
 		news("Track and signal failures close part of %s for a weekend. The repair backlog is now %s." % [["Line 1", "Line 2", "Line 4", "the streetcar network"][int(floor(r.n() * 4))], B(V.backlog)])
 	# neighbourhood change near new stations
 	var RT: Array = st.last.net.RT
-	var hp := []
+	var hp = []
 	for i in N:
 		hp.append(homePrice(i))
-	var hpAvg := 0.0
+	var hpAvg = 0.0
 	for i in N:
 		hpAvg += hp[i] * st.z[i].pop
 	hpAvg /= t.pop
-	var disp := 0.0
+	var disp = 0.0
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var jump: float = maxf(0, RT[i] - V.rtPrev[i])
@@ -239,7 +239,7 @@ func v4Year(m: Dictionary) -> void:
 				a = ag
 				break
 		if a:
-			var cands := []
+			var cands = []
 			for j in N:
 				if j != i:
 					cands.append([hp[j], j])
@@ -250,7 +250,7 @@ func v4Year(m: Dictionary) -> void:
 	# 407 ETR lease (99 years from 1999)
 	var p407 = PI.get("r_407")
 	if p407 and st.proj.r_407.status == "proposed":
-		var yrs := maxi(0, 2098 - y)
+		var yrs = maxi(0, 2098 - y)
 		p407.cost = R.fixed(maxf(1, 48 * pow(yrs / 72.0, .9) * pow(st.glob.rate / .0225 if st.get("glob") else 1.0, .3)), 1)
 		p407.costTxt = "≈" + B(p407.cost)
 	if y == 2098 and st.proj.r_407.status != "open":
@@ -443,18 +443,18 @@ func v5Year() -> void:
 	v5Ensure()
 	var V: Dictionary = st.v5
 	var y: int = st.year
-	var r := Rg([st.seed, "v5ev", y])
+	var r = Rg([st.seed, "v5ev", y])
 	if V.ev:
 		resolveEv(V.ev.def, true)
 	if r.n() < .55:
-		var ok := []
+		var ok = []
 		for e in evt_list():
 			# condition is only checked for events not seen in the last 6 years (JS short-circuit)
 			if V.seen.get(e[0], 0) < y - 6 and evCond(e[0], y):
 				ok.append(e)
 		if ok.size():
 			var e: Array = rnd(r, ok)
-			var ctx := evCtx(e[0], r)
+			var ctx = evCtx(e[0], r)
 			V.seen[e[0]] = y
 			V.ev = {"id": e[0], "y": y, "ctx": ctx, "def": e[4]}
 			V.evN += 1
@@ -468,11 +468,11 @@ func resolveEv(k: int, auto: bool) -> void:
 	var E = V.ev
 	if not E:
 		return
-	var e := evtById(E.id)
+	var e = evtById(E.id)
 	V.ev = null
 	if e.is_empty():
 		return
-	var kk := k if k < e[3].size() else 0
+	var kk = k if k < e[3].size() else 0
 	var o: Array = e[3][kk]
 	var ctx: Dictionary = E.ctx.duplicate()
 	ctx.r = Rg([st.seed, "v5o", E.y])
@@ -530,8 +530,8 @@ func ambitionYear() -> void:
 	if not a or st.hist.is_empty():
 		return
 	var h: Dictionary = st.hist[-1]
-	var d := ambById(a.id)
-	var v := ambValue(a.id, h)
+	var d = ambById(a.id)
+	var v = ambValue(a.id, h)
 	var ok: bool = v >= a.goal if d[4] else v <= a.goal
 	if ok:
 		V.ambDone.append({"id": a.id, "y": st.year, "ok": true})

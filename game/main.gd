@@ -26,14 +26,14 @@ const SERIES := [["pop", "Population (M)", 2, 1.0], ["avgT", "Average commute (m
 var sim: GameSim
 var map: SubViewportContainer
 var tabs: TabContainer
-var panes := {}
+var panes = {}
 var lbl_year: Label
 var lbl_clock: Label
 var kpi_box: HFlowContainer
 var speed_btns: Array = []
-var speed := 0
-var day_acc := 0.0
-var stepping := false
+var speed = 0
+var day_acc = 0.0
+var stepping = false
 var money_box: VBoxContainer
 var tip: PanelContainer
 var tip_label: Label
@@ -41,14 +41,14 @@ var banner: Label
 var toast_box: VBoxContainer
 var modal_layer: Control
 var metric_btn: OptionButton
-var sel_zone := -1
-var debounce := 0.0
+var sel_zone = -1
+var debounce = 0.0
 var loading: Label
 var mapwrap: Control
 var city3d: SubViewportContainer
 var ride_btn: Button
 var audio: Node
-var draw = null            # draft line: {type, pts, names, name, color, fc}
+var draft_line = null            # draft line: {type, pts, names, name, color, fc}
 var draw_panel: PanelContainer
 var draw_btn: Button
 const PREFS_PATH := "user://prefs.json"
@@ -59,7 +59,7 @@ func _ready() -> void:
 	audio = Audio.new()
 	add_child(audio)
 	_apply_settings()
-	var bg := ColorRect.new()
+	var bg = ColorRect.new()
 	bg.color = UI.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
@@ -81,13 +81,13 @@ func _ready() -> void:
 
 # ================================================================ layout
 func _build_layout() -> void:
-	var root := VBoxContainer.new()
+	var root = VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	root.add_child(_top_bar())
-	var kp := PanelContainer.new()
-	var ks := StyleBoxFlat.new()
+	var kp = PanelContainer.new()
+	var ks = StyleBoxFlat.new()
 	ks.bg_color = UI.SOFT
 	ks.set_content_margin_all(8)
 	ks.border_width_bottom = 1
@@ -98,7 +98,7 @@ func _build_layout() -> void:
 	kpi_box.add_theme_constant_override("v_separation", 8)
 	kp.add_child(kpi_box)
 	root.add_child(kp)
-	var split := HSplitContainer.new()
+	var split = HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(split)
 	mapwrap = Control.new()
@@ -119,7 +119,7 @@ func _build_layout() -> void:
 	city3d.train_followed.connect(_on_ride)
 	mapwrap.add_child(_map_tools())
 	banner = UI.label("", 16, UI.HEAD_INK)
-	var bs := StyleBoxFlat.new()
+	var bs = StyleBoxFlat.new()
 	bs.bg_color = Color(0.09, 0.13, 0.16, .9)
 	bs.set_content_margin_all(10)
 	bs.set_corner_radius_all(8)
@@ -144,14 +144,14 @@ func _build_layout() -> void:
 	tabs.custom_minimum_size.x = 460
 	split.add_child(tabs)
 	for t in [["plan", "Your plan"], ["proj", "Projects"], ["players", "Players"], ["trends", "Trends"], ["news", "News"], ["ledger", "Ledger"], ["zone", "Place"]]:
-		var sc := ScrollContainer.new()
+		var sc = ScrollContainer.new()
 		sc.name = t[1]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		var m := MarginContainer.new()
+		var m = MarginContainer.new()
 		m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for side in ["left", "right", "top", "bottom"]:
 			m.add_theme_constant_override("margin_" + side, 14)
-		var v := VBoxContainer.new()
+		var v = VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 12)
 		m.add_child(v)
@@ -166,18 +166,18 @@ func _build_layout() -> void:
 
 
 func _top_bar() -> Control:
-	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
+	var p = PanelContainer.new()
+	var s = StyleBoxFlat.new()
 	s.bg_color = UI.HEAD
 	s.content_margin_left = 16
 	s.content_margin_right = 16
 	s.content_margin_top = 8
 	s.content_margin_bottom = 8
 	p.add_theme_stylebox_override("panel", s)
-	var h := HBoxContainer.new()
+	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	p.add_child(h)
-	var title := RichTextLabel.new()
+	var title = RichTextLabel.new()
 	title.bbcode_enabled = true
 	title.fit_content = true
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -191,13 +191,13 @@ func _top_bar() -> Control:
 	lbl_clock = UI.label("", 14, Color("#c9d3da"))
 	lbl_clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(lbl_clock)
-	var spacer := Control.new()
+	var spacer = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(spacer)
-	var sp := HBoxContainer.new()
+	var sp = HBoxContainer.new()
 	sp.add_theme_constant_override("separation", 2)
 	for i in SPEEDS.size():
-		var b := UI.button(SPEED_NAMES[i], set_speed.bind(i))
+		var b = UI.button(SPEED_NAMES[i], set_speed.bind(i))
 		b.toggle_mode = true
 		b.tooltip_text = "Space pauses and resumes"
 		speed_btns.append(b)
@@ -205,14 +205,14 @@ func _top_bar() -> Control:
 	h.add_child(sp)
 	h.add_child(UI.button("Next year ▸", func(): _advance(1)))
 	h.add_child(UI.button("+10 years", func(): _advance(10)))
-	var pb := UI.button("📰", func(): _paper())
+	var pb = UI.button("📰", func(): _paper())
 	pb.tooltip_text = "This year's newspaper"
 	h.add_child(pb)
-	var menu := MenuButton.new()
+	var menu = MenuButton.new()
 	menu.text = "Game ▾"
 	menu.flat = false
 	menu.add_theme_color_override("font_color", UI.HEAD_INK)
-	var pm := menu.get_popup()
+	var pm = menu.get_popup()
 	pm.add_item("New game…", 0)
 	pm.add_item("Save now", 1)
 	pm.add_item("Save as…", 5)
@@ -229,10 +229,10 @@ func _top_bar() -> Control:
 
 
 func _map_tools() -> Control:
-	var p := PanelContainer.new()
+	var p = PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.card_style(Color(1, 1, 1, .94)))
 	p.position = Vector2(12, 12)
-	var h := HBoxContainer.new()
+	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	p.add_child(h)
 	h.add_child(UI.label("Map shows", 13, UI.MUT))
@@ -241,12 +241,12 @@ func _map_tools() -> Control:
 		metric_btn.add_item(METRICS[i][1], i)
 	metric_btn.item_selected.connect(func(i): map.world.metric = METRICS[i][0]; map.world.refresh())
 	h.add_child(metric_btn)
-	var cp := CheckBox.new()
+	var cp = CheckBox.new()
 	cp.text = "Proposed"
 	cp.button_pressed = true
 	cp.toggled.connect(func(on): map.world.show_proposed = on; map.world.refresh())
 	h.add_child(cp)
-	var cb := CheckBox.new()
+	var cb = CheckBox.new()
 	cb.text = "Buses"
 	cb.toggled.connect(func(on): map.world.show_buses = on; map.world.refresh())
 	h.add_child(cb)
@@ -259,7 +259,7 @@ func _map_tools() -> Control:
 	h.add_child(UI.button("Region", func(): _goto(-79.6, 43.75, 0, 520)))
 	h.add_child(UI.button("Toronto", func(): _goto(-79.385, 43.65, 40, 22)))
 	h.add_child(UI.button("Barrie", func(): _goto(-79.69, 44.38, 30, 30)))
-	var b3 := UI.button("🏙️ 3D", _toggle_3d)
+	var b3 = UI.button("🏙️ 3D", _toggle_3d)
 	b3.toggle_mode = true
 	b3.tooltip_text = "3D city view: drag to move, right-drag to turn, wheel to zoom, Q/E to rotate"
 	h.add_child(b3)
@@ -297,7 +297,7 @@ func _process(delta: float) -> void:
 
 
 func _update_clock() -> void:
-	var d := JS.date_of(int(sim.st.year), int(sim.st.clock.day))
+	var d = JS.date_of(int(sim.st.year), int(sim.st.clock.day))
 	lbl_clock.text = "%s %d · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused"]
 
 
@@ -335,7 +335,7 @@ func _do_step(last: bool) -> bool:
 		if sim.PI.has(id) and sim.PI[id].get("line"):
 			audio.play("fanfare")
 			break
-	var go_on := true
+	var go_on = true
 	var v5 = sim.st.get("v5")
 	if v5 and v5.ev:
 		set_speed(0)
@@ -367,7 +367,7 @@ func _save() -> void:
 func _rollback_save() -> void:
 	DirAccess.make_dir_recursive_absolute(ROLLBACK_DIR)
 	var y: int = sim.st.year
-	var files := _rollback_files()
+	var files = _rollback_files()
 	for f in files:
 		if f.y >= y:
 			DirAccess.remove_absolute(f.path)
@@ -379,8 +379,8 @@ func _rollback_save() -> void:
 
 
 func _rollback_files() -> Array:
-	var out := []
-	var d := DirAccess.open(ROLLBACK_DIR)
+	var out = []
+	var d = DirAccess.open(ROLLBACK_DIR)
 	if d == null:
 		return out
 	for f in d.get_files():
@@ -413,10 +413,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F11:
 				_set_setting("fullscreen", not _settings().fullscreen)
 			KEY_ESCAPE:
-				if draw != null:
+				if draft_line != null:
 					_draw_cancel()
 			KEY_Z:
-				if draw != null and e.ctrl_pressed:
+				if draft_line != null and e.ctrl_pressed:
 					_draw_undo()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 				var i: int = e.keycode - KEY_1
@@ -456,7 +456,7 @@ func _kpis() -> void:
 		c.queue_free()
 	var h: Dictionary = sim.st.hist[-1]
 	var h0: Dictionary = sim.st.hist[0]
-	var it := [
+	var it = [
 		["Population", "%sM" % JS.fixed_str(h.pop, 2), h.pop - h0.pop, true, "%sM" % JS.fixed_str(absf(h.pop - h0.pop), 2)],
 		["Avg commute", "%s min" % JS.fixed_str(h.avgT, 1), h.avgT - h0.avgT, false, JS.fixed_str(absf(h.avgT - h0.avgT), 1)],
 		["Transit share", "%s%%" % JS.fixed_str(h.share * 100, 1), h.share - h0.share, true, "%s pts" % JS.fixed_str(absf(h.share - h0.share) * 100, 1)],
@@ -471,20 +471,20 @@ func _kpis() -> void:
 		["Approval", "%d%%" % roundi(h.appr), h.appr - h0.appr, true, str(roundi(absf(h.appr - h0.appr)))],
 	]
 	for row in it:
-		var v := VBoxContainer.new()
+		var v = VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		v.custom_minimum_size.x = 112
 		v.add_child(UI.label(row[0], 12, UI.MUT))
 		v.add_child(UI.label(row[1], 21, UI.INK))
 		var d: float = row[2]
-		var dl := UI.label(" ", 12, UI.MUT)
+		var dl = UI.label(" ", 12, UI.MUT)
 		if absf(d) > 1e-9 and row[4] != "":
 			var good: bool = (d > 0) == row[3]
 			dl.text = ("+" if d > 0 else "−") + row[4] + " since 2026"
 			dl.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
 		v.add_child(dl)
-		var pc := PanelContainer.new()
-		var s := UI.card_style()
+		var pc = PanelContainer.new()
+		var s = UI.card_style()
 		s.set_content_margin_all(8)
 		pc.add_theme_stylebox_override("panel", s)
 		pc.add_child(v)
@@ -493,17 +493,17 @@ func _kpis() -> void:
 
 # ================================================================ plan
 func _slider(parent: Control, key: String, label: String, lo: float, hi: float, stp: float, fmt: Callable, help: String, blocked := false) -> void:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
-	var top := HBoxContainer.new()
-	var l := UI.label(label, 14)
+	var top = HBoxContainer.new()
+	var l = UI.label(label, 14)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(l)
-	var val := UI.label(fmt.call(sim.st.pol[key]), 15)
+	var val = UI.label(fmt.call(sim.st.pol[key]), 15)
 	top.add_child(val)
 	v.add_child(top)
-	var s := HSlider.new()
+	var s = HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = stp
@@ -514,7 +514,7 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 		val.text = fmt.call(x)
 		debounce = .25)
 	v.add_child(s)
-	var hl := UI.note(("Blocked by Queen's Park. " if blocked else "") + help)
+	var hl = UI.note(("Blocked by Queen's Park. " if blocked else "") + help)
 	v.add_child(hl)
 	parent.add_child(v)
 
@@ -522,7 +522,7 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 func _plan_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = sim.st
 	if st.over:
-		var s0 := UI.section("The game is over")
+		var s0 = UI.section("The game is over")
 		s0.add_child(UI.note("You reached %d. See what it meant for an average household." % st.year))
 		s0.add_child(UI.button("End-of-game summary", _report))
 		v.add_child(UI.card(s0))
@@ -530,44 +530,44 @@ func _plan_pane(v: VBoxContainer) -> void:
 	# ambition
 	sim.v5Ensure()
 	var V5: Dictionary = st.v5
-	var amb := UI.section("")
+	var amb = UI.section("")
 	if V5.amb:
-		var d := sim.ambById(V5.amb.id)
+		var d = sim.ambById(V5.amb.id)
 		amb.add_child(UI.heading("%s Ambition: %s" % [d[1], d[2]], 18))
 		var h: Dictionary = st.hist[-1]
 		var h_from: Dictionary = st.hist[0]
 		for x in st.hist:
 			if x.y == V5.amb.from:
 				h_from = x
-		var v0 := sim.ambValue(V5.amb.id, h_from)
-		var vv := sim.ambValue(V5.amb.id, h)
+		var v0 = sim.ambValue(V5.amb.id, h_from)
+		var vv = sim.ambValue(V5.amb.id, h)
 		var den: float = V5.amb.goal - v0
-		var prog := clampf((vv - v0) / (den if absf(den) > 1e-9 else 1e-9), 0, 1)
+		var prog = clampf((vv - v0) / (den if absf(den) > 1e-9 else 1e-9), 0, 1)
 		amb.add_child(UI.note("%s by %d. %d%% of the way, %d years left." % [d[3], V5.amb.by, roundi(prog * 100), V5.amb.by - st.year]))
-		var pb := ProgressBar.new()
+		var pb = ProgressBar.new()
 		pb.value = prog * 100
 		pb.show_percentage = false
 		amb.add_child(pb)
 	else:
 		amb.add_child(UI.heading("Choose an ambition", 18))
 		amb.add_child(UI.note("Pick one long-term goal for the next 20 years. Achieving it gives a big approval boost."))
-		var fl := HFlowContainer.new()
+		var fl = HFlowContainer.new()
 		for a in sim.AMB:
-			var done := false
+			var done = false
 			for dd in V5.ambDone:
 				if dd.id == a[0] and dd.ok:
 					done = true
 			if done:
 				continue
-			var b := UI.button("%s %s" % [a[1], a[2]], func(): sim.pickAmbition(a[0]); render())
+			var b = UI.button("%s %s" % [a[1], a[2]], func(): sim.pickAmbition(a[0]); render())
 			b.tooltip_text = a[3]
 			fl.add_child(b)
 		amb.add_child(fl)
 	v.add_child(UI.card(amb))
 	# quick plans
-	var qp := UI.section("Quick plans")
+	var qp = UI.section("Quick plans")
 	qp.add_child(UI.note("Each sets your levers and starts a project list. Same seed = same weather, elections and shocks, so plans compare fairly."))
-	var fl2 := HFlowContainer.new()
+	var fl2 = HFlowContainer.new()
 	for k in sim.PRESETS:
 		fl2.add_child(UI.button(sim.PRESETS[k].label, func(): sim.applyPreset(k); sim.st.last.fin = sim.finance(sim.st.last.m, sim.st.last.net, sim.st.life, true); render()))
 	qp.add_child(fl2)
@@ -578,43 +578,43 @@ func _plan_pane(v: VBoxContainer) -> void:
 	_refresh_money()
 	var p: Dictionary = st.pol
 	var bans: Dictionary = {} if st.sandbox else st.prov.bans
-	var cap := UI.section("Where your capital goes")
+	var cap = UI.section("Where your capital goes")
 	_slider(cap, "split", "Roads ↔ Transit", 0, 100, 1, func(x): return "%d%% transit" % roundi(x), "Money left after your projects goes to bus lanes or road widening.")
 	v.add_child(UI.card(cap))
-	var bk := UI.section("Walking & cycling")
-	var bikeKm := 0.0
+	var bk = UI.section("Walking & cycling")
+	var bikeKm = 0.0
 	for z in st.z:
 		bikeKm += z.bike
 	_slider(bk, "bike", "Share of transit capital for bike lanes & sidewalks", 0, 30, 1, func(x): return "%d%%" % roundi(x), "Region now has %d km of bike lanes." % roundi(bikeKm))
 	v.add_child(UI.card(bk))
-	var fs := UI.section("Fares & service")
+	var fs = UI.section("Fares & service")
 	_slider(fs, "fare", "Base fare", 0, 6, .1, func(x): return "$" + JS.fixed_str(x, 2), "Lower fares win riders and votes but cost fare revenue. $0 = free transit.")
 	_slider(fs, "go", "GO train frequency", 60, 160, 5, func(x): return "%d%%" % roundi(x), "Of 2026 GO service. Each 10% costs about $0.1B a year to run.")
-	var integ := CheckBox.new()
+	var integ = CheckBox.new()
 	integ.text = "Full fare integration (one fare across TTC, GO and 905 systems)"
 	integ.button_pressed = bool(p.integ)
 	integ.toggled.connect(func(on): sim.st.pol.integ = 1 if on else 0; debounce = .1)
 	fs.add_child(integ)
 	v.add_child(UI.card(fs))
-	var evs := UI.section("Electric vehicles")
+	var evs = UI.section("Electric vehicles")
 	_slider(evs, "ev", "EV incentives & public chargers", 0, 2, .1, func(x): return "$%sB/yr" % JS.fixed_str(x, 1), "EVs are %d%% of cars on the road." % roundi(sim.evShare(st.year) * 100))
 	v.add_child(UI.card(evs))
-	var rt := UI.section("Revenue tools")
+	var rt = UI.section("Revenue tools")
 	rt.add_child(UI.note(("The %s government blocks some tools." % sim.PROV_PARTIES[st.prov.party].name) if bans.size() and not st.sandbox else "Queen's Park allows all tools."))
-	var tl := [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on 400-series highways", 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
+	var tl = [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on 400-series highways", 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
 		["cordon", "Downtown congestion charge", 0, 25, 1, func(x): return "$%d/day" % roundi(x)], ["park", "Commercial parking levy", 0, 1500, 50, func(x): return "$%d/space/yr" % roundi(x)],
 		["hst", "Regional sales tax", 0, 2, .25, func(x): return "%s pts" % JS.fixed_str(x, 2)], ["reg", "Vehicle registration tax", 0, 300, 10, func(x): return "$%d/yr" % roundi(x)],
 		["dc", "Transit development charge", 0, 40, 1, func(x): return "$%dk/home" % roundi(x)], ["lvc", "Land value capture near stations", 0, 50, 5, func(x): return "%d%%" % roundi(x)]]
 	var f: Dictionary = st.last.fin
-	var pain := sim.painOf()
+	var pain = sim.painOf()
 	for t in tl:
 		_slider(rt, t[0], t[1], t[2], t[3], t[4], t[5], "≈ %s/yr · approval −%s" % [UI.money(f.tools.get(t[0], 0.0)), JS.fixed_str(pain.get(t[0], 0.0), 1)], bool(bans.get(t[0])) and not st.sandbox)
 	v.add_child(UI.card(rt))
-	var bo := UI.section("Borrowing")
+	var bo = UI.section("Borrowing")
 	_slider(bo, "borrow", "New borrowing", 0, 8, .25, func(x): return "$%sB/yr" % JS.fixed_str(x, 2), "Debt %s at %s%%. Rates rise above 4× revenue; lenders stop at 7×." % [UI.money(st.debt), JS.fixed_str(f.rate * 100, 1)])
 	v.add_child(UI.card(bo))
-	var gs := UI.section("Game settings")
-	var ap := CheckBox.new()
+	var gs = UI.section("Game settings")
+	var ap = CheckBox.new()
 	ap.text = "Pause automatically for elections, openings and big news"
 	ap.button_pressed = bool(st.autoPause)
 	ap.toggled.connect(func(on): sim.st.autoPause = on)
@@ -632,18 +632,18 @@ func _refresh_money() -> void:
 		c.queue_free()
 	var f: Dictionary = st.last.fin
 	money_box.add_child(UI.heading("This year's money", 19))
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 20)
-	var rows := [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], ["Provincial and federal operating grants", f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
+	var rows = [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], ["Provincial and federal operating grants", f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
 		["Bus & streetcar service", -f.X.bus], ["Subway, LRT & GO operations", -f.X.rail], ["Transit repair (always funded)", -f.X.trSOGR], ["Road operations & repair (always funded)", -f.X.rdOps - f.X.rdSOGR], ["Weather damage", -f.X.weather], ["Debt payments", -f.X.debt],
 		["Left for new building" + ((" (emergency borrowing %s)" % UI.money(f.emergency)) if f.emergency > 0 else ""), f.free - f.borrow, true]]
 	for r in rows:
 		var bold: bool = r.size() > 2
-		var a := UI.label(r[0], 14 if not bold else 15, UI.INK if bold else UI.MUT)
+		var a = UI.label(r[0], 14 if not bold else 15, UI.INK if bold else UI.MUT)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(a)
-		var b := UI.label(UI.money(r[1]), 15, UI.INK)
+		var b = UI.label(UI.money(r[1]), 15, UI.INK)
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		g.add_child(b)
 	money_box.add_child(g)
@@ -655,22 +655,22 @@ func _refresh_money() -> void:
 func _proj_card(p: Dictionary) -> Control:
 	var st: Dictionary = sim.st
 	var s: Dictionary = st.proj[p.id]
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
-	var top := HBoxContainer.new()
+	var top = HBoxContainer.new()
 	var l = sim.LINE_BY_PROJ.get(p.id)
 	top.add_child(UI.swatch(Color(l.color) if l else (Color("#8a8f94") if p.side == "r" else Color("#5b6e7a")), 14))
-	var nm := UI.label(p.name, 15, UI.INK, true)
+	var nm = UI.label(p.name, 15, UI.INK, true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
 	if s.get("official") and s.open > s.official:
 		top.add_child(UI.label("+%d yrs" % (s.open - s.official), 12, UI.BAD))
 	v.add_child(top)
-	var meta := []
+	var meta = []
 	var btn: Button = null
 	if s.status == "building" and s.get("official"):
 		v.add_child(UI.note(p.desc))
-		var pb := ProgressBar.new()
+		var pb = ProgressBar.new()
 		pb.value = sim.projProgress(p.id) * 100
 		pb.show_percentage = false
 		v.add_child(pb)
@@ -678,7 +678,7 @@ func _proj_card(p: Dictionary) -> Control:
 		meta.append("Target %d" % s.open)
 	elif s.status == "building":
 		var exp_y: int = int(s.start) + int(p.yrs)
-		var pb := ProgressBar.new()
+		var pb = ProgressBar.new()
 		pb.value = s.spent / s["true"] * 100
 		pb.show_percentage = false
 		v.add_child(pb)
@@ -703,7 +703,7 @@ func _proj_card(p: Dictionary) -> Control:
 	if btn:
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		v.add_child(btn)
-	var c := UI.card(v)
+	var c = UI.card(v)
 	if l:
 		c.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -723,7 +723,7 @@ func _cancel(id: String) -> void:
 
 func _proj_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = sim.st
-	var groups := [
+	var groups = [
 		["Under construction", "Paid for by Ontario, Canada and Toronto. Each opens on its official date at the earliest and usually slips. Metrolinx delivery reform: %d%%." % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
 		["New projects in progress", "Projects started by you, Metrolinx, Ontario and the cities.", func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
 		["Alto high-speed rail", "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.", func(p): return p.by == "fed"],
@@ -731,12 +731,12 @@ func _proj_pane(v: VBoxContainer) -> void:
 		["Roads you can fund", "", func(p): return p.side == "r" and st.proj[p.id].status == "proposed"],
 		["Open or cancelled", "", func(p): return st.proj[p.id].status == "open" or st.proj[p.id].status == "cancelled"],
 	]
-	var seen := {}
+	var seen = {}
 	for g in groups:
 		v.add_child(UI.heading(g[0], 19))
 		if g[1] != "":
 			v.add_child(UI.note(g[1]))
-		var n := 0
+		var n = 0
 		for p in sim.PJ:
 			if seen.has(p.id + g[0]):
 				continue
@@ -754,7 +754,7 @@ func _players_pane(v: VBoxContainer) -> void:
 	var f: Dictionary = st.last.fin
 	v.add_child(UI.heading("Who's playing", 19))
 	v.add_child(UI.note("Built-in personalities run the cities, Queen's Park, Ottawa and Metrolinx. Each sets its policy at the start of its term and reacts to how things are going."))
-	var bl := []
+	var bl = []
 	for k in st.prov.bans:
 		if st.prov.bans[k]:
 			bl.append(k)
@@ -764,20 +764,20 @@ func _players_pane(v: VBoxContainer) -> void:
 		"Capital %s/yr · %d%% transit · blocks: %s · next election by %d" % [UI.money(f.provCap), roundi(st.prov.split * 100), ", ".join(PackedStringArray(bl)) if bl.size() else "nothing", st.prov.next]))
 	v.add_child(_agent("Government of Canada", "%s · %s" % [st.fed.leader, F.name], st.fed.statement,
 		"Immigration %d%% of today's level · transit fund %s/yr · roads %s/yr · EV mandate %d%% · Alto %s · next election %d" % [roundi(st.fed.get("imm", 1.0) * 100), UI.money(f.fedT), UI.money(f.fedR), roundi(st.fed.get("evm", 0.0) * 100), st.proj.f_alto2.status, st.fed.next]))
-	var pri := []
+	var pri = []
 	for id in st.mx.priorities.slice(0, 4):
 		pri.append(sim.PI[id].name if sim.PI.has(id) else id)
 	v.add_child(_agent("Metrolinx", "Provincial transit agency", st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
 	for ci in sim.CITIES.size():
 		var c: Dictionary = sim.CITIES[ci]
 		var s: Dictionary = st.city[ci]
-		var lean := "transit" if s.lean > .55 else ("roads" if s.lean < .4 else "centre")
+		var lean = "transit" if s.lean > .55 else ("roads" if s.lean < .4 else "centre")
 		v.add_child(_agent(c.name, s.leader, s.statement if s.statement != "" else c.blurb,
 			"Approval ~%d%% · levy +%d%% · bus service %d%% · upzoning %s · local capital %d%% transit%s · leans %s" % [roundi(s.appr if s.get("appr") else 55.0), s.levy, s.bus, "on" if s.upzone else "off", roundi((1 - s.roadShare) * 100), (" · deficit %s" % UI.money(s.deficit)) if s.deficit > 0 else "", lean]))
 
 
 func _agent(name: String, who: String, stmt: String, rows: String) -> Control:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_child(UI.label(name, 16, UI.INK))
 	v.add_child(UI.label(who, 13, UI.MUT, true))
 	if stmt != "":
@@ -796,34 +796,34 @@ func _runs() -> Array:
 
 func _trends_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = sim.st
-	var runs := _runs()
+	var runs = _runs()
 	v.add_child(UI.heading("Trends", 19))
 	v.add_child(UI.note("Red is this game. Grey and purple lines are your last finished games, so you can compare a roads-heavy run with a transit-heavy one." if runs.size() else "Finish a game and it will show here as a grey line, so you can compare plans."))
 	if runs.size():
-		var lg := HFlowContainer.new()
-		var pal := [Color("#8f9aa3"), Color("#b58bd6"), Color("#7fb3d5")]
+		var lg = HFlowContainer.new()
+		var pal = [Color("#8f9aa3"), Color("#b58bd6"), Color("#7fb3d5")]
 		for i in mini(3, runs.size()):
-			var hb := HBoxContainer.new()
+			var hb = HBoxContainer.new()
 			hb.add_child(UI.swatch(pal[i]))
 			hb.add_child(UI.label(runs[i].label, 12, UI.MUT))
 			lg.add_child(hb)
 		v.add_child(lg)
-	var ys := []
+	var ys = []
 	for h in st.hist:
 		ys.append(h.y)
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for s in SERIES:
 		var key: String = s[0]
 		var mul: float = s[3]
-		var vals := []
+		var vals = []
 		for h in st.hist:
 			vals.append(_sval(h, key, mul))
-		var cmp := []
+		var cmp = []
 		for i in mini(3, runs.size()):
-			var ov := []
+			var ov = []
 			for h in runs[i].hist:
 				if h.has(key):
 					ov.append(_sval(h, key, mul))
@@ -846,17 +846,17 @@ func _sval(h: Dictionary, key: String, mul: float) -> float:
 # ================================================================ news & ledger
 func _news_pane(v: VBoxContainer) -> void:
 	v.add_child(UI.heading("News", 19))
-	var n := 0
+	var n = 0
 	for item in sim.st.news:
 		if n >= 150:
 			break
-		var h := HBoxContainer.new()
+		var h = HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
-		var y := UI.label(str(item.y), 14, UI.RED)
+		var y = UI.label(str(item.y), 14, UI.RED)
 		y.custom_minimum_size.x = 44
 		y.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		h.add_child(y)
-		var t := UI.label(item.txt, 14, UI.INK, true)
+		var t = UI.label(item.txt, 14, UI.INK, true)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(t)
 		v.add_child(h)
@@ -868,14 +868,14 @@ func _ledger_pane(v: VBoxContainer) -> void:
 	sim.v5Ensure()
 	v.add_child(UI.heading("Ledger", 19))
 	v.add_child(UI.note("Your decisions, ambitions and the big moments of this game."))
-	var ach := UI.section("Achievements")
-	var got := []
+	var ach = UI.section("Achievements")
+	var got = []
 	for a in sim.ACH:
 		if st.ach.has(a[0]):
 			got.append("%s (%d)" % [a[1], st.ach[a[0]]])
 	ach.add_child(UI.label(", ".join(PackedStringArray(got)) if got.size() else "None yet.", 14, UI.INK, true))
 	v.add_child(UI.card(ach))
-	var ch := UI.section("Chronicle")
+	var ch = UI.section("Chronicle")
 	if st.v5.chron.is_empty():
 		ch.add_child(UI.note("Nothing yet. Decisions you make will be recorded here."))
 	for c in st.v5.chron:
@@ -897,7 +897,7 @@ func _on_hover(i: int) -> void:
 
 
 func _on_zone_click(i: int) -> void:
-	if draw != null:
+	if draft_line != null:
 		return
 	sel_zone = i
 	map.world.sel_zone = i
@@ -913,15 +913,15 @@ func _zone_pane(v: VBoxContainer) -> void:
 		v.add_child(UI.heading("Places", 19))
 		v.add_child(UI.note("Click a circle on the map to see how that part of the region is doing."))
 		return
-	var i := sel_zone
+	var i = sel_zone
 	var m: Dictionary = st.last.m
 	var z: Dictionary = st.z[i]
 	var d = sim.ZD[i]
 	v.add_child(UI.heading(d.name, 22))
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 2
 	var hh: Dictionary = st.hh.zones[i] if st.get("hh") else {}
-	var rows := [["People", "%sM (was %sM in 2026)" % [JS.fixed_str(z.pop, 2), JS.fixed_str(d.pop, 2)]], ["Jobs", "%sM" % JS.fixed_str(z.jobs, 2)],
+	var rows = [["People", "%sM (was %sM in 2026)" % [JS.fixed_str(z.pop, 2), JS.fixed_str(d.pop, 2)]], ["Jobs", "%sM" % JS.fixed_str(z.jobs, 2)],
 		["Average commute", "%s min" % JS.fixed_str(m.avgT[i], 1)], ["Transit share", "%s%%" % JS.fixed_str(m.share[i] * 100, 1)], ["Walking & cycling", "%s%%" % JS.fixed_str(m.act[i] * 100, 1)],
 		["Rush-hour delay", "+%d%%" % roundi((st.tti[i] - 1) * 100)], ["Average home price", "$%sM" % JS.fixed_str(sim.homePrice(i), 2)], ["Bike lanes", "%d km" % roundi(z.bike)],
 		["Greenfield left", "%d km²" % roundi(z.green)]]
@@ -929,18 +929,18 @@ func _zone_pane(v: VBoxContainer) -> void:
 		rows.append(["Cars per household", JS.fixed_str(hh.cars, 2)])
 		rows.append(["Household transport cost", UI.dollars(hh.total) + "/yr"])
 	for r in rows:
-		var a := UI.label(r[0], 14, UI.MUT)
+		var a = UI.label(r[0], 14, UI.MUT)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(a)
 		g.add_child(UI.label(r[1], 15))
 	v.add_child(UI.card(g))
-	var people := UI.section("People who live here")
-	var n := 0
+	var people = UI.section("People who live here")
+	var n = 0
 	for a in st.agents:
 		if a.h != i or n >= 8:
 			continue
 		var mode: String = {"car": "drives", "transit": "takes transit", "walk": "walks", "bike": "cycles", "wfh": "works from home", "none": "retired"}.get(a.mode, a.mode)
-		var line := "%s, %d, %s" % [a.n, a.age, mode]
+		var line = "%s, %d, %s" % [a.n, a.age, mode]
 		if a.log.size():
 			line += " · “%s”" % a.log[0].txt
 		people.add_child(UI.label(line, 13, UI.INK, true))
@@ -955,16 +955,16 @@ func _zone_pane(v: VBoxContainer) -> void:
 func _modal(content: Control, width := 620.0) -> PanelContainer:
 	for c in modal_layer.get_children():
 		c.queue_free()
-	var dim := ColorRect.new()
+	var dim = ColorRect.new()
 	dim.color = Color(0.05, 0.08, 0.1, .45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	modal_layer.add_child(dim)
-	var center := CenterContainer.new()
+	var center = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal_layer.add_child(center)
-	var p := PanelContainer.new()
-	var s := UI.card_style()
+	var p = PanelContainer.new()
+	var s = UI.card_style()
 	s.set_content_margin_all(22)
 	s.shadow_color = Color(0, 0, 0, .25)
 	s.shadow_size = 18
@@ -982,14 +982,14 @@ func _close_modal() -> void:
 
 func _event_dialog() -> void:
 	var E: Dictionary = sim.st.v5.ev
-	var e := sim.evtById(E.id)
+	var e = sim.evtById(E.id)
 	if e.is_empty():
 		return
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
-	var h := HBoxContainer.new()
+	var h = HBoxContainer.new()
 	h.add_child(UI.label(e[1], 40))
-	var tv := VBoxContainer.new()
+	var tv = VBoxContainer.new()
 	tv.add_child(UI.label(str(E.y), 14, UI.MUT))
 	tv.add_child(UI.heading(e[2], 24))
 	h.add_child(tv)
@@ -997,7 +997,7 @@ func _event_dialog() -> void:
 	v.add_child(UI.label(sim.evText(E.id, E.ctx), 15, UI.INK, true))
 	for k in e[3].size():
 		var o: Array = e[3][k]
-		var b := Button.new()
+		var b = Button.new()
 		b.text = "%s\n%s" % [o[0], o[1]]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1016,21 +1016,21 @@ func _event_dialog() -> void:
 func _banner(t: String) -> void:
 	banner.text = t
 	banner.visible = true
-	var tw := create_tween()
+	var tw = create_tween()
 	tw.tween_interval(4.0)
 	tw.tween_callback(func(): banner.visible = false)
 
 
 func _toast(t: String) -> void:
-	var l := UI.label(t, 14, UI.HEAD_INK, true)
-	var s := StyleBoxFlat.new()
+	var l = UI.label(t, 14, UI.HEAD_INK, true)
+	var s = StyleBoxFlat.new()
 	s.bg_color = Color(0.09, 0.13, 0.16, .92)
 	s.set_content_margin_all(10)
 	s.set_corner_radius_all(8)
 	l.add_theme_stylebox_override("normal", s)
 	l.custom_minimum_size.x = 320
 	toast_box.add_child(l)
-	var tw := create_tween()
+	var tw = create_tween()
 	tw.tween_interval(5.0)
 	tw.tween_property(l, "modulate:a", 0.0, .6)
 	tw.tween_callback(l.queue_free)
@@ -1057,56 +1057,56 @@ func _menu(id: int) -> void:
 
 
 func _welcome() -> void:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Rails or Roads GTA", 28))
 	v.add_child(UI.label("You chair a new GTHA Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, Queen's Park, Ottawa and Metrolinx are run by AI players with their own goals, and projects open late the way they do in Toronto.", 15, UI.INK, true))
 	v.add_child(UI.label("There's no winning. Play 100 years and see what your choices meant for an average household, then try the same seed with a different plan.", 15, UI.INK, true))
 	v.add_child(UI.note("Controls: drag to pan, scroll to zoom, click a circle for details. Space pauses, N plays the next year, keys 1–7 change what the map shows. The game saves automatically every year."))
 	v.add_child(UI.button("Start playing", func():
-		var f := FileAccess.open("user://seen-welcome", FileAccess.WRITE)
+		var f = FileAccess.open("user://seen-welcome", FileAccess.WRITE)
 		f.store_string("1")
 		_close_modal()))
 	_modal(v, 600)
 
 
 func _new_game_dialog() -> void:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("New game", 24))
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
 	g.add_child(UI.label("Seed (same seed = same weather, events and elections)", 14, UI.INK, true))
-	var seed_box := SpinBox.new()
+	var seed_box = SpinBox.new()
 	seed_box.min_value = 1
 	seed_box.max_value = 99999
 	seed_box.value = randi_range(1, 9999)
 	g.add_child(seed_box)
 	g.add_child(UI.label("Scenario", 14))
-	var scn := OptionButton.new()
-	var scn_keys := sim.SCN.keys()
+	var scn = OptionButton.new()
+	var scn_keys = sim.SCN.keys()
 	for k in scn_keys:
 		scn.add_item(sim.SCN[k].label)
 	g.add_child(scn)
 	g.add_child(UI.label("Starting point", 14))
-	var wi := OptionButton.new()
+	var wi = OptionButton.new()
 	var wi_keys: Array = sim.WHATIF.keys()
 	for k in wi_keys:
 		wi.add_item(sim.WHATIF[k].label)
 	g.add_child(wi)
 	g.add_child(UI.label("Years to play", 14))
-	var yrs := SpinBox.new()
+	var yrs = SpinBox.new()
 	yrs.min_value = 10
 	yrs.max_value = 100
 	yrs.step = 10
 	yrs.value = 100
 	g.add_child(yrs)
 	v.add_child(g)
-	var desc := UI.note(sim.SCN[scn_keys[0]].desc)
+	var desc = UI.note(sim.SCN[scn_keys[0]].desc)
 	v.add_child(desc)
 	scn.item_selected.connect(func(i): desc.text = sim.SCN[scn_keys[i]].desc)
-	var h := HBoxContainer.new()
+	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = sim.st.seed))
 	h.add_child(UI.button("Start", func():
 		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected]})
@@ -1123,21 +1123,21 @@ func _new_game_dialog() -> void:
 # ================================================================ end of game
 func _save_run() -> void:
 	var st: Dictionary = sim.st
-	var runs := _runs()
+	var runs = _runs()
 	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
-	var kind := "Transit-heavy" if avg >= 65 else ("Roads-heavy" if avg <= 35 else "Mixed")
-	var label := "%s (%d%% transit) · seed %d · %d–%d" % [kind, roundi(avg), st.seed, st.hist[0].y, st.year]
-	var keep := ["y", "gdp", "gdpPC", "pop", "avgT", "share", "tti", "co2", "farm", "debt", "appr", "rides", "delayCost", "act", "ev", "hhCost", "homePrice", "deaths", "carFreeT", "freightCost", "bikeKm", "hhCar", "hhTransit", "hhTax", "hhHours", "cars", "carFreeCost", "lowCarCost", "crashHH", "unmet", "leavers", "wetland", "pearson", "polDeaths", "actLives", "displaced", "imm"]
-	var hist := []
+	var kind = "Transit-heavy" if avg >= 65 else ("Roads-heavy" if avg <= 35 else "Mixed")
+	var label = "%s (%d%% transit) · seed %d · %d–%d" % [kind, roundi(avg), st.seed, st.hist[0].y, st.year]
+	var keep = ["y", "gdp", "gdpPC", "pop", "avgT", "share", "tti", "co2", "farm", "debt", "appr", "rides", "delayCost", "act", "ev", "hhCost", "homePrice", "deaths", "carFreeT", "freightCost", "bikeKm", "hhCar", "hhTransit", "hhTax", "hhHours", "cars", "carFreeCost", "lowCarCost", "crashHH", "unmet", "leavers", "wetland", "pearson", "polDeaths", "actLives", "displaced", "imm"]
+	var hist = []
 	for h in st.hist:
-		var o := {}
+		var o = {}
 		for k in keep:
 			if h.has(k):
 				o[k] = h[k]
 		hist.append(o)
 	runs.push_front({"label": label, "seed": st.seed, "hist": hist})
 	runs = runs.slice(0, 6)
-	var f := FileAccess.open(RUNS_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(RUNS_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify(runs))
 
 
@@ -1177,13 +1177,13 @@ func _report() -> void:
 	var st: Dictionary = sim.st
 	var h: Dictionary = st.hist[-1]
 	var h0: Dictionary = st.hist[0]
-	var runs := _runs()
+	var runs = _runs()
 	# compare with the most recent finished game of a different kind, else the previous one
 	var other = null
-	var mine_label := ""
+	var mine_label = ""
 	if runs.size() and st.over:
 		mine_label = runs[0].label
-	var start := 1 if st.over else 0
+	var start = 1 if st.over else 0
 	for i in range(start, runs.size()):
 		if runs[i].label.split(" ")[0] != mine_label.split(" ")[0] and runs[i].hist.size() == st.hist.size():
 			other = runs[i]
@@ -1191,19 +1191,19 @@ func _report() -> void:
 	if other == null and runs.size() > start:
 		other = runs[start]
 	var oh = other.hist[-1] if other else null
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("%d: what it meant for the average person" % st.year, 26))
 	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
-	var lines := ["On average you sent %d%% of regional capital to transit." % roundi(avg)]
+	var lines = ["On average you sent %d%% of regional capital to transit." % roundi(avg)]
 	lines.append(("The average commute fell by %s minutes." % JS.fixed_str(h0.avgT - h.avgT, 1)) if h.avgT < h0.avgT else ("The average commute grew by %s minutes." % JS.fixed_str(h.avgT - h0.avgT, 1)))
 	lines.append(("A typical household spends %s less a year on getting around." % UI.dollars(h0.hhCost - h.hhCost)) if h.hhCost < h0.hhCost else ("A typical household spends %s more a year on getting around." % UI.dollars(h.hhCost - h0.hhCost)))
 	if oh:
 		lines.append("Compared with \"%s\": commute %s by %s min, household cost %s by %s, %d %s road deaths a year." % [other.label, "shorter" if h.avgT < oh.avgT else "longer", JS.fixed_str(absf(h.avgT - oh.avgT), 1), "lower" if h.hhCost < oh.hhCost else "higher", UI.dollars(absf(h.hhCost - oh.hhCost)), roundi(absf(h.deaths - oh.deaths)), "fewer" if h.deaths < oh.deaths else "more"])
 	v.add_child(UI.label(" ".join(PackedStringArray(lines)), 15, UI.INK, true))
-	var sc := ScrollContainer.new()
+	var sc = ScrollContainer.new()
 	sc.custom_minimum_size.y = 420
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 4 if oh else 3
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 4)
@@ -1214,17 +1214,17 @@ func _report() -> void:
 		g.add_child(UI.label(other.label.split(" ·")[0], 13, UI.MUT))
 	for r in OUTCOME:
 		if r.size() == 1:
-			var t := UI.label(r[0], 15, UI.INK)
+			var t = UI.label(r[0], 15, UI.INK)
 			g.add_child(t)
 			for k in g.columns - 1:
 				g.add_child(UI.label("", 13))
 			continue
 		var key: String = r[1]
-		var nm := UI.label(r[0], 14, UI.MUT, true)
+		var nm = UI.label(r[0], 14, UI.MUT, true)
 		nm.custom_minimum_size.x = 260
 		g.add_child(nm)
 		g.add_child(UI.label(_fmt(r[3], h0[key]) if h0.has(key) else "", 14))
-		var cur := UI.label(_fmt(r[3], h[key]) if h.has(key) else "", 14)
+		var cur = UI.label(_fmt(r[3], h[key]) if h.has(key) else "", 14)
 		if oh and h.has(key) and oh.has(key):
 			var diff: float = h[key] - oh[key]
 			if absf(diff) / (absf(oh[key]) + 1e-9) >= .02:
@@ -1235,7 +1235,7 @@ func _report() -> void:
 	sc.add_child(g)
 	v.add_child(sc)
 	v.add_child(UI.note(("Green and red compare this game with the other one." if oh else "Play the same seed again with a different plan to see the two side by side.") + " Every finished game is kept in Trends."))
-	var hb := HBoxContainer.new()
+	var hb = HBoxContainer.new()
 	hb.add_child(UI.button("Replay same seed", func():
 		sim.newGame(int(st.seed), int(st.horizon), {"scn": st.get("scn", "free"), "wi": st.get("whatIf", "today")})
 		_close_modal()
@@ -1256,32 +1256,32 @@ func _prefs() -> Dictionary:
 
 
 func _pref_set(k: String, v) -> void:
-	var d := _prefs()
+	var d = _prefs()
 	d[k] = v
-	var f := FileAccess.open(PREFS_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(PREFS_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
 
 
 # ================================================================ v6: draw your own line
 func _draw_toggle() -> void:
-	if draw != null:
+	if draft_line != null:
 		_draw_cancel()
 		return
-	var n := 0
+	var n = 0
 	for g in sim.st.gen:
 		if g.p.get("custom"):
 			n += 1
-	draw = {"type": "subway", "pts": [], "names": [], "name": "", "color": sim.LCOLS[n % sim.LCOLS.size()], "fc": null}
+	draft_line = {"type": "subway", "pts": [], "names": [], "name": "", "color": sim.LCOLS[n % sim.LCOLS.size()], "fc": null}
 	draw_btn.set_pressed_no_signal(true)
 	set_speed(0)
-	map.world.draft = draw
+	map.world.draft = draft_line
 	_draw_panel()
 	map.world.refresh()
 
 
 func _draw_cancel() -> void:
-	draw = null
+	draft_line = null
 	map.world.draft = null
 	if draw_panel:
 		draw_panel.queue_free()
@@ -1291,33 +1291,33 @@ func _draw_cancel() -> void:
 
 
 func _on_map_click(w: Vector2, _sp: Vector2) -> void:
-	if draw == null or sim.st.over:
+	if draft_line == null or sim.st.over:
 		return
 	var s: Dictionary = map.world.snap(w)
-	draw.pts.append(s.ll)
-	draw.names.append(s.n)
+	draft_line.pts.append(s.ll)
+	draft_line.names.append(s.n)
 	_draw_update()
 
 
 func _draw_undo() -> void:
-	if draw.pts.size():
-		draw.pts.pop_back()
-		draw.names.pop_back()
+	if draft_line.pts.size():
+		draft_line.pts.pop_back()
+		draft_line.names.pop_back()
 	_draw_update()
 
 
 func _draw_update() -> void:
-	draw.fc = sim.forecastLine(draw.type, draw.pts) if draw.pts.size() >= 2 else null
+	draft_line.fc = sim.forecastLine(draft_line.type, draft_line.pts) if draft_line.pts.size() >= 2 else null
 	_draw_panel()
 	map.world.refresh()
 
 
 func _auto_name() -> String:
-	if draw.pts.size() < 2:
+	if draft_line.pts.size() < 2:
 		return ""
-	var a: String = sim.ZD[sim.nearest(draw.pts[0])].name.split(" ")[0].split(",")[0].split("&")[0]
-	var b: String = sim.ZD[sim.nearest(draw.pts[-1])].name.split(" ")[0].split(",")[0].split("&")[0]
-	var n := 7
+	var a: String = sim.ZD[sim.nearest(draft_line.pts[0])].name.split(" ")[0].split(",")[0].split("&")[0]
+	var b: String = sim.ZD[sim.nearest(draft_line.pts[-1])].name.split(" ")[0].split(",")[0].split("&")[0]
+	var n = 7
 	for g in sim.st.gen:
 		if g.p.get("custom"):
 			n += 1
@@ -1333,97 +1333,97 @@ func _draw_panel() -> void:
 	draw_panel.position = Vector2(mapwrap.size.x - 372, 60)
 	draw_panel.custom_minimum_size.x = 360
 	mapwrap.add_child(draw_panel)
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	draw_panel.add_child(v)
-	var hd := HBoxContainer.new()
-	var t := UI.heading("✏️ Draw a line", 17)
+	var hd = HBoxContainer.new()
+	var t = UI.heading("✏️ Draw a line", 17)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(t)
 	hd.add_child(UI.button("✕", _draw_cancel))
 	v.add_child(hd)
-	var types := HFlowContainer.new()
+	var types = HFlowContainer.new()
 	for k in sim.LKIND:
-		var b := UI.button(sim.LKIND[k].n, func(): draw.type = k; _draw_update())
+		var b = UI.button(sim.LKIND[k].n, func(): draft_line.type = k; _draw_update())
 		b.toggle_mode = true
-		b.set_pressed_no_signal(draw.type == k)
+		b.set_pressed_no_signal(draft_line.type == k)
 		types.add_child(b)
 	v.add_child(types)
-	if draw.pts.size() < 2:
+	if draft_line.pts.size() < 2:
 		v.add_child(UI.note("Click the map to place stations, in order. Clicking near an existing station makes it a transfer point. Zoom in for precision. Esc cancels, Ctrl+Z undoes."))
 	else:
-		var c := sim.customCost(draw.type, draw.pts)
-		var f = draw.fc
-		var g := GridContainer.new()
+		var c = sim.customCost(draft_line.type, draft_line.pts)
+		var f = draft_line.fc
+		var g = GridContainer.new()
 		g.columns = 2
 		var riders: int = f.perDay if f else 0
-		var rows := [["Length", "%s km" % JS.fixed_str(c.L, 1)], ["Stations", str(draw.pts.size())], ["Cost", sim.B(c.cost)], ["Build time", "%d+ years" % c.yrs], ["Riders", "%sk a day" % JS.fixed_str(riders / 1000.0, 0 if riders >= 10000 else 1)]]
+		var rows = [["Length", "%s km" % JS.fixed_str(c.L, 1)], ["Stations", str(draft_line.pts.size())], ["Cost", sim.B(c.cost)], ["Build time", "%d+ years" % c.yrs], ["Riders", "%sk a day" % JS.fixed_str(riders / 1000.0, 0 if riders >= 10000 else 1)]]
 		var cpk: float = c.cost * 1e9 / maxf(1, riders * 300 * 30)
-		var grade := ["A", "Great value", UI.GOOD] if cpk < 4 else ["B", "Solid", UI.GOOD] if cpk < 9 else ["C", "Pricey", UI.WARN] if cpk < 18 else ["D", "Very expensive per rider", UI.BAD]
+		var grade = ["A", "Great value", UI.GOOD] if cpk < 4 else ["B", "Solid", UI.GOOD] if cpk < 9 else ["C", "Pricey", UI.WARN] if cpk < 18 else ["D", "Very expensive per rider", UI.BAD]
 		for r in rows:
-			var a := UI.label(r[0], 13, UI.MUT)
+			var a = UI.label(r[0], 13, UI.MUT)
 			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			g.add_child(a)
 			g.add_child(UI.label(r[1], 14))
-		var ga := UI.label("Value", 13, UI.MUT)
+		var ga = UI.label("Value", 13, UI.MUT)
 		g.add_child(ga)
 		g.add_child(UI.label("%s · %s" % [grade[0], grade[1]], 14, grade[2]))
 		v.add_child(g)
-		var txt := ""
+		var txt = ""
 		if f and f.newTrips:
 			txt += "About %sk of those are new transit trips. " % JS.fixed_str(f.newTrips / 1000.0, 1 if f.newTrips < 10000 else 0)
 		if f:
-			var zs := []
+			var zs = []
 			for i in f.zones:
 				zs.append(sim.zn(i))
 			txt += "Serves %s. " % ", ".join(zs)
-		var tr := []
-		for n in draw.names:
+		var tr = []
+		for n in draft_line.names:
 			if n != "" and not tr.has(n):
 				tr.append(n)
 		if tr.size():
 			txt += "Transfers at %s." % ", ".join(tr.slice(0, 4))
 		v.add_child(UI.note(txt))
-		var name_box := LineEdit.new()
+		var name_box = LineEdit.new()
 		name_box.placeholder_text = _auto_name()
-		name_box.text = draw.name
+		name_box.text = draft_line.name
 		name_box.max_length = 40
-		name_box.text_changed.connect(func(tx): draw.name = tx)
+		name_box.text_changed.connect(func(tx): draft_line.name = tx)
 		v.add_child(name_box)
-	var cols := HBoxContainer.new()
+	var cols = HBoxContainer.new()
 	for cl in sim.LCOLS:
-		var sw := Button.new()
+		var sw = Button.new()
 		sw.custom_minimum_size = Vector2(26, 26)
-		var sb := StyleBoxFlat.new()
+		var sb = StyleBoxFlat.new()
 		sb.bg_color = Color(cl)
 		sb.set_corner_radius_all(13)
-		if draw.color == cl:
+		if draft_line.color == cl:
 			sb.border_color = UI.INK
 			sb.set_border_width_all(3)
 		for st_name in ["normal", "hover", "pressed"]:
 			sw.add_theme_stylebox_override(st_name, sb)
-		sw.pressed.connect(func(): draw.color = cl; _draw_panel(); map.world.refresh())
+		sw.pressed.connect(func(): draft_line.color = cl; _draw_panel(); map.world.refresh())
 		cols.add_child(sw)
 	v.add_child(cols)
-	var btns := HBoxContainer.new()
-	var u := UI.button("Undo", _draw_undo)
-	u.disabled = draw.pts.is_empty()
+	var btns = HBoxContainer.new()
+	var u = UI.button("Undo", _draw_undo)
+	u.disabled = draft_line.pts.is_empty()
 	btns.add_child(u)
-	var pr := UI.button("Save as proposal", func(): _draw_finish(false))
-	pr.disabled = draw.pts.size() < 2
+	var pr = UI.button("Save as proposal", func(): _draw_finish(false))
+	pr.disabled = draft_line.pts.size() < 2
 	btns.add_child(pr)
-	var bd := UI.button("Start building", func(): _draw_finish(true))
-	bd.disabled = draw.pts.size() < 2
+	var bd = UI.button("Start building", func(): _draw_finish(true))
+	bd.disabled = draft_line.pts.size() < 2
 	btns.add_child(bd)
 	v.add_child(btns)
 
 
 func _draw_finish(build: bool) -> void:
-	var name: String = (draw.name if draw.name != "" else _auto_name()).strip_edges()
-	var id := sim.addCustomLine(draw.type, draw.pts, name, draw.color, build)
+	var name: String = (draft_line.name if draft_line.name != "" else _auto_name()).strip_edges()
+	var id = sim.addCustomLine(draft_line.type, draft_line.pts, name, draft_line.color, build)
 	sim.v6Ensure()
-	if draw.fc:
-		sim.st.v6.fc[id] = draw.fc.perDay
+	if draft_line.fc:
+		sim.st.v6.fc[id] = draft_line.fc.perDay
 	var ok: bool = build and sim.st.proj[id].status != "proposed"
 	_draw_cancel()
 	_toast("%s — %s" % [name, "Construction starts." if ok else "Saved to Projects as a proposal."])
@@ -1437,8 +1437,8 @@ func _chal_card(v: VBoxContainer) -> void:
 	var C = sim.st.v6.chal
 	var stars: Dictionary = _prefs().get("stars", {})
 	if C:
-		var d := sim.chalById(C.id)
-		var sec := UI.section("%s Challenge: %s" % [d[1], d[2]])
+		var d = sim.chalById(C.id)
+		var sec = UI.section("%s Challenge: %s" % [d[1], d[2]])
 		sec.add_child(UI.label(d[3], 14, UI.INK, true))
 		var s: String
 		if C.get("done"):
@@ -1450,12 +1450,12 @@ func _chal_card(v: VBoxContainer) -> void:
 		return
 	if sim.st.year > 2027:
 		return
-	var sec := UI.section("⭐ Take a challenge")
+	var sec = UI.section("⭐ Take a challenge")
 	sec.add_child(UI.note("Optional. Pick one now and earn up to three stars. Your best stars are kept on this computer."))
-	var g := HFlowContainer.new()
+	var g = HFlowContainer.new()
 	for x in sim.CHAL:
 		var best: int = int(stars.get(x[0], 0))
-		var b := UI.button("%s %s%s" % [x[1], x[2], (" " + "★".repeat(best)) if best else ""], func(): sim.pickChallenge(x[0]); _save(); render_pane())
+		var b = UI.button("%s %s%s" % [x[1], x[2], (" " + "★".repeat(best)) if best else ""], func(): sim.pickChallenge(x[0]); _save(); render_pane())
 		b.tooltip_text = "%s by %d" % [x[3], x[4]]
 		g.add_child(b)
 	sec.add_child(g)
@@ -1467,7 +1467,7 @@ func _chal_notify() -> void:
 	var C = sim.st.v6.chal
 	if C and C.get("toast"):
 		C.toast = 0
-		var d := sim.chalById(C.id)
+		var d = sim.chalById(C.id)
 		var stars: Dictionary = _prefs().get("stars", {})
 		if int(stars.get(C.id, 0)) < C.stars:
 			stars[C.id] = C.stars
@@ -1486,7 +1486,7 @@ func _paper_auto() -> void:
 	var y: int = sim.st.year
 	if sim.st.v6.paperY == y or _prefs().get("paper_off", false) or sim.st.over or _modal_open():
 		return
-	var op := false
+	var op = false
 	for id in sim.st.get("justOpened", []):
 		if sim.PI.has(id) and sim.PI[id].get("line"):
 			op = true
@@ -1496,13 +1496,13 @@ func _paper_auto() -> void:
 
 
 static func _split_lead(s: String) -> Array:
-	var re := RegEx.create_from_string("^(.+?[.!?])\\s+(.*)$")
-	var m := re.search(s)
+	var re = RegEx.create_from_string("^(.+?[.!?])\\s+(.*)$")
+	var m = re.search(s)
 	return [m.get_string(1), m.get_string(2)] if m else [s, ""]
 
 
 static func _news_pri(t: String) -> int:
-	var tl := t.to_lower()
+	var tl = t.to_lower()
 	for pr in [[5, "(opens|open\\b|ribbon)"], [4, "(strike|blackout|flood|derail|stabbing|failure)"], [3, "(elect|premier|mayor|wins)"], [2, "(challenge|ambition|chose)"]]:
 		if RegEx.create_from_string(pr[1]).search(tl):
 			return pr[0]
@@ -1515,16 +1515,16 @@ func _paper() -> void:
 		return
 	sim.v6Ensure()
 	var y: int = st.year
-	var r := sim.Rg([st.seed, "paper", y])
+	var r = sim.Rg([st.seed, "paper", y])
 	var h: Dictionary = st.hist[-1]
 	var p: Dictionary = st.hist[-2] if st.hist.size() > 1 else h
-	var ny := []
+	var ny = []
 	for n in st.news:
 		if n.y == y:
 			ny.append(n.txt)
-	var sorted := JS.sort_by(ny, func(a, b): return _news_pri(b) - _news_pri(a))
+	var sorted = JS.sort_by(ny, func(a, b): return _news_pri(b) - _news_pri(a))
 	var lead: String = sorted[0] if sorted.size() else "A quiet year on the roads and rails"
-	var hl := _split_lead(lead)
+	var hl = _split_lead(lead)
 	var ag = null
 	for a in st.agents:
 		if a.log.size() and a.log[0].y == y:
@@ -1534,21 +1534,21 @@ func _paper() -> void:
 		ag = st.agents[int(floor(r.n() * st.agents.size()))]
 	var tm: Array = TEAMS[int(floor(r.n() * TEAMS.size()))]
 	var cl: String = CLASSIFIEDS[int(floor(r.n() * CLASSIFIEDS.size()))]
-	var paper_bg := Color("#f4efe1")
-	var ink := Color("#1d1a16")
-	var v := VBoxContainer.new()
+	var paper_bg = Color("#f4efe1")
+	var ink = Color("#1d1a16")
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	var mt := HBoxContainer.new()
+	var mt = HBoxContainer.new()
 	for s in ["Vol. %d" % (y - 2025), str(y), "$" + JS.fixed_str(2.5 + (y - 2026) * .06, 2)]:
-		var l := UI.label(s, 12, ink)
+		var l = UI.label(s, 12, ink)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mt.add_child(l)
 	v.add_child(mt)
-	var mast := UI.label("The Horseshoe Herald", 40, ink)
+	var mast = UI.label("The Horseshoe Herald", 40, ink)
 	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(mast)
-	var sub := UI.label("Toronto · Hamilton · Barrie · Waterloo · Niagara · Durham · Peterborough", 12, ink)
+	var sub = UI.label("Toronto · Hamilton · Barrie · Waterloo · Niagara · Durham · Peterborough", 12, ink)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	v.add_child(UI.hsep())
@@ -1556,35 +1556,35 @@ func _paper() -> void:
 	if hl[1] != "":
 		v.add_child(UI.label(hl[1], 15, Color("#4a443b"), true))
 	v.add_child(UI.hsep())
-	var cols := HBoxContainer.new()
+	var cols = HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
-	var c1 := VBoxContainer.new()
+	var c1 = VBoxContainer.new()
 	c1.add_child(UI.label("ALSO THIS YEAR", 12, ink))
-	var also := sorted.slice(1, 5)
+	var also = sorted.slice(1, 5)
 	if also.is_empty():
 		c1.add_child(UI.label("Commuters commuted. Nothing else of note.", 13, ink, true))
 	for t in also:
 		c1.add_child(UI.label(_split_lead(t)[0], 13, ink, true))
-	var c2 := VBoxContainer.new()
+	var c2 = VBoxContainer.new()
 	c2.add_child(UI.label("BY THE NUMBERS", 12, ink))
-	var dd := func(a: float, b: float, f: Callable, good_up: bool) -> Array:
-		var x := a - b
+	var dd = func(a: float, b: float, f: Callable, good_up: bool) -> Array:
+		var x = a - b
 		return ["%s %s%s" % [f.call(a), "▲" if x >= 0 else "▼", f.call(absf(x))], UI.GOOD if (x > 0) == good_up else UI.BAD]
-	var nums := [["People", dd.call(h.pop, p.pop, func(q): return JS.fixed_str(q, 2) + "M", true)], ["Transit share", dd.call(h.share * 100, p.share * 100, func(q): return JS.fixed_str(q, 1) + "%", true)],
+	var nums = [["People", dd.call(h.pop, p.pop, func(q): return JS.fixed_str(q, 2) + "M", true)], ["Transit share", dd.call(h.share * 100, p.share * 100, func(q): return JS.fixed_str(q, 1) + "%", true)],
 		["Rush-hour delay", dd.call((h.tti - 1) * 100, (p.tti - 1) * 100, func(q): return str(JS.jround(q)) + "%", false)], ["Commute", dd.call(h.avgT, p.avgT, func(q): return JS.fixed_str(q, 1) + "m", false)],
 		["Debt", [sim.B(h.debt), ink]], ["Approval", ["%d%%" % JS.jround(h.appr), ink]]]
-	var g := GridContainer.new()
+	var g = GridContainer.new()
 	g.columns = 2
 	for nrow in nums:
-		var a := UI.label(nrow[0], 13, ink)
+		var a = UI.label(nrow[0], 13, ink)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(a)
 		g.add_child(UI.label(nrow[1][0], 13, nrow[1][1]))
 	c2.add_child(g)
-	var c3 := VBoxContainer.new()
+	var c3 = VBoxContainer.new()
 	c3.add_child(UI.label("LETTERS", 12, ink))
-	var letter := "I just want my bus to come on time."
-	var who := "A reader, Toronto"
+	var letter = "I just want my bus to come on time."
+	var who = "A reader, Toronto"
 	if ag:
 		if ag.log.size():
 			letter = ag.log[0].txt
@@ -1601,8 +1601,8 @@ func _paper() -> void:
 		cols.add_child(c)
 	v.add_child(cols)
 	v.add_child(UI.hsep())
-	var foot := HBoxContainer.new()
-	var auto := CheckBox.new()
+	var foot = HBoxContainer.new()
+	var auto = CheckBox.new()
 	auto.text = "Deliver every five years and when lines open"
 	auto.add_theme_color_override("font_color", ink)
 	auto.button_pressed = not _prefs().get("paper_off", false)
@@ -1612,8 +1612,8 @@ func _paper() -> void:
 	foot.add_child(UI.button("Back to work", _close_modal))
 	v.add_child(foot)
 	audio.play("paper")
-	var panel := _modal(v, 820)
-	var ps := UI.card_style(paper_bg)
+	var panel = _modal(v, 820)
+	var ps = UI.card_style(paper_bg)
 	ps.set_content_margin_all(26)
 	ps.shadow_color = Color(0, 0, 0, .3)
 	ps.shadow_size = 20
@@ -1623,9 +1623,9 @@ func _paper() -> void:
 
 # ================================================================ 3D city view
 func _toggle_3d() -> void:
-	var on := not city3d.visible
+	var on = not city3d.visible
 	if on:
-		if draw != null:
+		if draft_line != null:
 			_draw_cancel()
 		if city3d.sim == null:
 			city3d.setup(sim, map.world)
@@ -1671,14 +1671,14 @@ func _settings() -> Dictionary:
 
 
 func _set_setting(k: String, v) -> void:
-	var s := _settings()
+	var s = _settings()
 	s[k] = v
 	_pref_set("settings", s)
 	_apply_settings()
 
 
 func _apply_settings() -> void:
-	var s := _settings()
+	var s = _settings()
 	Audio.set_volume("Master", s.master)
 	Audio.set_volume("Music", s.music)
 	Audio.set_volume("Effects", s.effects)
@@ -1694,7 +1694,7 @@ func _apply_settings() -> void:
 
 func _size_window(i: int) -> void:
 	var sz: Vector2i = WINDOW_SIZES[clampi(i, 0, WINDOW_SIZES.size() - 1)]
-	var scr := DisplayServer.screen_get_usable_rect()
+	var scr = DisplayServer.screen_get_usable_rect()
 	sz = Vector2i(mini(sz.x, scr.size.x), mini(sz.y, scr.size.y))
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(sz)
@@ -1702,19 +1702,19 @@ func _size_window(i: int) -> void:
 
 
 func _settings_dialog() -> void:
-	var s := _settings()
-	var v := VBoxContainer.new()
+	var s = _settings()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Settings", 24))
 	v.add_child(UI.label("Display", 16, UI.MUT))
-	var fs := CheckBox.new()
+	var fs = CheckBox.new()
 	fs.text = "Full screen (F11)"
 	fs.button_pressed = s.fullscreen
 	fs.toggled.connect(func(on): _set_setting("fullscreen", on))
 	v.add_child(fs)
-	var wr := HBoxContainer.new()
+	var wr = HBoxContainer.new()
 	wr.add_child(UI.label("Window size", 14))
-	var ws := OptionButton.new()
+	var ws = OptionButton.new()
 	for sz in WINDOW_SIZES:
 		ws.add_item("%d × %d" % [sz.x, sz.y])
 	ws.select(int(s.window))
@@ -1733,19 +1733,19 @@ func _settings_dialog() -> void:
 	_setting_slider(v, "Sound effects", "effects", 0, 1, .05, func(x): return "%d%%" % roundi(x * 100))
 	v.add_child(UI.hsep())
 	v.add_child(UI.label("Saving", 16, UI.MUT))
-	var rb := CheckBox.new()
+	var rb = CheckBox.new()
 	rb.text = "Keep a copy of each of the last %d years so I can go back in time" % KEEP_ROLLBACK
 	rb.button_pressed = s.rollback
 	rb.toggled.connect(func(on): _set_setting("rollback", on))
 	v.add_child(rb)
-	var paper := CheckBox.new()
+	var paper = CheckBox.new()
 	paper.text = "Deliver the newspaper every five years and when lines open"
 	paper.button_pressed = not _prefs().get("paper_off", false)
 	paper.toggled.connect(func(on): _pref_set("paper_off", not on))
 	v.add_child(paper)
-	var row := HBoxContainer.new()
+	var row = HBoxContainer.new()
 	row.add_child(UI.button("Open save folder", func(): OS.shell_open(ProjectSettings.globalize_path("user://"))))
-	var sp := Control.new()
+	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
 	row.add_child(UI.button("Done", _close_modal))
@@ -1754,18 +1754,18 @@ func _settings_dialog() -> void:
 
 
 func _setting_slider(v: VBoxContainer, label: String, key: String, lo: float, hi: float, stp: float, fmt: Callable) -> void:
-	var h := HBoxContainer.new()
-	var l := UI.label(label, 14)
+	var h = HBoxContainer.new()
+	var l = UI.label(label, 14)
 	l.custom_minimum_size.x = 170
 	h.add_child(l)
-	var sl := HSlider.new()
+	var sl = HSlider.new()
 	sl.min_value = lo
 	sl.max_value = hi
 	sl.step = stp
 	sl.value = float(_settings()[key])
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sl)
-	var val := UI.label(fmt.call(sl.value), 14, UI.MUT)
+	var val = UI.label(fmt.call(sl.value), 14, UI.MUT)
 	val.custom_minimum_size.x = 50
 	h.add_child(val)
 	sl.value_changed.connect(func(x):
@@ -1780,8 +1780,8 @@ func _setting_slider(v: VBoxContainer, label: String, key: String, lo: float, hi
 
 # ================================================================ save slots
 func _slot_files() -> Array:
-	var out := []
-	var d := DirAccess.open(SAVES_DIR)
+	var out = []
+	var d = DirAccess.open(SAVES_DIR)
 	if d == null:
 		return out
 	for f in d.get_files():
@@ -1793,19 +1793,19 @@ func _slot_files() -> Array:
 
 
 func _save_as_dialog() -> void:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Save game as", 22))
-	var box := LineEdit.new()
+	var box = LineEdit.new()
 	box.text = "%s %d" % [sim.SCN[sim.st.scn].label if sim.st.get("scn") and sim.SCN.has(sim.st.scn) else "Game", sim.st.year]
 	box.max_length = 48
 	v.add_child(box)
-	var have := _slot_files()
+	var have = _slot_files()
 	if have.size():
 		v.add_child(UI.note("Existing saves: " + ", ".join(have.map(func(f): return f.name).slice(0, 8))))
-	var h := HBoxContainer.new()
-	var go := func():
-		var n := box.text.strip_edges().replace("/", "-").replace("\\", "-").replace(":", "-")
+	var h = HBoxContainer.new()
+	var go = func():
+		var n = box.text.strip_edges().replace("/", "-").replace("\\", "-").replace(":", "-")
 		if n == "":
 			return
 		DirAccess.make_dir_recursive_absolute(SAVES_DIR)
@@ -1845,25 +1845,25 @@ func _load_path(path: String) -> void:
 
 
 func _load_dialog() -> void:
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.add_child(UI.heading("Load a game", 22))
-	var sc := ScrollContainer.new()
+	var sc = ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(0, 420)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var list := VBoxContainer.new()
+	var list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
 	sc.add_child(list)
 	v.add_child(sc)
-	var slots := _slot_files()
+	var slots = _slot_files()
 	list.add_child(UI.label("Your saves", 15, UI.MUT))
 	if slots.is_empty():
 		list.add_child(UI.note("None yet. Use Game ▸ Save as… to keep a game you can come back to."))
 	for f in slots:
-		var info := _peek(f.path)
-		var row := HBoxContainer.new()
-		var l := UI.label("%s · %d · %d%% transit" % [f.name, info.get("year", 0), roundi(info.get("share", 0.0) * 100)], 14)
+		var info = _peek(f.path)
+		var row = HBoxContainer.new()
+		var l = UI.label("%s · %d · %d%% transit" % [f.name, info.get("year", 0), roundi(info.get("share", 0.0) * 100)], 14)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		row.add_child(UI.button("Load", func(): _load_path(f.path)))
@@ -1873,16 +1873,16 @@ func _load_dialog() -> void:
 		list.add_child(row)
 	list.add_child(UI.hsep())
 	list.add_child(UI.label("Go back in time (this game)", 15, UI.MUT))
-	var rb := _rollback_files()
+	var rb = _rollback_files()
 	if rb.is_empty():
 		list.add_child(UI.note("A copy of each year is kept as you play."))
 	rb.reverse()
 	for f in rb:
 		if f.y >= int(sim.st.year):
 			continue
-		var info := _peek(f.path)
-		var row := HBoxContainer.new()
-		var l := UI.label("Start of %d · %d%% transit · approval %d%%" % [f.y, roundi(info.get("share", 0.0) * 100), roundi(info.get("appr", 0.0))], 14)
+		var info = _peek(f.path)
+		var row = HBoxContainer.new()
+		var l = UI.label("Start of %d · %d%% transit · approval %d%%" % [f.y, roundi(info.get("share", 0.0) * 100), roundi(info.get("appr", 0.0))], 14)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		row.add_child(UI.button("Go back", func(): _load_path(f.path)))

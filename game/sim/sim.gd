@@ -18,7 +18,7 @@ func load_data(d: Dictionary) -> void:
 
 
 func save_to(path: String) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(save_data()))
 
 

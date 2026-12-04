@@ -18,16 +18,16 @@ static func i32(x: int) -> int:
 static func imul(a: int, b: int) -> int:
 	a &= M32
 	b &= M32
-	var ah := (a >> 16) & 0xFFFF
-	var al := a & 0xFFFF
-	var bh := (b >> 16) & 0xFFFF
-	var bl := b & 0xFFFF
+	var ah = (a >> 16) & 0xFFFF
+	var al = a & 0xFFFF
+	var bh = (b >> 16) & 0xFFFF
+	var bl = b & 0xFFFF
 	return i32(al * bl + (((ah * bl + al * bh) & 0xFFFF) << 16))
 
 
 ## FNV-1a hash over the string's characters (same as the browser game).
 static func hash_str(s: String) -> int:
-	var h := i32(2166136261)
+	var h = i32(2166136261)
 	for k in s.length():
 		h = i32(h ^ s.unicode_at(k))
 		h = imul(h, 16777619)
@@ -45,16 +45,16 @@ static func jstr(v) -> String:
 
 ## Seeded generator: R(seed, 'name', year) in the browser game.
 static func R(parts: Array) -> Rng:
-	var keys := PackedStringArray()
+	var keys = PackedStringArray()
 	for p in parts:
 		keys.append(jstr(p))
 	return Rng.new(hash_str("|".join(keys)))
 
 
 static func poisson(mean: float, r: Rng) -> int:
-	var L := exp(-mean)
-	var k := 0
-	var p := 1.0
+	var L = exp(-mean)
+	var k = 0
+	var p = 1.0
 	while true:
 		k += 1
 		p *= r.n()
@@ -79,12 +79,12 @@ static func fixed(x: float, n: int) -> float:
 
 ## x.toFixed(n) as text.
 static func fixed_str(x: float, n: int) -> String:
-	var neg := x < 0.0
-	var m := int(pow(10, n))
-	var r := int(floor(absf(x) * m + 0.5))
-	var ip := r / m
-	var fp := r % m
-	var s := str(ip)
+	var neg = x < 0.0
+	var m = int(pow(10, n))
+	var r = int(floor(absf(x) * m + 0.5))
+	var ip = r / m
+	var fp = r % m
+	var s = str(ip)
 	if n > 0:
 		s += "." + str(fp).pad_zeros(n)
 	if neg and r != 0:
@@ -95,20 +95,20 @@ static func fixed_str(x: float, n: int) -> String:
 ## Stable sort (JavaScript's Array.sort is stable). cmp(a, b) returns a number:
 ## negative keeps a first.
 static func sort_by(arr: Array, cmp: Callable) -> Array:
-	var a := arr.duplicate()
-	var n := a.size()
+	var a = arr.duplicate()
+	var n = a.size()
 	if n < 2:
 		return a
-	var tmp := a.duplicate()
-	var width := 1
+	var tmp = a.duplicate()
+	var width = 1
 	while width < n:
-		var i := 0
+		var i = 0
 		while i < n:
-			var mid := mini(i + width, n)
-			var hi := mini(i + 2 * width, n)
-			var l := i
-			var r := mid
-			var k := i
+			var mid = mini(i + width, n)
+			var hi = mini(i + 2 * width, n)
+			var l = i
+			var r = mid
+			var k = i
 			while l < mid and r < hi:
 				if float(cmp.call(a[l], a[r])) <= 0.0:
 					tmp[k] = a[l]
@@ -126,7 +126,7 @@ static func sort_by(arr: Array, cmp: Callable) -> Array:
 				r += 1
 				k += 1
 			i += 2 * width
-		var sw := a
+		var sw = a
 		a = tmp
 		tmp = sw
 		width *= 2
@@ -134,7 +134,7 @@ static func sort_by(arr: Array, cmp: Callable) -> Array:
 
 
 static func asum(a: Array) -> float:
-	var s := 0.0
+	var s = 0.0
 	for v in a:
 		s += v
 	return s
@@ -142,14 +142,14 @@ static func asum(a: Array) -> float:
 
 ## Sum of an object's values in insertion order (JS sum()).
 static func dsum(d: Dictionary) -> float:
-	var s := 0.0
+	var s = 0.0
 	for k in d:
 		s += d[k]
 	return s
 
 
 static func amax(a: Array) -> float:
-	var m := -INF
+	var m = -INF
 	for v in a:
 		if v > m:
 			m = v
@@ -157,7 +157,7 @@ static func amax(a: Array) -> float:
 
 
 static func amin(a: Array) -> float:
-	var m := INF
+	var m = INF
 	for v in a:
 		if v < m:
 			m = v
@@ -165,7 +165,7 @@ static func amin(a: Array) -> float:
 
 
 static func filled(n: int, v) -> Array:
-	var a := []
+	var a = []
 	a.resize(n)
 	a.fill(v)
 	return a
@@ -180,9 +180,9 @@ static func deep(v):
 ## Date helpers for holidays: month (0-11), date (1-31), weekday (0 = Sunday)
 ## of "new Date(y, 0, 1 + day)".
 static func date_of(y: int, day: int) -> Dictionary:
-	var unix := Time.get_unix_time_from_datetime_dict({"year": y, "month": 1, "day": 1, "hour": 12, "minute": 0, "second": 0})
+	var unix = Time.get_unix_time_from_datetime_dict({"year": y, "month": 1, "day": 1, "hour": 12, "minute": 0, "second": 0})
 	unix += day * 86400
-	var d := Time.get_datetime_dict_from_unix_time(unix)
+	var d = Time.get_datetime_dict_from_unix_time(unix)
 	return {"m": int(d.month) - 1, "dt": int(d.day), "wd": int(d.weekday)}
 
 
@@ -196,6 +196,6 @@ class Rng:
 	## Next number in [0, 1), identical to the browser game's mulberry32.
 	func n() -> float:
 		a = JS.i32(a + 0x6D2B79F5)
-		var t := JS.imul(a ^ (JS.u32(a) >> 15), 1 | a)
+		var t = JS.imul(a ^ (JS.u32(a) >> 15), 1 | a)
 		t = JS.i32(JS.i32(t + JS.imul(t ^ (JS.u32(t) >> 7), 61 | t)) ^ t)
 		return float(JS.u32(t ^ (JS.u32(t) >> 14))) / 4294967296.0

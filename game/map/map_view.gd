@@ -10,12 +10,12 @@ const World := preload("res://map/world.gd")
 var vp: SubViewport
 var world: Node2D
 var cam: Camera2D
-var dragging := false
-var drag_from := Vector2.ZERO
-var moved := false
-var target_zoom := 1.0
-var hover_zone := -1
-var follow := Vector2.INF   # fly-to target
+var dragging = false
+var drag_from = Vector2.ZERO
+var moved = false
+var target_zoom = 1.0
+var hover_zone = -1
+var follow = Vector2.INF   # fly-to target
 
 
 func _ready() -> void:
@@ -41,8 +41,8 @@ func setup(sim: GameSim) -> void:
 
 ## Show the whole Golden Horseshoe.
 func fit_region() -> void:
-	var r := Rect2(370, 303, 720, 560)  # same starting view as the browser game
-	var sz := size if size.x > 10 else Vector2(1000, 700)
+	var r = Rect2(370, 303, 720, 560)  # same starting view as the browser game
+	var sz = size if size.x > 10 else Vector2(1000, 700)
 	cam.position = r.get_center()
 	target_zoom = minf(sz.x / r.size.x, sz.y / r.size.y)
 	cam.zoom = Vector2(target_zoom, target_zoom)
@@ -55,14 +55,14 @@ func fly_to(p: Vector2, z: float) -> void:
 
 
 func _process(delta: float) -> void:
-	var zc := cam.zoom.x
-	var changed := false
+	var zc = cam.zoom.x
+	var changed = false
 	if absf(zc - target_zoom) > zc * .002:
-		var nz := lerpf(zc, target_zoom, minf(1, delta * 12))
+		var nz = lerpf(zc, target_zoom, minf(1, delta * 12))
 		# keep the point under the mouse fixed while zooming
-		var m := get_local_mouse_position()
+		var m = get_local_mouse_position()
 		if follow == Vector2.INF and Rect2(Vector2.ZERO, size).has_point(m):
-			var before := screen_to_world(m)
+			var before = screen_to_world(m)
 			cam.zoom = Vector2(nz, nz)
 			cam.position += before - screen_to_world(m)
 		else:
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 			follow = Vector2.INF
 		changed = true
 	# keyboard pan
-	var dir := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+	var dir = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if dir != Vector2.ZERO and has_focus():
 		cam.position += dir * 600 * delta / cam.zoom.x
 	if changed:
@@ -124,7 +124,7 @@ func _gui_input(e: InputEvent) -> void:
 			cam.position -= e.relative / cam.zoom.x
 			drag_from = e.position if moved else drag_from
 		else:
-			var z := _zone_at(e.position)
+			var z = _zone_at(e.position)
 			if z != hover_zone:
 				hover_zone = z
 				zone_hovered.emit(z)
@@ -136,13 +136,13 @@ func _gui_input(e: InputEvent) -> void:
 
 ## Nearest zone centre within its bubble (or -1).
 func _zone_at(sp: Vector2) -> int:
-	var w := screen_to_world(sp)
+	var w = screen_to_world(sp)
 	var sim: GameSim = world.sim
-	var best := -1
-	var bd := 1e18
+	var best = -1
+	var bd = 1e18
 	for i in sim.N:
-		var c := World.P(sim.ZD[i].lo, sim.ZD[i].la)
-		var d := w.distance_to(c)
+		var c = World.P(sim.ZD[i].lo, sim.ZD[i].la)
+		var d = w.distance_to(c)
 		var r: float = maxf(sqrt(sim.st.z[i].pop) * 42, 18 / cam.zoom.x)
 		if d < r and d < bd:
 			bd = d

@@ -45,9 +45,9 @@ func kidShare() -> float:
 
 
 func v3Init() -> void:
-	var r := Rg([st.seed, "v3init"])
+	var r = Rg([st.seed, "v3init"])
 	var y: int = st.year
-	var V := {}
+	var V = {}
 	st.v3 = V
 	V.campus = []
 	for c in CAMPUS:
@@ -61,7 +61,7 @@ func v3Init() -> void:
 	V.schPipe = []
 	V.beds = []
 	for z in ZD:
-		var b := 0.0
+		var b = 0.0
 		for h in HOSP:
 			if h[3] == z.id and not h[5]:
 				b += h[4]
@@ -90,9 +90,9 @@ func v3Init() -> void:
 	V.plants = []
 	for p in PLANT:
 		V.plants.append({"id": p[0], "gw": p[5], "on": int(p[6]), "off": int(p[7]), "st": "on" if p[6] <= y else "plan"})
-	var pk := _plant(V, "pick")
+	var pk = _plant(V, "pick")
 	pk.refurb = [2027, 2035 + R.jround(r.n() * 2.5)]
-	var smr := _plant(V, "smr")
+	var smr = _plant(V, "smr")
 	smr.st = "building"
 	smr.on = 2030 + R.jround(r.n() * 2)
 	V.newGen = []
@@ -155,7 +155,7 @@ func v3busM(i: int) -> float:
 	var V = st.get("v3")
 	if not V:
 		return 1.0
-	var g := reg_of(i)
+	var g = reg_of(i)
 	return 1.0 if g < 0 else V.reg[g].busM
 
 
@@ -190,7 +190,7 @@ func v3goRel(id: String) -> float:
 	var V = st.get("v3")
 	if not V:
 		return 1.0
-	var shared := {"go_mil": "p_mil", "go_rh": null, "go_kit": "p_kit", "go_nia": null}
+	var shared = {"go_mil": "p_mil", "go_rh": null, "go_kit": "p_kit", "go_nia": null}
 	if not shared.has(id):
 		return 1.0
 	var fixed: bool = shared[id] != null and st.proj.has(shared[id]) and st.proj[shared[id]].status == "open"
@@ -214,13 +214,13 @@ func v3attr(i: int) -> float:
 # wrappers on core functions
 func intCap(i: int) -> float:
 	var V = st.get("v3")
-	var f := 1.0
+	var f = 1.0
 	if V:
 		var ci: int = CITY_OF[i]
 		f = 1 + .04 * V.pmin[ci]
 		if V.goPark == "tod" and i > 3:
 			f += .02
-		var g := reg_of(i)
+		var g = reg_of(i)
 		if g >= 0 and V.reg[g].form == "single":
 			f += .01
 	return super(i) * f
@@ -228,14 +228,14 @@ func intCap(i: int) -> float:
 
 func deaths(m: Dictionary) -> float:
 	var V = st.get("v3")
-	var f := 1.0
+	var f = 1.0
 	if V:
-		var a := 0.0
+		var a = 0.0
 		for i in N:
 			a += V.ems[i] * st.z[i].pop
 		a /= totals().pop
-		var a0 := 0.0
-		var p0 := 0.0
+		var a0 = 0.0
+		var p0 = 0.0
 		for i in N:
 			a0 += V.ems0[i] * ZD[i].pop
 			p0 += ZD[i].pop
@@ -247,7 +247,7 @@ func deaths(m: Dictionary) -> float:
 # ---------------------------------------------------------------- yearly update
 func plantGW(V: Dictionary, p: Dictionary, Y: int) -> float:
 	if p.id == "gas":
-		var ext := 8 if st.prov.party == "PC" else 0
+		var ext = 8 if st.prov.party == "PC" else 0
 		return 9.0 if Y <= 2045 + ext else 9 * clamp_((2065 + ext - Y) / 20.0, 0, 1)
 	if p.id == "stor":
 		return minf(2.5, .8 * (Y - 2025))
@@ -265,7 +265,7 @@ func plantGW(V: Dictionary, p: Dictionary, Y: int) -> float:
 
 
 func capAt(V: Dictionary, Y: int) -> float:
-	var c := 0.0
+	var c = 0.0
 	for p in V.plants:
 		c += plantGW(V, p, Y)
 	for n in V.newGen:
@@ -278,8 +278,8 @@ func v3Year(m: Dictionary) -> void:
 		v3Init()
 	var V: Dictionary = st.v3
 	var y: int = st.year
-	var r := Rg([st.seed, "v3", y])
-	var t := totals()
+	var r = Rg([st.seed, "v3", y])
+	var t = totals()
 	# ---- education ----
 	var fedI: float = {"LIB": .6, "CPC": .5, "NDP": .8}.get(st.fed.party, .6)
 	V.intl += (fedI - V.intl) * .15
@@ -287,10 +287,10 @@ func v3Year(m: Dictionary) -> void:
 		var C: Array = CAMPUS[k]
 		var z: Dictionary = st.z[zix(C[3])]
 		var base: float = C[4] * pow(z.pop / V.pop0[zix(C[3])], .45) * pow(kidShare() / .155, .6)
-		var intlShare := .45 if C[5] == "c" else .2
+		var intlShare = .45 if C[5] == "c" else .2
 		V.campus[k].k = base * (1 - intlShare * (1 - V.intl / .6) * .8)
 	v3EdA()
-	var gap := 0.0
+	var gap = 0.0
 	for i in N:
 		gap += maxf(0, st.z[i].pop * kidShare() - V.seats[i])
 	var provSch: float = {"PC": 1.4, "LIB": 1.9, "NDP": 2.1}.get(st.prov.party, 1.5) * clamp_(gap / .03, 0, 1.3)
@@ -298,20 +298,20 @@ func v3Year(m: Dictionary) -> void:
 	V.schPipe.append({"y": y + 3, "n": seatsAdd})
 	var ready: Array = V.schPipe.filter(func(p): return p.y <= y)
 	V.schPipe = V.schPipe.filter(func(p): return p.y > y)
-	var nAdd := 0.0
+	var nAdd = 0.0
 	for p in ready:
 		nAdd += p.n
-	var ex := []
+	var ex = []
 	for i in N:
 		ex.append(maxf(0, st.z[i].pop * kidShare() - V.seats[i] * .97))
-	var exT := R.asum(ex)
+	var exT = R.asum(ex)
 	for i in N:
 		if exT > 0:
 			V.seats[i] += minf(ex[i] * 1.1, nAdd * ex[i] / exT)
 		var c: float = st.z[i].pop * kidShare() / V.seats[i]
 		if c < .85:
 			V.seats[i] *= .99
-	var wl := []
+	var wl = []
 	for i in N:
 		wl.append([st.z[i].pop * kidShare() / V.seats[i], i])
 	var worst: Array = R.sort_by(wl, func(a, b): return b[0] - a[0])[0]
@@ -324,37 +324,37 @@ func v3Year(m: Dictionary) -> void:
 			V.beds[zix(h[3])] += h[4]
 			news("%s opens with %d beds." % [h[0], int(h[4])])
 	if y % 6 == 0:
-		var gp := []
+		var gp = []
 		for i in N:
 			gp.append(st.z[i].pop / V.pop0[i] / (V.beds[i] / V.beds0[i]))
 		var k: int = gp.find(R.amax(gp))
 		if gp[k] > 1.25:
-			var add := R.jround(300 + r.n() * 200)
+			var add = R.jround(300 + r.n() * 200)
 			HOSP.append(["New " + zname(k) + " hospital", ZD[k].lo + .04, ZD[k].la + .02, ZD[k].id, add, y + 8])
 			V.hospOpen.append(y + 8 + R.jround(r.n() * 3))
 			news("Ontario approves a new %d-bed hospital in %s. Expected around %d." % [add, zname(k), y + 8])
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var bedsI: float = (V.beds[i] / V.beds0[i]) / (z.pop / V.pop0[i])
-		var off := pow(clamp_(bedsI, .5, 1.5), -.5)
-		var g := reg_of(i)
+		var off = pow(clamp_(bedsI, .5, 1.5), -.5)
+		var g = reg_of(i)
 		var ef: float = V.reg[g].emsF if g >= 0 else (.97 if st.city[CITY_OF[i]].levy > 8 else 1.0)
 		V.ems[i] = V.ems0[i] * pow(st.tti[i] / ZD[i].tti, .6) * off * ef * (1 + st.get("aust", 0.0) * .3) * (.95 if V.pl.emLanes else 1.0)
 	# ---- power grid (Ontario-wide) ----
-	var ev := evShare(y)
+	var ev = evShare(y)
 	var cars: float = (st.hh.avg.cars if st.get("hh") else 1.5) * t.pop / 2.6
-	var evGW := ev * cars * 2 * .35 / 1000.0 * 1000 / 1000.0
-	var nOpen := 0
+	var evGW = ev * cars * 2 * .35 / 1000.0 * 1000 / 1000.0
+	var nOpen = 0
 	for p in PJ:
 		if p.side == "t" and p.get("line") and st.proj[p.id].status == "open" and not st.proj[p.id].get("official"):
 			nOpen += 1
-	var elecT := .25 + nOpen * .01  # (st.proj.goex never exists in the browser build)
-	var heat := minf(3.5, .08 * (y - 2026) * (1 + st.fed.get("carbon", 0.0) / 100.0))
-	var indus := minf(3, .1 * (y - 2026)) + (.2 if V.jobs.dofasco == "eaf" and y >= 2029 else 0.0)
+	var elecT = .25 + nOpen * .01  # (st.proj.goex never exists in the browser build)
+	var heat = minf(3.5, .08 * (y - 2026) * (1 + st.fed.get("carbon", 0.0) / 100.0))
+	var indus = minf(3, .1 * (y - 2026)) + (.2 if V.jobs.dofasco == "eaf" and y >= 2029 else 0.0)
 	var dem: float = 24.5 * pow(t.pop / st.base.pop, .6) * pow(t.jobs / st.base.jobs, .3) + evGW + elecT + heat + indus
-	var cap := 0.0
+	var cap = 0.0
 	for p in V.plants:
-		var nm := ""
+		var nm = ""
 		for q in PLANT:
 			if q[0] == p.id:
 				nm = q[1]
@@ -386,13 +386,13 @@ func v3Year(m: Dictionary) -> void:
 	V.cap = cap
 	V.margin = cap / dem - 1
 	var pc: bool = st.prov.party == "PC"
-	var need10 := dem * pow(1 + dg, 10) * 1.15 - capAt(V, y + 10)
-	var need4 := dem * pow(1 + dg, 4) * 1.08 - capAt(V, y + 4)
+	var need10 = dem * pow(1 + dg, 10) * 1.15 - capAt(V, y + 10)
+	var need4 = dem * pow(1 + dg, 4) * 1.08 - capAt(V, y + 4)
 	if need4 > 0:
-		var g := minf(3, ceil(need4))
+		var g = minf(3, ceil(need4))
 		_build(V, r, y, ["New gas plants", g, 4, 1.3 * g, 35] if pc else ["Battery storage and solar procurement", g, 3, 2.2 * g, 25])
 	elif need10 > 0:
-		var bigb := false
+		var bigb = false
 		if need10 > 3.5:
 			bigb = true
 			for n in V.newGen:
@@ -401,7 +401,7 @@ func v3Year(m: Dictionary) -> void:
 		var o: Array
 		if bigb:
 			if pc or r.n() < .5:
-				var wes := false
+				var wes = false
 				for n in V.newGen:
 					if "Wesleyville" in n.name:
 						wes = true
@@ -413,7 +413,7 @@ func v3Year(m: Dictionary) -> void:
 		_build(V, r, y, o)
 	V.bill = 1 + V.capex / (dem * 40) + maxf(0, -V.margin) * .8
 	V.capex *= .97
-	var gas := 0.0
+	var gas = 0.0
 	for n in V.newGen:
 		if n.gas and n.st == "on":
 			gas += n.gw
@@ -431,15 +431,15 @@ func v3Year(m: Dictionary) -> void:
 		var z: Dictionary = st.z[i]
 		var id: String = ZD[i].id
 		var head: float = V.ws[i] / z.pop - 1
-		var has := false
+		var has = false
 		for b in V.wsB:
 			if b.zs.has(id):
 				has = true
 		if head < .06 and not has:
-			var big := id == "kw" or id == "gu"
-			var g := reg_of(i)
-			var slow := 2 if (g >= 0 and V.reg[g].form == "dissolved") else 0
-			var yrs := (10 if big else 6) - (1 if st.pol.dc >= 10 else 0) + slow
+			var big = id == "kw" or id == "gu"
+			var g = reg_of(i)
+			var slow = 2 if (g >= 0 and V.reg[g].form == "dissolved") else 0
+			var yrs = (10 if big else 6) - (1 if st.pol.dc >= 10 else 0) + slow
 			var zs: Array = REG[g].zones if g >= 0 else [id]
 			var nm: String
 			if big:
@@ -452,7 +452,7 @@ func v3Year(m: Dictionary) -> void:
 			news("%s pauses new housing approvals: water and sewer plants are at capacity." % zname(i))
 	for b in V.wsB.filter(func(b): return b.y == y):
 		for id in b.zs:
-			var i := zix(id)
+			var i = zix(id)
 			V.ws[i] += st.z[i].pop * b.add
 		news("%s is finished. New homes can connect again." % (b.name[0].to_upper() + b.name.substr(1)))
 	V.wsB = V.wsB.filter(func(b): return b.y > y)
@@ -460,11 +460,11 @@ func v3Year(m: Dictionary) -> void:
 	var bbRate: float = (1.6 if st.fed.get("cib") else 1.0) * (1.0 if st.prov.party == "PC" else 1.2)
 	for i in V.bb.size():
 		V.bb[i] = minf(100, V.bb[i] + (100 - V.bb[i]) * .12 * bbRate)
-	var covGain := 0.0
+	var covGain = 0.0
 	for i in N:
 		covGain += (V.bb[i] - V.bb0[i]) * st.z[i].pop
 	covGain /= t.pop
-	var offr := covGain * .004
+	var offr = covGain * .004
 	st.remote = clamp_(st.remote - (offr - V.remoteOff), .8, 1.05)
 	V.remoteOff = offr
 	# ---- parking ----
@@ -503,14 +503,14 @@ func v3Year(m: Dictionary) -> void:
 	for o in V.ferry.retire.filter(func(o): return o.y == y):
 		V.ferry.cap -= o.sub
 		news("The 1910-built Trillium paddle-wheeler retires from regular service.")
-	var wfe := 1.12 if pstatus("c_wfe") == "open" else 1.0
+	var wfe = 1.12 if pstatus("c_wfe") == "open" else 1.0
 	var fd: float = 30 * pow(t.pop / st.base.pop, .7) * wfe * (1 + climate(y).heat / 200.0)
 	V.ferry.dem = fd
 	V.ferry.lineDays = maxi(0, R.jround((fd - V.ferry.cap) / fd * 60))
 	if V.ferry.lineDays > 8:
 		if r.n() < .5:
 			news("Two-hour lineups for the Island ferries on %d summer days." % V.ferry.lineDays)
-		var future := false
+		var future = false
 		for o in V.ferry.order:
 			if o.y > y:
 				future = true
@@ -519,11 +519,11 @@ func v3Year(m: Dictionary) -> void:
 			news("Toronto orders another electric ferry.")
 	V.bbPax = 0.0 if V.bb2033 == "close" else minf(7.0 if V.bb2033 == "jets" else 4.0, 2.9 * pow(t.pop / st.base.pop, 1.1))
 	if y == 2033 and not V.bb2033:
-		var w := {"renew": .55, "jets": .2 + (.15 if st.fed.party == "CPC" else 0.0) + (.1 if st.prov.party == "PC" else 0.0), "close": .15 + st.city[0].lean * .15}
+		var w = {"renew": .55, "jets": .2 + (.15 if st.fed.party == "CPC" else 0.0) + (.1 if st.prov.party == "PC" else 0.0), "close": .15 + st.city[0].lean * .15}
 		if V.bbLobby:
 			w[V.bbLobby] += .35
 		var tot: float = w.renew + w.jets + w.close
-		var x := r.n() * tot
+		var x = r.n() * tot
 		V.bb2033 = "renew" if x < w.renew else ("jets" if x < w.renew + w.jets else "close")
 		news({"renew": "The Billy Bishop agreement is renewed as is: turboprops only, no runway extension.", "jets": "Ottawa, Toronto and PortsToronto agree to allow jets at Billy Bishop with a longer runway. Waterfront residents are furious.", "close": "Billy Bishop airport will close in 2035. The island lands become a waterfront park; flights move to Pearson."}[V.bb2033])
 		if V.bb2033 == "jets":
@@ -540,7 +540,7 @@ func v3Year(m: Dictionary) -> void:
 
 
 func _build(V: Dictionary, r: JS.Rng, y: int, o: Array) -> void:
-	var d := R.jround(o[2] * (.15 + r.n() * .5) * (1.0 if o[1] > 4 else .4))
+	var d = R.jround(o[2] * (.15 + r.n() * .5) * (1.0 if o[1] > 4 else .4))
 	V.newGen.append({"name": o[0], "gw": float(o[1]), "on": y + int(o[2]) + d, "off": y + int(o[2]) + d + int(o[4]), "st": "building", "cost": float(o[3]), "gas": "gas" in String(o[0]).to_lower()})
 	V.capex += o[3]
 	var later: String = (", though %d looks more likely" % (y + int(o[2]) + d)) if d else ""
@@ -573,21 +573,21 @@ func v3Record() -> void:
 	h.margin = V.margin
 	h.outages = V.outages
 	h.bill = V.bill
-	var e := 0.0
+	var e = 0.0
 	for i in N:
 		e += V.ems[i] * st.z[i].pop
 	h.ems = e / totals().pop
-	var kids := 0.0
+	var kids = 0.0
 	for z in st.z:
 		kids += z.pop * kidShare()
 	h.school = kids / R.asum(V.seats)
-	var stu := 0.0
+	var stu = 0.0
 	for c in V.campus:
 		stu += c.k
 	h.students = stu
 	h.trucks = V.fr.idx
 	h.ferry = V.ferry.lineDays
-	var wsLow := 0
+	var wsLow = 0
 	for i in N:
 		if V.ws[i] / st.z[i].pop - 1 < .03:
 			wsLow += 1
@@ -601,12 +601,12 @@ func v3Record() -> void:
 # ---------------------------------------------------------------- regions
 func regLean(k: int) -> float:
 	var g: Dictionary = REG[k]
-	var cs := []
+	var cs = []
 	for id in g.zones:
 		var ci: int = CITY_OF[zix(id)]
 		if not cs.has(ci):
 			cs.append(ci)
-	var local := 0.0
+	var local = 0.0
 	for ci in cs:
 		local += st.city[ci].lean
 	local /= cs.size()
@@ -622,26 +622,26 @@ func regionBudgets(init: bool) -> void:
 	for k in REG.size():
 		var g: Dictionary = REG[k]
 		var R0: Dictionary = V.reg[k]
-		var pop := 0.0
-		var pop0 := 0.0
+		var pop = 0.0
+		var pop0 = 0.0
 		for id in g.zones:
 			pop += st.z[zix(id)].pop
 			pop0 += ZD[zix(id)].pop
 		var eI: float = st.get("eIdx", 1.0)
 		if eI == 0: eI = 1.0
-		var formF := 1.03 if R0.form == "single" else (.96 if R0.form == "dissolved" else 1.0)
+		var formF = 1.03 if R0.form == "single" else (.96 if R0.form == "dissolved" else 1.0)
 		R0.flex = g.budget * .15 * pow(pop / pop0, .9) * eI * formF * (1 - (.06 if (st.get("fx") and st.fx.rec > 0) else 0.0))
-		var L := regLean(k)
-		var heads := []
+		var L = regLean(k)
+		var heads = []
 		for id in g.zones:
-			var i := zix(id)
+			var i = zix(id)
 			heads.append(V.ws[i] / st.z[i].pop - 1)
-		var head := R.amin(heads)
+		var head = R.amin(heads)
 		var tr: float = (.15 + .35 * L) if g.transit else (.05 + .1 * L)
-		var rd := .38 - .22 * L
-		var wa := .22 + (.25 if head < .06 else 0.0)
-		var em := .18
-		var s := tr + rd + wa + em
+		var rd = .38 - .22 * L
+		var wa = .22 + (.25 if head < .06 else 0.0)
+		var em = .18
+		var s = tr + rd + wa + em
 		R0.split = {"transit": tr / s, "roads": rd / s, "water": wa / s, "ems": em / s}
 		R0.lean = L
 		if init:
@@ -672,18 +672,18 @@ func regionYear(_m: Dictionary, r: JS.Rng) -> void:
 	# the province may restructure regions
 	var pc: bool = st.prov.party == "PC"
 	if r.n() < (.05 if pc else .015) and y > 2027:
-		var cands := []
+		var cands = []
 		for k in REG.size():
 			if V.reg[k].form == "two":
 				cands.append(k)
 		if cands.size():
 			var k: int = cands[int(floor(r.n() * cands.size()))]
-			var opt := "dissolved" if (REG[k].id == "peel" or r.n() < .3) else "single"
+			var opt = "dissolved" if (REG[k].id == "peel" or r.n() < .3) else "single"
 			restructure(k, opt, "Ontario")
 	if V.get("prop") and V.prop.y == y:
 		var p: Dictionary = V.prop
 		V.prop = null
-		var ok := r.n() < p.p
+		var ok = r.n() < p.p
 		if ok:
 			if p.k == "toronto":
 				toDeamalg()
@@ -716,12 +716,12 @@ func restructure(k: int, opt: String, by: String) -> void:
 	st.buzz -= 0.0 if opt == "two" else 1.5
 	st.debt += .15
 	if opt == "single":
-		var cs := []
+		var cs = []
 		for id in g.zones:
 			var ci: int = CITY_OF[zix(id)]
 			if not cs.has(ci):
 				cs.append(ci)
-		var L := 0.0
+		var L = 0.0
 		for ci in cs:
 			L += st.city[ci].lean
 		L /= cs.size()
