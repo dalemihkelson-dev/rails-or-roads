@@ -1847,7 +1847,7 @@ func _update_rider_labels() -> void:
 				break
 		if lb.visible:
 			placed_lb.append(q)
-		var txt = "%s · %d riders today" % [nm, n]
+		var txt = "%s · %d %s today" % [nm, n, "rider" if n == 1 else "riders"]
 		if y > 0:
 			txt += " (yesterday %d)" % y
 		lb.text = txt

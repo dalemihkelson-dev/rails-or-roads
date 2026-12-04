@@ -106,7 +106,7 @@ func propose_own(side: String) -> String:
 
 
 ## Approval you need on election night to keep your job.
-const WIN_APPR := 45.0
+const WIN_APPR := 42.0
 
 
 func elections(y: int) -> void:

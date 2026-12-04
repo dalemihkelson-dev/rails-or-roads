@@ -819,8 +819,8 @@ func _role_card(v: VBoxContainer) -> void:
 		for gl in sim.goals():
 			sec.add_child(UI.label("%s %s  (now %s)" % ["✅" if gl.met else "⬜", gl.text, gl.now], 14, UI.GOOD if gl.met else UI.INK, true))
 		sec.add_child(UI.note({"chief": "You lose your job if approval drops below 38%% at the Premier's review every four years, or if debt passes $%dB." % roundi(sim.BROKE_DEBT),
-			"premier": "You need 45%% approval on election night to stay. Debt over $%dB also ends your time in office." % roundi(sim.BROKE_DEBT),
-			"mayor": "You need 45%% approval on election night to stay. Debt over $%dB also ends your time in office." % roundi(sim.BROKE_DEBT)}[sim.role_kind()]))
+			"premier": "You need %d%% approval on election night to stay. Debt over $%dB also ends your time in office." % [roundi(sim.WIN_APPR), roundi(sim.BROKE_DEBT)],
+			"mayor": "You need %d%% approval on election night to stay. Debt over $%dB also ends your time in office." % [roundi(sim.WIN_APPR), roundi(sim.BROKE_DEBT)]}[sim.role_kind()]))
 	var res: Array = sim.st.get("role", {}).get("results", [])
 	if res.size():
 		var w = res.filter(func(r): return r.won).size()
