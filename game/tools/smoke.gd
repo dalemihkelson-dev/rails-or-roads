@@ -82,6 +82,7 @@ func _run() -> void:
 		if p.get("boat"):
 			boaters += 1
 	print("smoke: boat owners ", boaters)
+	print("smoke: trips by mode ", cz.stats)
 	m.city3d.follow_next()
 	await _wait(10)
 	m.city3d.stop_follow()

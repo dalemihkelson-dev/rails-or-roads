@@ -23,6 +23,8 @@ var gpos = PackedVector2Array()        # graph point positions
 var gcls = PackedInt32Array()          # road class of each point (0 highway .. 3 street)
 var grid = {}                          # Vector2i cell -> Array of point ids
 const CELL := 3.0
+var comp = PackedInt32Array()          # connected piece of the network each point is in
+var main_comp = 0
 
 # ---------------------------------------------------------------- places
 var places = {}                        # kind -> Array of {p: Vector2, node: int, name: String, z: int}
@@ -38,6 +40,7 @@ var boat_mm: MultiMesh
 var bus_mm: MultiMesh
 var route_q: Array = []                # citizens waiting for a route to be computed
 var day_n = -1
+var stats = {}                         # trips taken by mode chain
 const SHOW_DIST := 260.0
 var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
 
@@ -119,6 +122,31 @@ func _build_graph() -> void:
 						best = j
 		if best >= 0:
 			astar.connect_points(e, best, true)
+	# find the connected pieces; people live and go only where the main network reaches
+	comp.resize(gpos.size())
+	comp.fill(-1)
+	var sizes = []
+	for s0 in gpos.size():
+		if comp[s0] >= 0:
+			continue
+		var cid = sizes.size()
+		var stack = [s0]
+		comp[s0] = cid
+		var n = 0
+		while stack.size():
+			var u: int = stack.pop_back()
+			n += 1
+			for v in astar.get_point_connections(u):
+				if comp[v] < 0:
+					comp[v] = cid
+					stack.append(v)
+		sizes.append(n)
+	var big = 0
+	for k in sizes.size():
+		if sizes[k] > sizes[big]:
+			big = k
+	main_comp = big
+	print("citizens: road network ", gpos.size(), " points, main piece ", sizes[big] if sizes.size() else 0)
 
 
 func nearest_node(p: Vector2, max_d := 12.0, min_cls := 3) -> int:
@@ -129,7 +157,7 @@ func nearest_node(p: Vector2, max_d := 12.0, min_cls := 3) -> int:
 	for dx in range(-r, r + 1):
 		for dy in range(-r, r + 1):
 			for j in grid.get(c0 + Vector2i(dx, dy), []):
-				if gcls[j] > min_cls:
+				if gcls[j] > min_cls or comp[j] != main_comp:
 					continue
 				var d = p.distance_to(gpos[j])
 				if d < bd:
@@ -546,6 +574,8 @@ func _plan_day(i: int) -> void:
 
 # ---------------------------------------------------------------- trips
 func _leg(type: String, pts2: PackedVector2Array, kmh: float, y: float) -> Dictionary:
+	if pts2.size() < 2:
+		pts2 = PackedVector2Array([pts2[0] if pts2.size() else Vector2.ZERO, pts2[0] if pts2.size() else Vector2.ZERO])
 	var p3 = PackedVector3Array()
 	for q in pts2:
 		p3.append(Vector3(q.x, y, q.y))
@@ -686,6 +716,8 @@ func _depart(i: int) -> void:
 	# a car stays where it was parked: walk back to it if needed
 	if legs[0].type in ["car", "van"]:
 		pass
+	var key = "+".join(legs.map(func(l): return l.type))
+	stats[key] = stats.get(key, 0) + 1
 	p.legs = legs
 	p.leg = 0
 	p.s = 0.0
