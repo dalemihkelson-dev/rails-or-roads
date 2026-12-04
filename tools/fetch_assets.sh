@@ -45,7 +45,7 @@ kit() {  # kit <KenneyNL starter kit repo> <dir>: Kenney's own Godot starter kit
   git clone -q --depth 1 "https://github.com/KenneyNL/$1.git" "/tmp/fa/$1" || { echo "ASSET MISS kit $1"; return; }
   mkdir -p "$OUT/$2"
   find "/tmp/fa/$1" -name "*.glb" -not -path "*/.godot/*" -exec cp {} "$OUT/$2/" \;
-  find "/tmp/fa/$1" -iname "colormap*.png" -not -path "*/.godot/*" -exec cp {} "$OUT/$2/" \;
+  mkdir -p "$OUT/$2/Textures"; find "/tmp/fa/$1" -iname "colormap*.png" -not -path "*/.godot/*" -exec cp {} "$OUT/$2/Textures/" \;
   find "/tmp/fa/$1" -path "*/models/*Textures*" -name "*.png" -exec cp {} "$OUT/$2/" \; 2>/dev/null
   cp "/tmp/fa/$1/LICENSE"* "$OUT/$2/" 2>/dev/null
   echo "ASSET OK kit $1 -> $2: $(ls "$OUT/$2" | tr '\n' ' ')"

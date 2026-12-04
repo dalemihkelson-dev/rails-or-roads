@@ -253,7 +253,7 @@ func _apply_daylight() -> void:
 	var day = clampf((elev + 4.0) / 16.0, 0, 1)            # 0 night, 1 day
 	var golden = clampf(1.0 - absf(elev - 6.0) / 14.0, 0, 1) * day   # low warm sun
 	night = 1.0 - day
-	sun.light_energy = 1.25 * day
+	sun.light_energy = 1.1 * day
 	sun.light_color = Color(1, 0.97, 0.92).lerp(Color(1, 0.62, 0.36), golden)
 	sun.visible = day > 0.01
 	moon.light_energy = 0.22 * night

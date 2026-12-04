@@ -36,6 +36,7 @@ var rails: Array = []                  # rail lines from the 3D city: {name, pts
 var people: Array = []
 var person_mm: MultiMesh
 var car_mm: MultiMesh
+var van_mm: MultiMesh                  # delivery drivers
 var boat_mm: MultiMesh
 var bus_mm: MultiMesh
 var route_q: Array = []                # citizens waiting for a route to be computed
@@ -341,11 +342,14 @@ func _make_meshes() -> void:
 	pm.rings = 2
 	person_mm = _mm(pm)
 	car_mm = _mm(VehicleMeshes.car())
+	# a delivery truck from Kenney's CC0 racing kit when the build fetched it
+	var truck = VehicleMeshes.from_glb("res://assets/ext/racing/vehicle-truck-yellow.glb", .06)
+	van_mm = _mm(truck if truck else VehicleMeshes.van(), truck == null)
 	boat_mm = _mm(VehicleMeshes.boat())
 	bus_mm = _mm(VehicleMeshes.bus())
 
 
-func _mm(mesh: Mesh) -> MultiMesh:
+func _mm(mesh: Mesh, own_mat := true) -> MultiMesh:
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -353,7 +357,8 @@ func _mm(mesh: Mesh) -> MultiMesh:
 	mm.mesh = mesh
 	var mi = MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = city.veh_mat
+	if own_mat:
+		mi.material_override = city.veh_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mm
@@ -413,10 +418,12 @@ func populate(n: int) -> void:
 	var total = base_n + LOCAL_MAX
 	person_mm.instance_count = total
 	car_mm.instance_count = total
+	van_mm.instance_count = total
 	boat_mm.instance_count = total
 	for i in total:
 		person_mm.set_instance_transform(i, HIDDEN)
 		car_mm.set_instance_transform(i, HIDDEN)
+		van_mm.set_instance_transform(i, HIDDEN)
 		boat_mm.set_instance_transform(i, HIDDEN)
 	for i in base_n:
 		_dress(i)
@@ -493,8 +500,10 @@ func _dress(i: int) -> void:
 	person_mm.set_instance_color(i, Color.from_hsv(p.shirt, .55, .85))
 	person_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	person_mm.set_instance_transform(i, HIDDEN)
-	car_mm.set_instance_color(i, p.col if p.role != "driver" else Color("#f3f3f3"))
+	car_mm.set_instance_color(i, p.col)
 	car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	van_mm.set_instance_color(i, Color("#f3f3f3"))
+	van_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	boat_mm.set_instance_color(i, [Color("#1f4f8f"), Color("#b3262b"), Color("#2b8a3e"), Color("#222831"), Color("#c9a227")][i % 5])
 	boat_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	_park_car(i)
@@ -511,6 +520,7 @@ func _spawn_local(c: Vector2) -> void:
 	for j in LOCAL_MAX:
 		person_mm.set_instance_transform(base_n + j, HIDDEN)
 		car_mm.set_instance_transform(base_n + j, HIDDEN)
+		van_mm.set_instance_transform(base_n + j, HIDDEN)
 		boat_mm.set_instance_transform(base_n + j, HIDDEN)
 	var hz: int = city.world._nearest_xy(c)
 	for k in LOCAL_MAX:
@@ -873,7 +883,7 @@ func _advance(i: int, p: Dictionary, dt: float) -> void:
 			var bs = Basis.looking_at(d, Vector3.UP) if d.length() > .1 else Basis()
 			if L.type in ["car", "van"]:
 				var side = Vector3(-d.z, 0, d.x) * .03
-				car_mm.set_instance_transform(i, Transform3D(bs, pos + side))
+				(van_mm if p.role == "driver" else car_mm).set_instance_transform(i, Transform3D(bs, pos + side))
 				p.car_at = Vector2(pos.x + side.x, pos.z + side.z)
 				p.pos = pos
 			elif L.type == "boat":
@@ -948,7 +958,7 @@ func _park_car(i: int) -> void:
 		car_mm.set_instance_transform(i, HIDDEN)
 		return
 	var c: Vector2 = p.car_at
-	car_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .046, c.y)))
+	(van_mm if p.role == "driver" else car_mm).set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .046, c.y)))
 
 
 func _moor_boat(i: int) -> void:

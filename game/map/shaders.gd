@@ -167,10 +167,10 @@ void fragment() {
 ## Sky with a sun disc, a warm glow at dawn and dusk, and stars at night.
 const SKY := """
 shader_type sky;
-uniform vec3 top_col = vec3(0.32, 0.55, 0.85);
-uniform vec3 hor_col = vec3(0.78, 0.86, 0.92);
-uniform vec3 ground_col = vec3(0.55, 0.53, 0.48);
-uniform vec3 glow_col = vec3(1.0, 0.55, 0.25);
+uniform vec3 top_col : source_color = vec3(0.32, 0.55, 0.85);
+uniform vec3 hor_col : source_color = vec3(0.78, 0.86, 0.92);
+uniform vec3 ground_col : source_color = vec3(0.55, 0.53, 0.48);
+uniform vec3 glow_col : source_color = vec3(1.0, 0.55, 0.25);
 uniform float glow_amt = 0.0;
 uniform float night = 0.0;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }

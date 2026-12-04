@@ -130,3 +130,41 @@ static func train_car(w := .09, l := .16, h := .07) -> ArrayMesh:
 	_box(st, Vector3(0, h * .52, 0), Vector3(w * .8, h * .06, l * .9), TRIM)
 	_box(st, Vector3(0, -h * .5, 0), Vector3(w * .7, h * .1, l * .8), Color(.12, .12, .13))
 	return _finish(st)
+
+
+## The first mesh in a glTF model (for example one of Kenney's CC0 models),
+## scaled so its longest side is `length` and turned to face -Z. Null when missing.
+static func from_glb(path: String, length: float) -> Mesh:
+	if not ResourceLoader.exists(path):
+		return null
+	var ps = load(path)
+	if not (ps is PackedScene):
+		return null
+	var n = ps.instantiate()
+	var mi = _first_mesh(n)
+	if mi == null:
+		n.free()
+		return null
+	var src: Mesh = mi.mesh
+	var aabb = src.get_aabb()
+	var k = length / maxf(maxf(aabb.size.x, aabb.size.z), 1e-4)
+	var xf = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3(k, k, k)), Vector3.ZERO)
+	xf.origin = -(xf.basis * Vector3(aabb.get_center().x, aabb.position.y, aabb.get_center().z))
+	var out = ArrayMesh.new()
+	for si in src.get_surface_count():
+		var st = SurfaceTool.new()
+		st.append_from(src, si, xf)
+		st.commit(out)
+		out.surface_set_material(out.get_surface_count() - 1, mi.get_active_material(si))
+	n.free()
+	return out
+
+
+static func _first_mesh(n: Node) -> MeshInstance3D:
+	if n is MeshInstance3D and n.mesh:
+		return n
+	for c in n.get_children():
+		var r = _first_mesh(c)
+		if r:
+			return r
+	return null
