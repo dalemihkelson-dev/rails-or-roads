@@ -123,6 +123,8 @@ func _run() -> void:
 	m.sim.st.pol.cordon = 12.0
 	m.sim.st.pol.toll = 0.08
 	m.sim.st.z[0].brt = 1.0
+	m.sim.st.prov.bans.erase("toll")
+	m.sim.st.prov.bans.erase("cordon")
 	c.policy_update()
 	print("shot policy ", c.pol_seen)
 	_place(m, -79.411, 43.652, 6, 60, 40, 15.0)

@@ -294,6 +294,7 @@ static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> Stand
 	var m = StandardMaterial3D.new()
 	m.albedo_color = col
 	m.vertex_color_use_as_albedo = vertex
+	m.vertex_color_is_srgb = true   # vertex colours are written as sRGB like everything else
 	m.roughness = 0.95
 	if unshaded:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1543,13 +1544,22 @@ func set_clock(mul: float) -> void:
 	clock_mul = mul
 
 
+var speech = []   # live speech bubbles, so the screen never turns into a wall of text
+
+
 func _citizen_said(i: int, text: String) -> void:
-	if dist > 80:
-		return
+	speech = speech.filter(func(b): return is_instance_valid(b))
 	var p = citizens.pos_of(i)
-	if p.distance_to(target) > dist * .8:
-		return
+	if i != int(follow_p):
+		# strangers only speak up when you're close, a few at a time, never on top of each other
+		if dist > 30 or p.distance_to(target) > dist * .7 or speech.size() >= 3:
+			return
+		for b in speech:
+			if b.position.distance_to(p) < dist * .25:
+				return
 	_bubble(p + Vector3(0, .15, 0), "%s: %s" % [citizens.people[i].name, text], .5)
+	if fx_root.get_child_count() > 0:
+		speech.append(fx_root.get_child(fx_root.get_child_count() - 1))
 
 
 func _bubble(base: Vector3, text: String, rise: float) -> void:
@@ -1758,10 +1768,10 @@ func policy_update() -> void:
 		var zs: Dictionary = sim.st.z[z]
 		var ci = _city_of(z)
 		var cb = float(sim.st.city[ci].bus) if ci >= 0 else 100.0
-		var fast = float(zs.get("brt", 0.0)) > 0 or float(zs.get("busX", 0.0)) > 0 or cb >= 130.0
+		var fast = float(zs.get("brt", 0.0)) > 0 or float(zs.get("busX", 0.0)) > 0 or cb >= 160.0
 		r.speed = 34.0 if fast else 26.0
 		if fast:
-			ribbon(lanes, r.pts, .07, .0515, Color(0.75, 0.16, 0.12))
+			ribbon(lanes, r.pts, .045, .0515, Color(0.62, 0.14, 0.11))
 			n_lanes += 1
 	if n_lanes:
 		_mesh(lanes, road_mat, false, policy_root)
@@ -1806,11 +1816,12 @@ func _sign_label(t: String, col: Color) -> Label3D:
 
 ## "Line 5 Eglinton · 214 riders today" over each open line, when you are close enough to care.
 func _update_rider_labels() -> void:
-	var vis = dist < 140.0 and citizens.visible
+	var vis = dist < 70.0 and citizens.visible
 	rider_root.visible = vis
 	if not vis:
 		return
 	var seen = {}
+	var placed_lb = []
 	for R in citizens.rails:
 		var nm: String = R.name
 		if seen.has(nm):
@@ -1830,6 +1841,12 @@ func _update_rider_labels() -> void:
 		var q: Vector2 = Citizens._at(R.pts, R.cum, s)[0]
 		lb.position = V(q, .9)
 		lb.visible = q.distance_to(tp) < dist * .8
+		for other in placed_lb:
+			if other.distance_to(q) < dist * .12:
+				lb.visible = false
+				break
+		if lb.visible:
+			placed_lb.append(q)
 		var txt = "%s · %d riders today" % [nm, n]
 		if y > 0:
 			txt += " (yesterday %d)" % y

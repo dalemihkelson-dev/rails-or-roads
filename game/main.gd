@@ -80,7 +80,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	sim = GameSim.new()
 	if not sim.load_from(SAVE_PATH):
-		sim.newGame(2026, 2126)
+		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
 	_build_layout()
 	map.setup(sim)
 	loading.queue_free()
@@ -323,14 +323,30 @@ func _map_tools() -> Control:
 	follow_btn.visible = false
 	h.add_child(follow_btn)
 	clock_btn = UI.button("🕒", _cycle_city_clock)
-	clock_btn.tooltip_text = "Time of day in the city. Click to change the street clock: ×¼ (watch traffic up close), ×1, ×4, ×16"
+	clock_btn.tooltip_text = "Time of day in the city. Click to change the street clock: real time (one second is one second), then 15 seconds, 1, 4 and 16 minutes of city time per second"
 	clock_btn.visible = false
 	h.add_child(clock_btn)
 	return p
 
 
+## Street clock speeds. 1/60 is real time (one second is one second); 1.0 is a city minute a second.
+const CLOCK_STEPS := [1.0 / 60.0, 0.25, 1.0, 4.0, 16.0]
+
+
+func _clock_name(mul: float) -> String:
+	if mul < .02:
+		return "real time"
+	var s = mul * 60.0
+	return ("1 s = %d s" % roundi(s)) if s < 60 else ("1 s = %d min" % roundi(s / 60.0))
+
+
 func _cycle_city_clock() -> void:
-	var m = {0.25: 1.0, 1.0: 4.0, 4.0: 16.0, 16.0: 0.25}.get(float(city3d.clock_mul), 1.0)
+	var cur = float(city3d.clock_mul)
+	var m = CLOCK_STEPS[0]
+	for k in CLOCK_STEPS.size():
+		if absf(CLOCK_STEPS[k] - cur) < 1e-4:
+			m = CLOCK_STEPS[(k + 1) % CLOCK_STEPS.size()]
+			break
 	city3d.set_clock(m)
 	_update_city_clock()
 
@@ -341,7 +357,7 @@ func _update_city_clock() -> void:
 	var h = float(city3d.tod)
 	var hh = int(h) % 12
 	var mul = float(city3d.clock_mul)
-	clock_btn.text = "🕒 %d:%02d %s  %s" % [12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), "AM" if h < 12 else "PM", "×¼" if mul < 1 else "×%d" % int(mul)]
+	clock_btn.text = "🕒 %d:%02d %s  %s" % [12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), "AM" if h < 12 else "PM", _clock_name(mul)]
 
 
 func _on_citizen(i: int) -> void:
@@ -396,6 +412,8 @@ func _process(delta: float) -> void:
 func _update_clock() -> void:
 	var d = JS.date_of(int(sim.st.year), int(sim.st.clock.day))
 	lbl_clock.text = "%s %d · %s · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused", sim.role_title()]
+	if sim.stakes():
+		lbl_clock.text += " · ⭐ %d · %d years left" % [sim.score().total, maxi(0, int(sim.st.horizon) - int(sim.st.year))]
 
 
 func _advance(n: int) -> void:
@@ -434,8 +452,10 @@ func _do_step(last: bool) -> bool:
 			break
 	var go_on = true
 	_after_year()
+	var lost_vote = false
 	if sim.st.get("role", {}).get("pending"):
 		set_speed(0)
+		lost_vote = sim.st.over
 		_election_popup()
 		go_on = false
 	var v5 = sim.st.get("v5")
@@ -455,7 +475,8 @@ func _do_step(last: bool) -> bool:
 	if sim.st.over:
 		set_speed(0)
 		_save_run()
-		_report()
+		if not lost_vote:
+			_report()
 		go_on = false
 	if last or not go_on:
 		_flash_toasts()
@@ -772,6 +793,14 @@ func _role_card(v: VBoxContainer) -> void:
 		"mayor": "Your city's money and your city's projects are yours. Queen's Park and the regional authority are run by others; win them over with results, and win your elections every four years.",
 	}
 	sec.add_child(UI.note(goals[sim.role_kind()]))
+	if sim.stakes():
+		var sc = sim.score()
+		sec.add_child(UI.label("⭐ Score %d / 1000   ·   riders %d · commutes %d · money %d · approval %d" % [sc.total, sc.riders, sc.commute, sc.money, sc.votes], 15, UI.HEAD_INK, true))
+		for gl in sim.goals():
+			sec.add_child(UI.label("%s %s  (now %s)" % ["✅" if gl.met else "⬜", gl.text, gl.now], 14, UI.GOOD if gl.met else UI.INK, true))
+		sec.add_child(UI.note({"chief": "You lose your job if approval drops below 38%% at the Premier's review every four years, or if debt passes $%dB." % roundi(sim.BROKE_DEBT),
+			"premier": "You need 45%% approval on election night to stay. Debt over $%dB also ends your time in office." % roundi(sim.BROKE_DEBT),
+			"mayor": "You need 45%% approval on election night to stay. Debt over $%dB also ends your time in office." % roundi(sim.BROKE_DEBT)}[sim.role_kind()]))
 	var res: Array = sim.st.get("role", {}).get("results", [])
 	if res.size():
 		var w = res.filter(func(r): return r.won).size()
@@ -839,8 +868,14 @@ func _election_popup() -> void:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	v.add_child(UI.heading(("🎉 You won in %s!" if r.won else "😬 You lost in %s") % r.where, 26))
-	v.add_child(UI.note(("Voters gave you another four years with %d%% approval. Make them count." if r.won else "Only %d%% approved of you. Your party holds on in a minority, so you keep governing, but the next four years have to be better.") % roundi(r.appr)))
-	v.add_child(UI.button("Back to work", func(): _close_modal()))
+	if sim.st.over:
+		v.add_child(UI.note("Only %d%% approved of you, and you needed %d%%. Your time in office is over. Let's see what you left behind." % [roundi(r.appr), roundi(sim.WIN_APPR)]))
+		v.add_child(UI.button("See how it went", func():
+			_close_modal()
+			_report()))
+	else:
+		v.add_child(UI.note(("Voters gave you another four years with %d%% approval. Make them count." if r.won else "Only %d%% approved of you. Your party holds on in a minority, so you keep governing, but the next four years have to be better.") % roundi(r.appr)))
+		v.add_child(UI.button("Back to work", func(): _close_modal()))
 	audio.play("fanfare" if r.won else "bell")
 	_modal(v)
 
@@ -1338,12 +1373,11 @@ func _new_game_dialog() -> void:
 	for k in wi_keys:
 		wi.add_item(sim.WHATIF[k].label)
 	g.add_child(wi)
-	g.add_child(UI.label("Years to play", 14))
-	var yrs = SpinBox.new()
-	yrs.min_value = 10
-	yrs.max_value = 100
-	yrs.step = 10
-	yrs.value = 100
+	g.add_child(UI.label("Game length", 14))
+	var yrs = OptionButton.new()
+	var lens = [[24, true, "One career: 24 years, to 2050 (you can lose)"], [50, true, "Long career: 50 years (you can lose)"], [100, false, "Sandbox: 100 years, no goals, can't lose"]]
+	for ln in lens:
+		yrs.add_item(ln[2])
 	g.add_child(yrs)
 	v.add_child(g)
 	var desc = UI.note(sim.SCN[scn_keys[0]].desc)
@@ -1352,7 +1386,9 @@ func _new_game_dialog() -> void:
 	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = sim.st.seed))
 	h.add_child(UI.button("Start", func():
-		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": roles[role_btn.selected][0]})
+		var rl: Dictionary = roles[role_btn.selected][0].duplicate()
+		rl.stakes = lens[yrs.selected][1]
+		sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 		_clear_rollback()
 		_close_modal()
 		_save()
@@ -1436,6 +1472,12 @@ func _report() -> void:
 	var oh = other.hist[-1] if other else null
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
+	if sim.stakes() and st.over:
+		var sc = sim.score()
+		var why = {"lost": "The voters sent you home in %d." % st.year, "broke": "The books collapsed in %d and the province took over." % st.year, "fired": "The Premier let you go in %d." % st.year}.get(st.get("overWhy", ""), "You served your full term, to %d." % st.year)
+		var met = sim.goals().filter(func(gl): return gl.met).size()
+		v.add_child(UI.heading("⭐ Final score %d / 1000 · %s" % [sc.total, "★".repeat(met) + "☆".repeat(3 - met)], 28))
+		v.add_child(UI.label("%s Goals met: %d of 3." % [why, met], 16, UI.INK, true))
 	v.add_child(UI.heading("%d: what it meant for the average person" % st.year, 26))
 	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
 	var lines = ["On average you sent %d%% of regional capital to transit." % roundi(avg)]

@@ -107,6 +107,8 @@ func _run() -> void:
 	m.sim.st.pol.cordon = 12.0
 	m.sim.st.pol.toll = 0.08
 	m.sim.st.z[0].brt = 1.0
+	m.sim.st.prov.bans.erase("toll")
+	m.sim.st.prov.bans.erase("cordon")
 	m.city3d.policy_update()
 	print("smoke: street policy ", m.city3d.pol_seen, " riders ", cz.riders.size(), " ", cz.riders_prev.size())
 	m._street_news(before, m.city3d.pol_seen)
@@ -159,6 +161,12 @@ func _run() -> void:
 		m._advance(1)
 		m._close_modal()
 		print("smoke: role ", m.sim.role_title(), " year ", m.sim.st.year, " results ", m.sim.st.role.results, " funded ", pid)
+	for rk in [{"kind": "chief", "stakes": true}, {"kind": "premier", "stakes": true}, {"kind": "mayor", "city": 0, "stakes": true}]:
+		m.sim.newGame(5, 2050, {"role": rk})
+		while not m.sim.st.over:
+			m.sim.step()
+		print("smoke: career ", m.sim.role_title(), " ended ", m.sim.st.year, " why ", m.sim.st.get("overWhy", "term"), " score ", m.sim.score(), " goals ", m.sim.goals().map(func(g): return [g.id, g.now, g.met]))
+		m._update_clock()
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

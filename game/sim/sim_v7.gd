@@ -40,6 +40,7 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 		var s: Dictionary = st.city[role_city()]
 		st.role.pol = {"levy": s.levy, "bus": s.bus, "upzone": s.upzone, "roadShare": s.roadShare}
 	st.role.results = []
+	st.role.share0 = my_share()
 
 
 func aiTurn(y: int) -> void:
@@ -104,6 +105,10 @@ func propose_own(side: String) -> String:
 	return genProject("you", side)
 
 
+## Approval you need on election night to keep your job.
+const WIN_APPR := 45.0
+
+
 func elections(y: int) -> void:
 	var k = role_kind()
 	var prov_party: String = st.prov.party
@@ -112,12 +117,11 @@ func elections(y: int) -> void:
 	var prov_next: int = st.prov.next
 	var ci = role_city()
 	var lean_before = st.city[ci].lean if ci >= 0 else 0.0
-	var leader_before = st.city[ci].get("leader", "") if ci >= 0 else ""
 	super(y)
 	if k == "premier" and y == prov_next:
-		var won: bool = st.prov.party == prov_party
-		if not won:
-			# you keep your seat in the game, but the voters have spoken
+		# your own seat is decided by your approval, not by the AI's coin toss
+		var won: bool = float(st.prov.appr) >= WIN_APPR
+		if st.prov.party != prov_party:
 			provApply(prov_party, "Premier (you)")
 		st.prov.split = prov_split
 		st.prov.bans = prov_bans
@@ -125,10 +129,9 @@ func elections(y: int) -> void:
 		_result(y, won, "Ontario", st.prov.appr)
 	elif k == "mayor" and (y - 2026) % 4 == 0 and y > 2026:
 		var s: Dictionary = st.city[ci]
-		var won2: bool = s.get("leader", "") == leader_before
-		if not won2:
-			s.lean = lean_before
-			s.leader = "Mayor (you)"
+		var won2: bool = float(s.appr) >= WIN_APPR
+		s.lean = lean_before
+		s.leader = "Mayor (you)"
 		_result(y, won2, CITIES[ci].name, s.appr)
 
 
@@ -136,3 +139,106 @@ func _result(y: int, won: bool, where: String, appr: float) -> void:
 	st.role.results.append({"y": y, "won": won, "where": where, "appr": appr})
 	st.role.pending = {"y": y, "won": won, "where": where, "appr": appr}
 	news(("Election night in %s: voters give you another term (%d%% approval)." if won else "Election night in %s: you lose (%d%% approval). Your party clings on in a minority, so you keep governing for now.") % [where, roundi(appr)])
+
+
+# ================================================================ goals, score, and losing
+## A "stakes" game (the default from the New game dialog) can be lost: voters throw
+## you out, the books collapse, or (as chief) the Premier fires you. Sandbox runs
+## and the browser-parity runs have no stakes, so the simulation is untouched.
+const BROKE_DEBT := 60.0       # $ billions of authority debt
+const FIRE_APPR := 38.0        # chief: below this at a four-year review, you're out
+
+
+func stakes() -> bool:
+	return JS.truthy(role().get("stakes", false))
+
+
+func step() -> void:
+	super()
+	if not stakes() or st.over:
+		return
+	var y: int = st.year
+	var why = ""
+	var last = role().get("results", [])
+	if last.size() and int(last[-1].y) == y and not last[-1].won:
+		why = "lost"
+	elif float(st.debt) > BROKE_DEBT:
+		why = "broke"
+	elif role_kind() == "chief" and (y - 2026) % 4 == 0 and y > 2026:
+		var a = float(st.approval)
+		st.role.results.append({"y": y, "won": a >= FIRE_APPR, "where": "the Premier's review", "appr": a})
+		if a < FIRE_APPR:
+			why = "fired"
+	if why != "":
+		st.over = true
+		st.overWhy = why
+		news({"lost": "Election night: the voters have had enough. Your time in office is over.",
+			"broke": "The books have collapsed: the province takes over the authority's finances and replaces you.",
+			"fired": "The Premier calls you in: with approval this low, your contract is not renewed."}[why])
+
+
+## Your own place's transit share (a mayor's city, otherwise the whole region).
+func my_share(m = null) -> float:
+	if m == null:
+		m = st.last.m if st.get("last") else null
+	if m == null:
+		return float(st.hist[-1].share) if st.hist.size() else 0.0
+	var ci = role_city()
+	if role_kind() != "mayor" or ci < 0:
+		return popAvg(m.share)
+	var sp = 0.0
+	var pp = 0.0
+	for i in N:
+		if CITY_OF[i] == ci:
+			sp += float(m.share[i]) * float(st.z[i].pop)
+			pp += float(st.z[i].pop)
+	return sp / maxf(pp, 1e-6)
+
+
+func my_appr() -> float:
+	match role_kind():
+		"premier": return float(st.prov.appr)
+		"mayor": return float(st.city[role_city()].appr)
+	return float(st.approval)
+
+
+## The three goals for your role, measured against where you started.
+func goals() -> Array:
+	if st.hist.is_empty():
+		return []
+	var h0: Dictionary = st.hist[0]
+	var h: Dictionary = st.hist[-1]
+	if not st.role.has("share0"):
+		st.role.share0 = my_share()
+	var s0: float = st.role.share0
+	var s1: float = my_share()
+	var by: int = st.horizon
+	var k = role_kind()
+	var gain = {"chief": .05, "premier": .04, "mayor": .05}[k]
+	var out = []
+	out.append({"id": "riders", "text": "Raise transit's share of trips%s from %d%% to %d%% by %d" % [" in your city" if k == "mayor" else "", roundi(s0 * 100), roundi((s0 + gain) * 100), by],
+		"now": "%d%%" % roundi(s1 * 100), "p": clampf((s1 - s0) / gain, 0, 1)})
+	out.append({"id": "commute", "text": "Cut the average commute by 2 minutes (from %s min)" % JS.fixed_str(h0.avgT, 1),
+		"now": "%s min" % JS.fixed_str(h.avgT, 1), "p": clampf((h0.avgT - h.avgT) / 2.0, 0, 1)})
+	if k == "chief":
+		out.append({"id": "money", "text": "Keep the authority's debt under $25B", "now": "$%sB" % JS.fixed_str(st.debt, 1), "p": 1.0 if st.debt < 25 else 0.0})
+	else:
+		out.append({"id": "votes", "text": "Stay above 50%% approval", "now": "%d%%" % roundi(my_appr()), "p": clampf((my_appr() - 40.0) / 10.0, 0, 1)})
+	for g in out:
+		g.met = g.p >= 1.0
+	return out
+
+
+## One number out of 1000: riders, commutes, money and approval, 250 each.
+func score() -> Dictionary:
+	if st.hist.is_empty():
+		return {"total": 0}
+	var h0: Dictionary = st.hist[0]
+	var h: Dictionary = st.hist[-1]
+	if not st.role.has("share0"):
+		st.role.share0 = my_share()
+	var riders = clampf(.5 + (my_share() - float(st.role.share0)) / .2, 0, 1) * 250
+	var commute = clampf(.5 + (h0.avgT - h.avgT) / 10.0, 0, 1) * 250
+	var money = clampf(1.0 - float(st.debt) / BROKE_DEBT, 0, 1) * 250
+	var votes = clampf((my_appr() - 30.0) / 40.0, 0, 1) * 250
+	return {"total": roundi(riders + commute + money + votes), "riders": roundi(riders), "commute": roundi(commute), "money": roundi(money), "votes": roundi(votes)}
