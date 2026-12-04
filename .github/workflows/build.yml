@@ -80,7 +80,15 @@ jobs:
           python3 tools/make_kit.py kit build/itch-kit.zip || true
           ls -la kit build/itch-kit.zip || true
 
+      - name: Frame budget (draw calls and primitives must stay under game/tools/perf_budget.json)
+        run: |
+          mkdir -p shots
+          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- "$PWD/shots" 2>&1 | tee perf.log | grep -E "PERF|ERROR|Vulkan|OpenGL"
+          grep -q "^PERF avg_ms" perf.log
+          ! grep -q "PERF FAIL" perf.log
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screenshots
           path: shots/

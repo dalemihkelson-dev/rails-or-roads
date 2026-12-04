@@ -1,0 +1,8 @@
+{
+	"calibrate": true,
+	"headroom": 0.25,
+	"time_factor": 3.0,
+	"draw_calls": 0,
+	"prims": 0,
+	"avg_ms": 0
+}
