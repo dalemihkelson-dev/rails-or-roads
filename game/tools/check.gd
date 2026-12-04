@@ -1,0 +1,18 @@
+extends SceneTree
+## Compiles every script in dependency order so the first real error in each shows up.
+
+const ORDER := ["res://sim/js.gd", "res://sim/sim_core.gd", "res://sim/sim_v3.gd", "res://sim/sim_v4.gd", "res://sim/sim_v6.gd", "res://sim/sim.gd",
+	"res://ui/ui.gd", "res://ui/chart.gd", "res://ui/audio.gd", "res://map/line_layer.gd", "res://map/world.gd", "res://map/map_view.gd", "res://map/city3d.gd", "res://main.gd",
+	"res://tools/parity.gd", "res://tools/smoke.gd"]
+
+
+func _initialize() -> void:
+	var bad := 0
+	for p in ORDER:
+		print("checking ", p)
+		var s = ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if s == null or not s.can_instantiate():
+			print("FAILED ", p)
+			bad += 1
+	print("CHECK DONE, failures: ", bad)
+	quit(1 if bad else 0)
