@@ -205,11 +205,12 @@ func _environment() -> void:
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = 0.0
 	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 0.82
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
@@ -224,7 +225,7 @@ func _environment() -> void:
 	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.15
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.22
 	env.adjustment_contrast = 1.14
 	var we = WorldEnvironment.new()
 	we.environment = env
@@ -265,7 +266,8 @@ func _apply_daylight() -> void:
 	sky_mat.set_shader_parameter("ground_col", Vector3(gnd.r, gnd.g, gnd.b))
 	sky_mat.set_shader_parameter("glow_amt", golden * 1.2)
 	sky_mat.set_shader_parameter("night", night)
-	env.ambient_light_energy = lerpf(0.42, 0.22, night)
+	env.ambient_light_color = Color(0.62, 0.66, 0.72).lerp(Color(0.25, 0.3, 0.45), night)
+	env.ambient_light_energy = lerpf(0.55, 0.3, night)
 	env.fog_light_color = hor
 	for m in night_mats:
 		m.set_shader_parameter("night", night)

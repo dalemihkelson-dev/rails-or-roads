@@ -135,8 +135,8 @@ void fragment() {
 const GROUND := """
 shader_type spatial;
 uniform float night = 0.0;
-uniform vec3 base_col : source_color = vec3(0.49, 0.57, 0.39);
-uniform vec3 town_col : source_color = vec3(0.62, 0.61, 0.57);
+uniform vec3 base_col : source_color = vec3(0.42, 0.52, 0.3);
+uniform vec3 town_col : source_color = vec3(0.5, 0.49, 0.46);
 uniform float snow = 0.0;
 uniform float has_tex = 0.0;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
