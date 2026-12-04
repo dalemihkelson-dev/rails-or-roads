@@ -130,11 +130,6 @@ func dayFx(day: Dictionary) -> Dictionary:
 		k = k.duplicate()
 		k.dem = k.dem * h[1]
 	return k
-	var h = holidayOf(int(st.clock.day), st.year)
-	if h and h[1] != 1:
-		k = k.duplicate()
-		k.dem = k.dem * h[1]
-	return k
 
 
 # ---------------------------------------------------------------- yearly
