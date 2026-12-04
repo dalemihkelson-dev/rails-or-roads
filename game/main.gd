@@ -12,8 +12,9 @@ const KEEP_ROLLBACK := 15
 const SAVE_PATH := "user://autosave.json"
 const RUNS_PATH := "user://runs.json"
 
-const SPEEDS := [0.0, 1.0, 7.0, 30.0, 365.0]   # simulated days per real second
-const SPEED_NAMES := ["Pause", "Day/s", "Week/s", "Month/s", "Year/s"]
+const SPEEDS := [0.0, 1.0 / 86400.0, 1.0, 7.0, 30.0, 365.0]   # simulated days per real second
+const SPEED_NAMES := ["Pause", "Live", "Day/s", "Week/s", "Month/s", "Year/s"]
+const LIVE := 1                                               # real time: one second is one second
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 const METRICS := [["time", "Commute time"], ["tti", "Road congestion"], ["share", "Transit share"], ["growth", "Population growth"], ["price", "Home prices"], ["active", "Walking & cycling"], ["cars", "Cars per household"], ["flows", "Demand flows"]]
@@ -238,6 +239,10 @@ func _top_bar() -> Control:
 		var b = UI.button(SPEED_NAMES[i], set_speed.bind(i))
 		b.toggle_mode = true
 		b.tooltip_text = "Space pauses and resumes"
+		if i == LIVE:
+			b.tooltip_text = "Live: real time, one second is one second. Best in the 3D street view."
+			b.add_theme_color_override("font_pressed_color", Color("#f5c542"))
+			b.add_theme_color_override("font_color", Color("#f5c542"))
 		speed_btns.append(b)
 		sp.add_child(b)
 	h.add_child(sp)
@@ -368,7 +373,17 @@ func _on_citizen(i: int) -> void:
 
 
 # ================================================================ clock
+var last_speed = 2
+
+
 func set_speed(i: int) -> void:
+	if i > 0:
+		last_speed = i
+	# Live runs the street clock in real time too; leaving Live puts it back to a city minute a second
+	if i == LIVE and city3d:
+		city3d.set_clock(CLOCK_STEPS[0])
+	elif speed == LIVE and i != LIVE and city3d and float(city3d.clock_mul) < .02:
+		city3d.set_clock(1.0)
 	speed = i
 	for k in speed_btns.size():
 		speed_btns[k].button_pressed = k == i
@@ -412,6 +427,11 @@ func _process(delta: float) -> void:
 func _update_clock() -> void:
 	var d = JS.date_of(int(sim.st.year), int(sim.st.clock.day))
 	lbl_clock.text = "%s %d · %s · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused", sim.role_title()]
+	if speed == LIVE and city3d and city3d.built:
+		var h = float(city3d.tod)
+		var hh = int(h) % 12
+		var secs = int(fposmod(h * 3600.0, 60.0))
+		lbl_clock.text = "%s %d · 🔴 live %d:%02d:%02d %s · %s" % [MONTHS[d.m], d.dt, 12 if hh == 0 else hh, int(fposmod(h, 1.0) * 60), secs, "AM" if h < 12 else "PM", sim.role_title()]
 	if sim.stakes():
 		lbl_clock.text += " · ⭐ %d · %d years left" % [sim.score().total, maxi(0, int(sim.st.horizon) - int(sim.st.year))]
 
@@ -532,7 +552,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		match e.keycode:
 			KEY_SPACE:
-				set_speed(0 if speed > 0 else 2)
+				set_speed(0 if speed > 0 else last_speed)
 			KEY_N:
 				_advance(1)
 			KEY_L:

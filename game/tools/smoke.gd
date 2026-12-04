@@ -76,6 +76,10 @@ func _run() -> void:
 	m.city3d.follow_random_citizen()
 	m._cycle_city_clock()
 	await _wait(5)
+	m.set_speed(1)
+	m._update_clock()
+	print("smoke: live ", m.lbl_clock.text, " street ×", m.city3d.clock_mul)
+	m.set_speed(0)
 	print("smoke: clock ", m.clock_btn.text)
 	var boaters = 0
 	for p in cz.people:
