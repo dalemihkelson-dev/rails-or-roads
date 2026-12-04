@@ -184,6 +184,11 @@ func _run() -> void:
 	m._close_modal()
 	m._first_line()
 	m._draw_cancel()
+	m.place_z = -1
+	m.city3d.dist = 20.0
+	for k in 8:
+		m._place_intro_tick(.5)
+	print("smoke: places seen ", m.place_seen)
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

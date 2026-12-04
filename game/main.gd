@@ -12,6 +12,7 @@ const KEEP_ROLLBACK := 15
 const SAVE_PATH := "user://autosave.json"
 const RUNS_PATH := "user://runs.json"
 
+const Places := preload("res://ui/places.gd")
 const SPEEDS := [0.0, 1.0 / 86400.0, 1.0, 7.0, 30.0, 365.0]   # simulated days per real second
 const SPEED_NAMES := ["Pause", "Live", "Day/s", "Week/s", "Month/s", "Year/s"]
 const LIVE := 1                                               # real time: one second is one second
@@ -389,6 +390,45 @@ func set_speed(i: int) -> void:
 		speed_btns[k].button_pressed = k == i
 
 
+# ---------------------------------------------------------------- place intros
+const PLACES_SEEN := "user://seen-places.json"
+var place_seen = null
+var place_z = -1
+var place_t = 0.0
+
+
+## The first time the camera settles over a part of the region, introduce it.
+func _place_intro_tick(dt: float) -> void:
+	if _modal_open() or city3d.dist > 60.0:
+		place_t = 0.0
+		return
+	var z = map.world._nearest_xy(Vector2(city3d.target.x, city3d.target.z))
+	if z != place_z:
+		place_z = z
+		place_t = 0.0
+		return
+	place_t += dt
+	if place_t < 2.0:
+		return
+	if place_seen == null:
+		place_seen = {}
+		if FileAccess.file_exists(PLACES_SEEN):
+			var j = JSON.parse_string(FileAccess.get_file_as_string(PLACES_SEEN))
+			if j is Dictionary:
+				place_seen = j
+	var id = String(sim.ZD[z].id)
+	if place_seen.has(id):
+		return
+	var t = Places.intro(id)
+	if t == "":
+		return
+	place_seen[id] = true
+	var f = FileAccess.open(PLACES_SEEN, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(place_seen))
+	_toast("📍 %s\n%s" % [sim.ZD[z].name, t])
+
+
 func _process(delta: float) -> void:
 	if sim == null or lbl_clock == null:
 		return
@@ -397,6 +437,7 @@ func _process(delta: float) -> void:
 		if person_t <= 0:
 			person_t = .5
 			_update_city_clock()
+			_place_intro_tick(.5)
 			if person_i >= 0 and city3d.follow_p == person_i:
 				person_lbl.text = city3d.citizens.describe(person_i)
 			elif person_card.visible:
@@ -1223,6 +1264,9 @@ func _zone_pane(v: VBoxContainer) -> void:
 	var z: Dictionary = st.z[i]
 	var d = sim.ZD[i]
 	v.add_child(UI.heading(d.name, 22))
+	var intro = Places.intro(String(d.id))
+	if intro != "":
+		v.add_child(UI.note("📍 " + intro))
 	var g = GridContainer.new()
 	g.columns = 2
 	var hh: Dictionary = st.hh.zones[i] if st.get("hh") else {}
