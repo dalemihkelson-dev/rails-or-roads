@@ -84,7 +84,7 @@ func intCap(i: int) -> float:
 
 
 # ---------------------------------------------------------------- holidays
-func holidayOf(day: int, y: int):
+func holidayOf(day: int, y: int) -> Array:
 	var d = JS.date_of(y, day)
 	var m: int = d.m
 	var dt: int = d.dt
@@ -104,10 +104,10 @@ func holidayOf(day: int, y: int):
 	if m == 4 and wd == 1 and dt >= 18 and dt <= 24: return ["Victoria Day", .6]
 	if m == 11 and dt >= 20 and dt <= 31: return ["Holiday break", .82]
 	if (m == 10 and dt >= 25) or (m == 11 and dt < 20):
-		return ["Holiday shopping", 1.08] if (wd == 6 or wd == 0) else null
+		return ["Holiday shopping", 1.08] if (wd == 6 or wd == 0) else []
 	if ((m >= 5 and m <= 7) or (m == 4 and dt > 20)) and (wd == 5 or wd == 0):
 		return ["Cottage traffic", 1.0]
-	return null
+	return []
 
 
 ## Day of year (0-based) for month mo (0-11), date dt.

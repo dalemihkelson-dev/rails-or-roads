@@ -108,9 +108,9 @@ func ridersOn(l: Dictionary, net: Dictionary, m: Dictionary) -> int:
 
 
 ## Rider forecast for a draft line: riders/day, new transit trips, zones served, share change per zone.
-func forecastLine(type: String, pts: Array):
+func forecastLine(type: String, pts: Array) -> Dictionary:
 	if not st.get("last") or pts.size() < 2:
-		return null
+		return {}
 	var t: Dictionary = LKIND[type]
 	var m0 = travel(network())
 	var zs = []
