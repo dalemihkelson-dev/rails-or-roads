@@ -12,10 +12,11 @@ kenney() {  # kenney <asset page slug> <dir>
   local html
   html=$(curl -sSL -A "$UA" -w "\nHTTP %{http_code}" "$page")
   # the download button opens a small "consider a donation" box with the real link in it
-  url=$(echo "$html" | grep -A60 -iE "id=.inline-download" | grep -oE "href=['\"][^'\"]+['\"]" | sed -E "s/^href=['\"]//; s/['\"]$//" | grep -viE "donate|itch|patreon|#" | head -1)
+  url=$(echo "$html" | grep -A60 -iE "id=.inline-download" | grep -oE "href=['\"][^'\"]+['\"]" | sed -E "s/^href=['\"]//; s/['\"]$//" | grep -iE "\.zip|/download" | head -1)
   [ -n "$url" ] && [ "${url:0:1}" = "/" ] && url="https://kenney.nl$url"
   if [ -z "$url" ]; then echo "ASSET MISS kenney $1 $(echo "$html" | grep -A60 -iE "id=.inline-download" | grep -oE "href=['\"][^'\"]+" | tr '\n' ' ')"; return; fi
   echo "ASSET URL kenney $1 $url"
+  [ "$1" = car-kit ] && echo "ASSET LINKS $(echo "$html" | grep -A60 -iE "id=.inline-download" | grep -oE "href=['\"][^'\"]+" | tr '\n' ' ')"
   curl -fsSL -A "$UA" -o "/tmp/fa/$1.zip" "$url" || { echo "ASSET MISS kenney $1 download"; return; }
   mkdir -p "$OUT/$2"
   unzip -q -o "/tmp/fa/$1.zip" -d "/tmp/fa/$1"

@@ -84,8 +84,8 @@ const WATER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform float night = 0.0;
-uniform vec3 deep = vec3(0.06, 0.2, 0.33);
-uniform vec3 shallow = vec3(0.2, 0.42, 0.55);
+uniform vec3 deep : source_color = vec3(0.06, 0.2, 0.33);
+uniform vec3 shallow : source_color = vec3(0.2, 0.42, 0.55);
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -135,8 +135,8 @@ void fragment() {
 const GROUND := """
 shader_type spatial;
 uniform float night = 0.0;
-uniform vec3 base_col = vec3(0.49, 0.57, 0.39);
-uniform vec3 town_col = vec3(0.62, 0.61, 0.57);
+uniform vec3 base_col : source_color = vec3(0.49, 0.57, 0.39);
+uniform vec3 town_col : source_color = vec3(0.62, 0.61, 0.57);
 uniform float snow = 0.0;
 uniform float has_tex = 0.0;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
