@@ -99,6 +99,7 @@ func _build_layout() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 0)
 	add_child(root)
+	layout_root = root
 	root.add_child(_top_bar())
 	var kp = PanelContainer.new()
 	var ks = StyleBoxFlat.new()
@@ -600,9 +601,26 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _modal_open():
 			return
 		match e.keycode:
+			KEY_P:
+				_photo_mode(not photo)
+			KEY_BRACKETLEFT:
+				if photo:
+					city3d.tod0 = fposmod(city3d.tod0 - .5, 24.0)
+			KEY_BRACKETRIGHT:
+				if photo:
+					city3d.tod0 = fposmod(city3d.tod0 + .5, 24.0)
+			KEY_T:
+				if photo:
+					city3d.tilt_shift = not city3d.tilt_shift
+					city3d._tilt_shift()
+			KEY_F12:
+				_save_screenshot()
 			KEY_Z:
 				if e.ctrl_pressed:
-					_undo()
+					if draft_line != null:
+						_draw_undo()
+					else:
+						_undo()
 			KEY_SPACE:
 				set_speed(0 if speed > 0 else last_speed)
 			KEY_N:
@@ -619,9 +637,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_ESCAPE:
 				if draft_line != null:
 					_draw_cancel()
-			KEY_Z:
-				if draft_line != null and e.ctrl_pressed:
-					_draw_undo()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 				var i: int = e.keycode - KEY_1
 				metric_btn.select(i)
@@ -1549,6 +1564,56 @@ func _undo_ui() -> void:
 	undo_btn.text = "↶ Undo" if undo_stack.is_empty() else "↶ Undo: %s" % String(undo_stack[-1].label).left(24)
 
 
+# ---------------------------------------------------------------- photo mode
+## P hides the interface so the city fills the screen. [ and ] move the sun,
+## T toggles the miniature blur, F12 saves a picture.
+var photo = false
+var layout_root: Control
+var photo_hidden = []
+var photo_hint: Label
+
+
+func _photo_mode(on: bool) -> void:
+	if on == photo:
+		return
+	if on and not city3d.visible:
+		await _toggle_3d()
+	photo = on
+	if on:
+		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs]
+		for c in mapwrap.get_children():
+			if c != city3d and c != map and c is Control and c.visible:
+				photo_hidden.append(c)
+		for c in photo_hidden:
+			c.visible = false
+		city3d.daynight = true
+		photo_hint = UI.label("📷 Photo mode · drag and scroll to frame · [ ] time of day · T blur · F12 save · P to leave", 13, Color(1, 1, 1, .75))
+		photo_hint.position = Vector2(14, 10)
+		mapwrap.add_child(photo_hint)
+		var tw = create_tween()
+		tw.tween_interval(4.0)
+		tw.tween_property(photo_hint, "modulate:a", 0.0, 1.0)
+	else:
+		for c in photo_hidden:
+			if is_instance_valid(c):
+				c.visible = true
+		photo_hidden = []
+		if photo_hint and is_instance_valid(photo_hint):
+			photo_hint.queue_free()
+		city3d.daynight = _settings().daynight
+
+
+func _save_screenshot() -> void:
+	if OS.has_feature("web"):
+		_toast("Use your browser's screenshot tool to save a picture.")
+		return
+	var img = get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var name = "user://screenshots/rails-or-roads-%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
+	img.save_png(name)
+	_toast("📷 Saved %s" % ProjectSettings.globalize_path(name))
+
+
 func _seen_welcome() -> void:
 	var f = FileAccess.open("user://seen-welcome", FileAccess.WRITE)
 	if f:
@@ -2214,6 +2279,11 @@ func _apply_settings() -> void:
 	Audio.set_volume("Music", s.music)
 	Audio.set_volume("Effects", s.effects)
 	get_tree().root.content_scale_factor = float(s.ui_scale)
+	if OS.has_feature("web") and not _prefs().get("settings", {}).has("ui_scale"):
+		# in a browser tab, shrink the interface to fit until the player picks a size
+		var w = float(DisplayServer.window_get_size().x)
+		if w > 100:
+			get_tree().root.content_scale_factor = clampf(w / 1650.0, 0.66, 1.0)
 	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
 		return
 	if s.fullscreen:

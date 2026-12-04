@@ -279,6 +279,14 @@ func _apply_daylight() -> void:
 	env.fog_light_color = hor
 	for m in night_mats:
 		m.set_shader_parameter("night", night)
+	# fewer lit windows after 11 PM, back up from 5 AM
+	var late = 0.0
+	if h > 22.5:
+		late = clampf(h - 22.5, 0.0, 1.0)
+	elif h < 6.0:
+		late = clampf(6.0 - h, 0.0, 1.0)
+	if bld_mat:
+		bld_mat.set_shader_parameter("late", late)
 
 
 ## A miniature-city look up close: soft blur in front of and behind what you're looking at.
@@ -312,6 +320,10 @@ func set_quality(q: int) -> void:
 		return
 	env.ssao_enabled = q >= 1
 	env.ssil_enabled = q >= 2
+	env.ssr_enabled = q >= 2
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.1
+	env.ssr_fade_out = 2.0
 	env.ssil_radius = 1.2
 	env.ssil_intensity = 0.8
 	env.glow_enabled = q >= 1
@@ -671,8 +683,8 @@ func _trees() -> void:
 	tm.append_from(am, 0, Transform3D(Basis().scaled(Vector3(.7, .7, .7)), Vector3(.012, .078, .006)))
 	tm.generate_normals()
 	var tree_mesh = tm.commit()
-	var m = _mat(Color.WHITE, true)
-	m.roughness = 1.0
+	var m = _shader_mat(Shaders.TREE)
+	tree_mat = m
 	# chunk the trees into a grid so each chunk can be culled on its own
 	var chunks = {}
 	for p in spots:
@@ -705,6 +717,17 @@ func _trees() -> void:
 
 
 var tree_nodes = []
+var tree_mat: ShaderMaterial
+
+
+## Ontario seasons from the calendar: snow that stays from December to March,
+## fall colours in October, bare trees until May. 0..1 each.
+func season() -> Dictionary:
+	var d = float(sim.st.clock.day) if sim and sim.st.has("clock") else 190.0
+	var cover = maxf(smoothstep(338.0, 356.0, d), 1.0 - smoothstep(62.0, 84.0, d))
+	var autumn = smoothstep(262.0, 284.0, d) * (1.0 - smoothstep(300.0, 316.0, d))
+	var bare = maxf(smoothstep(300.0, 318.0, d), 1.0 - smoothstep(110.0, 135.0, d))
+	return {"cover": cover, "autumn": autumn, "bare": bare}
 
 
 # ---------------------------------------------------------------- simulation layers
@@ -1473,8 +1496,15 @@ func _update_weather(delta: float) -> void:
 	# light haze that thins as you zoom out, so the whole region stays readable
 	var haze = 0.12 / (dist * 1.3 + 80.0)
 	env.fog_density = lerpf(env.fog_density, haze + w_on * 0.004, minf(1.0, delta * 2.0))
-	ground_snow = lerpf(ground_snow, snow * .85, delta * .3)
+	var sea = season()
+	ground_snow = lerpf(ground_snow, maxf(snow * .85, sea.cover * .75), delta * .3)
 	ground_mat.set_shader_parameter("snow", ground_snow)
+	bld_mat.set_shader_parameter("snow", ground_snow)
+	road_mat.set_shader_parameter("snow", ground_snow * .8)
+	if tree_mat:
+		tree_mat.set_shader_parameter("autumn", sea.autumn)
+		tree_mat.set_shader_parameter("bare", sea.bare)
+		tree_mat.set_shader_parameter("snow", ground_snow)
 	if wx.emitting:
 		var sz = clampf(dist, 1.0, 120.0)
 		wx.position = target + Vector3(0, sz * .9, 0)

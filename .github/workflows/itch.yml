@@ -1,0 +1,56 @@
+name: itch.io upload
+
+# Runs ONLY when started by hand (Actions tab > itch.io upload > Run workflow).
+# Never runs on a push. Needs, in the repo settings:
+#   Secrets: BUTLER_API_KEY  (itch.io > Settings > API keys)
+#   Variables: ITCH_TARGET   (for example  yourname/rails-or-roads-gta)
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to upload (latest = the newest build of main)"
+        default: latest
+        required: true
+      web:
+        description: "Upload the browser version"
+        type: boolean
+        default: true
+      windows:
+        description: "Upload the Windows download"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check settings
+        env:
+          KEY: ${{ secrets.BUTLER_API_KEY }}
+          TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          [ -n "$KEY" ] || { echo "Add the BUTLER_API_KEY secret first."; exit 1; }
+          [ -n "$TARGET" ] || { echo "Add the ITCH_TARGET variable first (yourname/game-page)."; exit 1; }
+
+      - name: Download the builds from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p 'RailsOrRoads-*.zip'
+          ls -la
+
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler && ./butler/butler -V
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if [ "${{ inputs.web }}" = true ]; then ./butler/butler push RailsOrRoads-web.zip "$TARGET:html5" --userversion "${{ inputs.release }}"; fi
+          if [ "${{ inputs.windows }}" = true ]; then ./butler/butler push RailsOrRoads-windows.zip "$TARGET:windows" --userversion "${{ inputs.release }}"; fi

@@ -65,4 +65,5 @@ polyhaven_tex asphalt_02 asphalt
 mkdir -p "$OUT/font"
 curl -fsSL -A "$UA" -o "$OUT/font/Inter.ttf" "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && echo "ASSET OK font Inter" || echo "ASSET MISS font Inter"
 curl -fsSL -A "$UA" -o "$OUT/font/OFL.txt" "https://github.com/google/fonts/raw/main/ofl/inter/OFL.txt" || true
+curl -fsSL -A "$UA" -o "$OUT/font/NotoColorEmoji.ttf" "https://github.com/google/fonts/raw/main/ofl/notocoloremoji/NotoColorEmoji-Regular.ttf" && echo "ASSET OK font Noto Color Emoji" || echo "ASSET MISS font Noto Color Emoji"
 du -sh "$OUT"/* 2>/dev/null

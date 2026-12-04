@@ -9,6 +9,8 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float night = 0.0;
 uniform float floor_h = 0.03;
+uniform float snow = 0.0;
+uniform float late = 0.0;
 uniform float bay_w = 0.028;
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -42,15 +44,20 @@ void fragment() {
 		ALBEDO = mix(base, glass, cover * 0.85) * ao;
 		ROUGHNESS = mix(0.85, 0.1, cover);
 		METALLIC = cover * 0.3;
-		float lit = (shop ? step(0.25, r) : step(0.42, r)) * win;
+		float lit = (shop ? step(mix(0.25, 0.85, late), r) : step(mix(0.42, 0.8, late), r)) * win;
 		lit = mix(0.2, lit, aa) * night;
 		vec3 warm = shop ? vec3(1.0, 0.86, 0.62) : mix(vec3(1.0, 0.76, 0.42), vec3(0.72, 0.84, 1.0), step(0.85, r));
 		EMISSION = warm * lit * (shop ? 3.0 : 2.4);
 	} else if (wnrm.y > 0.5) {
 		// roofs: gravel, darker edges, a few rooftop lights at night
-		ALBEDO = base;
+		ALBEDO = mix(base, vec3(0.88, 0.9, 0.94), snow * 0.92);
 		ROUGHNESS = 0.95;
 		EMISSION = vec3(1.0, 0.3, 0.2) * night * step(0.995, h21(floor(wpos.xz * 30.0))) * 4.0;
+		// blinking red aircraft lights on the tallest towers
+		if (wpos.y > 0.9) {
+			float spot = step(0.985, h21(floor(wpos.xz * 45.0)));
+			EMISSION += vec3(1.0, 0.05, 0.02) * spot * step(0.55, sin(TIME * 2.6 + wpos.x * 3.0)) * (0.4 + night * 6.0);
+		}
 	}
 }
 """
@@ -61,6 +68,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float night = 0.0;
 uniform float has_tex = 0.0;
+uniform float snow = 0.0;
 uniform sampler2D asphalt : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -70,8 +78,10 @@ void fragment() {
 		vec3 t = texture(asphalt, wpos.xz * 2.2).rgb;
 		base *= mix(vec3(1.0), t / max(dot(t, vec3(0.333)), 0.05), 0.55);
 	}
+	// winter: salt-stained, slushy, a little wet
+	base = mix(base, base * vec3(1.05, 1.03, 1.0) + vec3(0.06), snow * 0.6);
 	ALBEDO = mix(base, base * 0.45, night * 0.6);
-	ROUGHNESS = 0.9;
+	ROUGHNESS = mix(0.9, 0.55, snow);
 	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * 0.55;
 }
 """
@@ -112,9 +122,9 @@ void fragment() {
 	// our own soft sky tint at grazing angles instead of a bright mirror of the sky
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	ALBEDO = mix(ALBEDO, vec3(0.32, 0.45, 0.55) * (1.0 - night * 0.8), fres * 0.35);
-	ROUGHNESS = 0.45;
+	ROUGHNESS = 0.22;
 	METALLIC = 0.0;
-	SPECULAR = 0.12;
+	SPECULAR = 0.2;
 }
 """
 
@@ -203,5 +213,44 @@ void sky() {
 	float s = step(0.9975, hash(g)) * night * smoothstep(0.02, 0.25, y);
 	c += vec3(s) * (0.6 + 0.4 * sin(TIME * 2.0 + hash(g + 3.0) * 30.0));
 	COLOR = c;
+}
+"""
+
+
+## Trees: green in summer, fall colours in October, bare with snow in winter.
+const TREE := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float autumn = 0.0;
+uniform float bare = 0.0;
+uniform float snow = 0.0;
+varying float trunk;
+varying float seed;
+varying vec3 nrm;
+void vertex() {
+	trunk = VERTEX.y < 0.028 ? 1.0 : 0.0;
+	seed = fract(sin(float(INSTANCE_ID) * 12.9898) * 43758.5453);
+	// bare trees: the crown shrinks to a thin, twiggy shape
+	if (trunk < 0.5) {
+		VERTEX.xz *= mix(1.0, 0.55, bare);
+		VERTEX.y = mix(VERTEX.y, 0.03 + (VERTEX.y - 0.03) * 0.85, bare);
+	}
+	nrm = NORMAL;
+}
+void fragment() {
+	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	if (trunk > 0.5) {
+		ALBEDO = vec3(0.12, 0.08, 0.05);
+	} else {
+		vec3 fall = mix(vec3(0.75, 0.22, 0.05), vec3(0.95, 0.62, 0.08), seed);
+		fall = mix(fall, vec3(0.55, 0.06, 0.04), step(0.8, seed));
+		vec3 evergreen = vec3(0.05, 0.16, 0.07);
+		bool conifer = seed < 0.18;
+		vec3 leaf = conifer ? evergreen : mix(c, fall, autumn);
+		vec3 twigs = vec3(0.16, 0.12, 0.10);
+		ALBEDO = conifer ? leaf : mix(leaf, twigs, bare);
+		ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.95), snow * smoothstep(0.2, 0.8, nrm.y) * 0.85);
+	}
+	ROUGHNESS = 0.95;
 }
 """

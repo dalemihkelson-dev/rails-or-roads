@@ -28,6 +28,16 @@ static func make_theme() -> Theme:
 			fv.base_font = f
 			fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 460}
 			t.default_font = fv
+			ThemeDB.fallback_font = fv
+	# emoji (Noto Color Emoji, SIL Open Font Licence): browsers and some PCs have none built in
+	if ResourceLoader.exists("res://assets/ext/font/NotoColorEmoji.ttf"):
+		var em = load("res://assets/ext/font/NotoColorEmoji.ttf")
+		if em is FontFile:
+			var base = t.default_font if t.default_font else ThemeDB.fallback_font
+			if base is FontVariation:
+				base.fallbacks = [em]
+			elif base is FontFile:
+				base.fallbacks = base.fallbacks + [em]
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = PANEL
 	t.set_stylebox("panel", "PanelContainer", panel)

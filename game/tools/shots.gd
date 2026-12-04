@@ -74,6 +74,19 @@ func _run() -> void:
 	await _wait(40)
 	await _shot(m, "7_snow")
 	c.set_weather("clear", 1)
+	# seasons: a residential street in October, then in January
+	m.sim.st.clock.day = 290
+	c.ground_snow = 0.0
+	_place(m, -79.335, 43.678, 4, 20, 35, 14.0)
+	await _wait(20)
+	await _shot(m, "7b_autumn")
+	m.sim.st.clock.day = 20
+	_place(m, -79.335, 43.678, 4, 20, 35, 14.0)
+	await _wait(20)
+	c.ground_snow = 0.7
+	await _wait(5)
+	await _shot(m, "7c_winter")
+	m.sim.st.clock.day = 190
 	c.ground_snow = 0.0
 	# a summer morning rush hour, with everybody out and about
 	m.sim.st.clock.day = 190
