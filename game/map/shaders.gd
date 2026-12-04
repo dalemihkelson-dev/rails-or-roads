@@ -96,9 +96,12 @@ void fragment() {
 	NORMAL_MAP = normalize(vec3(0.5 + a * 0.07, 0.5 + b * 0.07, 1.0));
 	vec3 col = mix(shallow, deep, 0.6);
 	ALBEDO = mix(col, col * 0.25, night * 0.8);
-	ROUGHNESS = 0.16;
+	// our own soft sky tint at grazing angles instead of a bright mirror of the sky
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	ALBEDO = mix(ALBEDO, vec3(0.32, 0.45, 0.55) * (1.0 - night * 0.8), fres * 0.35);
+	ROUGHNESS = 0.45;
 	METALLIC = 0.0;
-	SPECULAR = 0.35;
+	SPECULAR = 0.12;
 }
 """
 

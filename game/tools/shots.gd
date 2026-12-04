@@ -55,26 +55,6 @@ func _run() -> void:
 	c.set_weather("clear", 1)
 	c.ground_snow = 0.0
 	c.daynight = false
-	# lighting experiments: which effect washes the picture out?
-	_place(m, -79.398, 43.706, 3, -30, 40, 13.0)
-	await _wait(10)
-	for step in ["base", "noglow", "nofog", "noadj", "noamb", "nossao"]:
-		match step:
-			"noglow": c.env.glow_enabled = false
-			"nofog": c.env.fog_enabled = false
-			"noadj": c.env.adjustment_enabled = false
-			"noamb": c.env.ambient_light_energy = 0.0
-			"nossao": c.env.ssao_enabled = false
-		await _wait(6)
-		await RenderingServer.frame_post_draw
-		var im = root.get_texture().get_image()
-		var vi = c.vp.get_texture().get_image()
-		print("shotdbg ", step, " root ", im.get_pixel(800, 700), " vp ", vi.get_pixel(vi.get_width() / 2, vi.get_height() - 20), " vpfmt ", vi.get_format(), " ambE ", c.env.ambient_light_energy, " sunE ", c.sun.light_energy)
-	await _shot(m, "0_lighting_stripped")
-	c.env.glow_enabled = true
-	c.env.fog_enabled = true
-	c.env.adjustment_enabled = true
-	c.env.ssao_enabled = true
 	_place(m, -79.60, 43.75, 420, -20, 52, 13.0)
 	await _wait(3)
 	print("shotdbg weather ", c.weather, " snow ", c.ground_snow, " fog ", c.env.fog_density, " day ", m.sim.st.clock.day, " mat ", c.ground_mat.get_shader_parameter("snow"), " tex ", c.ground_mat.get_shader_parameter("has_tex"))
