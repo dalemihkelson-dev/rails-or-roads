@@ -580,12 +580,33 @@ func _unhandled_input(e: InputEvent) -> void:
 # ================================================================ render
 func render() -> void:
 	lbl_year.text = str(sim.st.year)
+	_apply_unlocks()
 	if city3d.visible:
 		city3d.refresh()
 	_update_clock()
 	_kpis()
 	_refresh_maps()
 	render_pane()
+
+
+var unlock_seen = {}
+
+
+## Career games open the deeper tabs as you go, with a note when each one appears.
+func _apply_unlocks() -> void:
+	var names = panes.keys()
+	for k in ["players", "trends", "ledger"]:
+		var idx = names.find(k)
+		if idx < 0:
+			continue
+		var open: bool = sim.unlocked(k)
+		var was = unlock_seen.get(k, open)
+		tabs.set_tab_hidden(idx, not open)
+		if open and not was:
+			_toast({"players": "🔓 New: the Players tab. See what the cities, Queen's Park and Ottawa want, and win them over.", "trends": "🔓 New: the Trends tab. Charts of how the region is changing.", "ledger": "🔓 New: the Ledger. Every promise and deal you've made."}[k])
+		unlock_seen[k] = open
+	if tabs.is_tab_hidden(tabs.current_tab):
+		tabs.current_tab = 0
 
 
 func render_pane() -> void:
@@ -1345,6 +1366,22 @@ func _welcome() -> void:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Rails or Roads GTA", 28))
+	if sim.stakes():
+		v.add_child(UI.label("You run transit and roads for the Toronto region, starting in 2026. You have %d years. Every car, bus and person you see is a real resident with a home, a job and a daily routine." % (int(sim.st.horizon) - 2026), 15, UI.INK, true))
+		v.add_child(UI.heading("Your first five minutes", 19))
+		v.add_child(UI.label("1. Draw a busway: pick a few stops along a busy street.\n2. Press Build. Your first line is a pilot, so it opens next year.\n3. Press Next year, cut the ribbon, and ride along with the first people to use it.", 15, UI.INK, true))
+		v.add_child(UI.note("Drag to pan, scroll to zoom. Space pauses. Press Live to watch the city in real time."))
+		var hb = HBoxContainer.new()
+		hb.add_child(UI.button("✏️ Draw my first line", func():
+			_seen_welcome()
+			_close_modal()
+			_first_line()))
+		hb.add_child(UI.button("Just let me play", func():
+			_seen_welcome()
+			_close_modal()))
+		v.add_child(hb)
+		_modal(v, 600)
+		return
 	v.add_child(UI.label("You chair a new GTHA Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, Queen's Park, Ottawa and Metrolinx are run by AI players with their own goals, and projects open late the way they do in Toronto.", 15, UI.INK, true))
 	v.add_child(UI.label("There's no winning. Play 100 years and see what your choices meant for an average household, then try the same seed with a different plan.", 15, UI.INK, true))
 	v.add_child(UI.note("Controls: drag to pan, scroll to zoom, click a circle for details. Space pauses, N plays the next year, keys 1–7 change what the map shows. The game saves automatically every year."))
@@ -1353,6 +1390,22 @@ func _welcome() -> void:
 		f.store_string("1")
 		_close_modal()))
 	_modal(v, 600)
+
+
+func _seen_welcome() -> void:
+	var f = FileAccess.open("user://seen-welcome", FileAccess.WRITE)
+	if f:
+		f.store_string("1")
+
+
+## Start the draw tool on a busway, with a short hint, for the first win.
+func _first_line() -> void:
+	if draft_line == null:
+		_draw_toggle()
+	if draft_line != null:
+		draft_line.type = "brt"
+		_draw_panel()
+	_banner("Click 3 to 6 stops along a busy street, then press Build.")
 
 
 func _new_game_dialog() -> void:
@@ -1413,7 +1466,9 @@ func _new_game_dialog() -> void:
 		_close_modal()
 		_save()
 		set_speed(0)
-		render()))
+		render()
+		if rl.stakes:
+			_welcome()))
 	h.add_child(UI.button("Cancel", _close_modal))
 	v.add_child(h)
 	_modal(v, 600)

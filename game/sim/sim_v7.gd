@@ -242,3 +242,34 @@ func score() -> Dictionary:
 	var money = clampf(1.0 - float(st.debt) / BROKE_DEBT, 0, 1) * 250
 	var votes = clampf((my_appr() - 30.0) / 40.0, 0, 1) * 250
 	return {"total": roundi(riders + commute + money + votes), "riders": roundi(riders), "commute": roundi(commute), "money": roundi(money), "votes": roundi(votes)}
+
+
+# ================================================================ the first five minutes
+## In a career game, the first line you draw is a pilot: paid from a start-up fund
+## and opened the next year, so a new player sees a ribbon cutting and real riders
+## within minutes instead of waiting a decade.
+func addCustomLine(type: String, pts: Array, name: String, color: String, build: bool) -> String:
+	var id = super(type, pts, name, color, build)
+	if stakes() and build and not st.role.get("pilot") and st.proj[id].status == "building":
+		var s: Dictionary = st.proj[id]
+		s["true"] = float(PI[id].cost)
+		s.spent = s["true"]
+		s.extra = 0
+		PI[id].yrs = 1
+		PI[id].risk = 0.0
+		st.role.pilot = id
+		news("Fast-tracked: %s is a pilot project, paid from the authority's start-up fund. It opens next year." % PI[id].name)
+	return id
+
+
+## Which parts of the game are open yet. Career games start simple and open up.
+func unlocked(what: String) -> bool:
+	if not stakes():
+		return true
+	var pilot_open = st.role.get("pilot") and st.proj.has(st.role.pilot) and st.proj[st.role.pilot].status == "open"
+	var yrs: int = int(st.year) - 2026
+	match what:
+		"players": return pilot_open or yrs >= 2
+		"trends": return pilot_open or yrs >= 2
+		"ledger": return yrs >= 3
+	return true
