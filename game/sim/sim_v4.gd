@@ -117,12 +117,19 @@ func _doy(y: int, mo: int, dt: int) -> int:
 	return int(round((b - a) / 86400.0))
 
 
-## The browser applies the holiday of the *current clock day* (always Jan 1 when
-## a year is simulated) to every day of lifeYear. Kept for identical results.
+## Holidays come from the day being simulated (v6.1); days without a number get none.
 func dayFx(day: Dictionary) -> Dictionary:
 	var k = super(day)
-	if st.is_empty() or not st.get("clock"):
+	if st.is_empty():
 		return k
+	var dd = day.get("d")
+	if typeof(dd) != TYPE_INT and typeof(dd) != TYPE_FLOAT:
+		return k
+	var h = holidayOf(int(dd), st.year)
+	if h and h[1] != 1:
+		k = k.duplicate()
+		k.dem = k.dem * h[1]
+	return k
 	var h = holidayOf(int(st.clock.day), st.year)
 	if h and h[1] != 1:
 		k = k.duplicate()

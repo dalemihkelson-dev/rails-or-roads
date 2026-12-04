@@ -2303,7 +2303,8 @@ function holidayOf(day,y){const d=new Date(y,0,1+day),m=d.getMonth(),dt=d.getDat
  if(m===1&&dt===mon(1,3))return['Family Day',.6];if(m===7&&dt===mon(7,1))return['Civic Holiday',.6];if(m===8&&dt===mon(8,1))return['Labour Day',.6];if(m===9&&dt===mon(9,2))return['Thanksgiving',.6];
  if(m===4&&wd===1&&dt>=18&&dt<=24)return['Victoria Day',.6];if(m===11&&dt>=20&&dt<=31)return['Holiday break',.82];if(m===10&&dt>=25||m===11&&dt<20)return wd===6||wd===0?['Holiday shopping',1.08]:null;
  if((m>=5&&m<=7||m===4&&dt>20)&&(wd===5||wd===0))return['Cottage traffic',1];return null}
-{const _d=dayFx;dayFx=function(t){const k=_d(t);try{if(!st||!st.clock)return k;const h=holidayOf(st.clock.day,st.year);if(h&&h[1]!==1){return{...k,dem:k.dem*h[1]}}}catch(e){}return k}}
+{const _td=today;today=function(){const o=_td();if(st&&st.clock)o.d=st.clock.day;return o}}
+{const _d=dayFx;dayFx=function(t){const k=_d(t);try{if(!st||!t||typeof t.d!=='number')return k;const h=holidayOf(t.d,st.year);if(h&&h[1]!==1){return{...k,dem:k.dem*h[1]}}}catch(e){}return k}}
 {const _t=ttiNow;ttiNow=function(i){let v=_t(i);try{const h=holidayOf(st.clock.day,st.year);const hr=st.clock.hour;if(h&&h[0]==='Cottage traffic'&&['ba','rh','va'].includes(ZD[i].id)){const d=new Date(st.year,0,1+st.clock.day).getDay();if((d===5&&hr>=13&&hr<=21)||(d===0&&hr>=12&&hr<=20))v+=st.proj.r_400&&st.proj.r_400.status==='open'?.35:.6}}catch(e){}return v}}
 {const _tk=tickerUI;tickerUI=function(){_tk();try{const h=holidayOf(st.clock.day,st.year);const el=$('#ticker');if(h&&el&&!el.innerHTML.includes(h[0]))el.insertAdjacentHTML('beforeend',`<br><b>${esc(h[0])}</b>${h[0]==='Cottage traffic'?': Highway 400 north is jammed':''}`)}catch(e){}}}
 // --- yearly ---
