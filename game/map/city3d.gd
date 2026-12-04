@@ -746,9 +746,7 @@ func _set_trains(list: Array) -> void:
 	train_mm.transform_format = MultiMesh.TRANSFORM_3D
 	train_mm.use_colors = true
 	train_mm.use_custom_data = true
-	var bm = BoxMesh.new()
-	bm.size = Vector3(.09, .07, .16)
-	train_mm.mesh = bm
+	train_mm.mesh = VehicleMeshes.train_car()
 	train_mm.instance_count = total
 	var k = 0
 	for t in trains:
@@ -756,7 +754,7 @@ func _set_trains(list: Array) -> void:
 		for j in int(t.cars):
 			var body: Color = Color(0.92, 0.93, 0.94).lerp(t.col, 0.35 if j % 2 == 0 else 0.25)
 			train_mm.set_instance_color(k, body)
-			train_mm.set_instance_custom_data(k, Color(1.0, 0.9, 0.7, 1) if j == 0 else Color(0.9, 0.85, 0.6, 1) * 0.6)
+			train_mm.set_instance_custom_data(k, Color(1.0, 0.9, 0.7, 0.6) if j == 0 else Color(0, 0, 0, 0))
 			k += 1
 	train_mmi = MultiMeshInstance3D.new()
 	train_mmi.multimesh = train_mm

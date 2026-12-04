@@ -105,6 +105,7 @@ void fragment() {
 ## Cars and trains: body colour by day, head- and tail-lights (custom data) at night.
 const VEHICLE := """
 shader_type spatial;
+render_mode cull_disabled;
 uniform float night = 0.0;
 varying vec4 glow;
 void vertex() { glow = INSTANCE_CUSTOM; }
@@ -112,7 +113,20 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.35;
 	METALLIC = 0.3;
-	EMISSION = glow.rgb * (0.15 + night * 3.0);
+	// UV2.x marks lamps on the built models: 1 headlight, 2 tail light, 3 lit window
+	float lamp = UV2.x;
+	vec3 e = glow.rgb * (0.15 + night * 3.0) * glow.a;
+	if (lamp > 0.5 && lamp < 1.5) {
+		e = vec3(1.0, 0.93, 0.78) * (0.3 + night * 5.0);
+	} else if (lamp > 1.5 && lamp < 2.5) {
+		e = vec3(1.0, 0.1, 0.06) * (0.3 + night * 3.5);
+	} else if (lamp > 2.5) {
+		e = vec3(1.0, 0.85, 0.55) * night * 1.6;
+		ALBEDO = mix(ALBEDO, vec3(1.0, 0.85, 0.55), night * 0.5);
+		ROUGHNESS = 0.08;
+		METALLIC = 0.0;
+	}
+	EMISSION = e;
 }
 """
 

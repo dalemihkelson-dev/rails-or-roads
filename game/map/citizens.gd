@@ -331,15 +331,9 @@ func _make_meshes() -> void:
 	pm.radial_segments = 6
 	pm.rings = 2
 	person_mm = _mm(pm)
-	var cm = BoxMesh.new()
-	cm.size = Vector3(.026, .02, .05)
-	car_mm = _mm(cm)
-	var bm = PrismMesh.new()
-	bm.size = Vector3(.05, .03, .12)
-	boat_mm = _mm(bm)
-	var um = BoxMesh.new()
-	um.size = Vector3(.032, .034, .1)
-	bus_mm = _mm(um)
+	car_mm = _mm(VehicleMeshes.car())
+	boat_mm = _mm(VehicleMeshes.boat())
+	bus_mm = _mm(VehicleMeshes.bus())
 
 
 func _mm(mesh: Mesh) -> MultiMesh:
@@ -459,9 +453,9 @@ func populate(n: int) -> void:
 		person_mm.set_instance_color(i, shirt)
 		person_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		car_mm.set_instance_color(i, p.col if p.role != "driver" else Color("#f3f3f3"))
-		car_mm.set_instance_custom_data(i, Color(1.0, 0.92, 0.75, 1))
-		boat_mm.set_instance_color(i, Color(0.97, 0.97, 0.98))
-		boat_mm.set_instance_custom_data(i, Color(1, .95, .8, 1))
+		car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+		boat_mm.set_instance_color(i, [Color("#1f4f8f"), Color("#b3262b"), Color("#2b8a3e"), Color("#222831"), Color("#c9a227")][i % 5])
+		boat_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		person_mm.set_instance_transform(i, HIDDEN)
 		_park_car(i)
 		_moor_boat(i)
@@ -474,7 +468,7 @@ func populate(n: int) -> void:
 	for r in routes:
 		for j in int(r.n):
 			bus_mm.set_instance_color(k2, [Color("#d92b2b"), Color("#2b8a3e"), Color("#1d5fb8"), Color("#f0b429")][rng.randi() % 4])
-			bus_mm.set_instance_custom_data(k2, Color(1, .95, .8, 1))
+			bus_mm.set_instance_custom_data(k2, Color(0, 0, 0, 0))
 			k2 += 1
 	day_n = -1
 
@@ -612,7 +606,7 @@ func _trip(i: int, a: int, b: int, kind: String) -> Array:
 	if car_here:
 		var tti: float = sim.st.tti[p.hz]
 		var kmh = (70.0 if d > 40 else 42.0) / pow(maxf(1.0, tti), 1.6)
-		var car_leg = _leg("van" if p.role == "driver" else "car", path(a, b), kmh, .07)
+		var car_leg = _leg("van" if p.role == "driver" else "car", path(a, b), kmh, .048)
 		# walk from where the car is parked
 		return [car_leg]
 	var t2 = _transit_legs(a, b)
@@ -691,13 +685,13 @@ func _boat_legs(m: Dictionary) -> Array:
 			pts.append(_at(route, cum, lerpf(s0, s1, float(k) / n))[0])
 		var back = pts.duplicate()
 		back.reverse()
-		var l1 = _leg("boat", pts, 14.0, .03)
+		var l1 = _leg("boat", pts, 14.0, .012)
 		l1.ww = [s0, s1]
-		var l2 = _leg("boat", back, 14.0, .03)
+		var l2 = _leg("boat", back, 14.0, .012)
 		l2.ww = [s1, s0]
 		out = [l1, l2]
 	else:
-		out = [_leg("boat", m.loop, 18.0, .03)]
+		out = [_leg("boat", m.loop, 18.0, .012)]
 	return out
 
 
@@ -859,7 +853,7 @@ func _park_car(i: int) -> void:
 		car_mm.set_instance_transform(i, HIDDEN)
 		return
 	var c: Vector2 = p.car_at
-	car_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .065, c.y)))
+	car_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .046, c.y)))
 
 
 func _moor_boat(i: int) -> void:
@@ -869,7 +863,7 @@ func _moor_boat(i: int) -> void:
 		return
 	var m = marinas[p.marina]
 	var off = Vector2(float(i % 5) * .07, float(i % 3) * .1)
-	boat_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(m.p.x + off.x, .03, m.p.y + off.y)))
+	boat_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(m.p.x + off.x, .012, m.p.y + off.y)))
 
 
 func _update_buses() -> void:
@@ -882,7 +876,7 @@ func _update_buses() -> void:
 			var d: Vector2 = at[1] * sd[1]
 			var bs = Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP) if d.length() > .1 else Basis()
 			var side = Vector3(-d.y, 0, d.x) * .035
-			bus_mm.set_instance_transform(k2, Transform3D(bs, Vector3(at[0].x, .075, at[0].y) + side))
+			bus_mm.set_instance_transform(k2, Transform3D(bs, Vector3(at[0].x, .048, at[0].y) + side))
 			k2 += 1
 
 

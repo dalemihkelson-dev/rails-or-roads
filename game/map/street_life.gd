@@ -58,8 +58,7 @@ func setup(c: Node) -> void:
 	pmi.material_override = city.veh_mat
 	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pmi)
-	var cb = BoxMesh.new()
-	cb.size = Vector3(.014, .011, .032)
+	var cb = VehicleMeshes.car(.016, .032, .013)
 	car_mm = MultiMesh.new()
 	car_mm.transform_format = MultiMesh.TRANSFORM_3D
 	car_mm.use_colors = true
@@ -140,7 +139,7 @@ func _populate(c: Vector2) -> void:
 						pois.append(poi)
 					s += rng.randf_range(.12, .3)
 		if not m.get("art"):
-			drive.append(_sidewalk(m.pts, 0.0, .056))
+			drive.append(_sidewalk(m.pts, 0.0, .042))
 	var tod: float = city.tod
 	var busy = clampf(1.0 - absf(tod - 14.0) / 11.0, 0.15, 1.0)
 	var np = mini(MAX_PEOPLE, int(walks.size() * 9 * busy))

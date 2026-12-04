@@ -86,6 +86,18 @@ func _run() -> void:
 	c.daynight = true
 	c.clock_mul = 1.0
 	await _shot(m, "10_rush_hour")
+	c.t_dist = 1.4
+	c.dist = 1.4
+	c.pitch = deg_to_rad(28)
+	await _shot(m, "10b_traffic_close")
+	c.daynight = false
+	c.tod = 21.5
+	c._apply_daylight()
+	await _shot(m, "10c_traffic_night")
+	c.tod = 8.0
+	c._apply_daylight()
+	c.daynight = true
+	c.tod0 = c.tod - c.ct * 24.0 / c.DAY_SECONDS
 	c.follow_random_citizen()
 	c.t_dist = 2.5
 	c.dist = 2.5
