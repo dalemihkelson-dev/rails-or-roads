@@ -439,12 +439,12 @@ func _process(delta: float) -> void:
 			person_t = .5
 			_update_city_clock()
 			_place_intro_tick(.5)
-	_feedback_tick(delta)
 			if person_i >= 0 and city3d.follow_p == person_i:
 				person_lbl.text = city3d.citizens.describe(person_i)
 			elif person_card.visible:
 				person_card.visible = false
 				person_i = -1
+	_feedback_tick(delta)
 	if debounce > 0:
 		debounce -= delta
 		if debounce <= 0:
