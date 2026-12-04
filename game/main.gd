@@ -3,6 +3,11 @@ extends Control
 
 const MapView := preload("res://map/map_view.gd")
 const Chart := preload("res://ui/chart.gd")
+const City3D := preload("res://map/city3d.gd")
+const Audio := preload("res://ui/audio.gd")
+const SAVES_DIR := "user://saves"
+const ROLLBACK_DIR := "user://autosaves"
+const KEEP_ROLLBACK := 15
 const SAVE_PATH := "user://autosave.json"
 const RUNS_PATH := "user://runs.json"
 
@@ -40,6 +45,9 @@ var sel_zone := -1
 var debounce := 0.0
 var loading: Label
 var mapwrap: Control
+var city3d: SubViewportContainer
+var ride_btn: Button
+var audio: Node
 var draw = null            # draft line: {type, pts, names, name, color, fc}
 var draw_panel: PanelContainer
 var draw_btn: Button
@@ -48,6 +56,9 @@ const PREFS_PATH := "user://prefs.json"
 
 func _ready() -> void:
 	theme = UI.make_theme()
+	audio = Audio.new()
+	add_child(audio)
+	_apply_settings()
 	var bg := ColorRect.new()
 	bg.color = UI.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -101,6 +112,11 @@ func _build_layout() -> void:
 	map.zone_hovered.connect(_on_hover)
 	map.zone_clicked.connect(_on_zone_click)
 	map.map_clicked.connect(_on_map_click)
+	city3d = City3D.new()
+	city3d.set_anchors_preset(Control.PRESET_FULL_RECT)
+	city3d.visible = false
+	mapwrap.add_child(city3d)
+	city3d.train_followed.connect(_on_ride)
 	mapwrap.add_child(_map_tools())
 	banner = UI.label("", 16, UI.HEAD_INK)
 	var bs := StyleBoxFlat.new()
@@ -199,8 +215,13 @@ func _top_bar() -> Control:
 	var pm := menu.get_popup()
 	pm.add_item("New game…", 0)
 	pm.add_item("Save now", 1)
+	pm.add_item("Save as…", 5)
+	pm.add_item("Load or go back in time…", 6)
+	pm.add_separator()
 	pm.add_item("End-of-game summary", 2)
+	pm.add_item("Settings…", 7)
 	pm.add_item("Help", 3)
+	pm.add_separator()
 	pm.add_item("Quit", 4)
 	pm.id_pressed.connect(_menu)
 	h.add_child(menu)
@@ -235,9 +256,17 @@ func _map_tools() -> Control:
 	h.add_child(draw_btn)
 	h.add_child(UI.button("+", func(): map.zoom_by(1.5)))
 	h.add_child(UI.button("−", func(): map.zoom_by(1 / 1.5)))
-	h.add_child(UI.button("Region", func(): map.fit_region()))
-	h.add_child(UI.button("Toronto", func(): map.fly_to(map.world.P(-79.385, 43.66), 40)))
-	h.add_child(UI.button("Barrie", func(): map.fly_to(map.world.P(-79.69, 44.36), 30)))
+	h.add_child(UI.button("Region", func(): _goto(-79.6, 43.75, 0, 520)))
+	h.add_child(UI.button("Toronto", func(): _goto(-79.385, 43.65, 40, 22)))
+	h.add_child(UI.button("Barrie", func(): _goto(-79.69, 44.38, 30, 30)))
+	var b3 := UI.button("🏙️ 3D", _toggle_3d)
+	b3.toggle_mode = true
+	b3.tooltip_text = "3D city view: drag to move, right-drag to turn, wheel to zoom, Q/E to rotate"
+	h.add_child(b3)
+	ride_btn = UI.button("🚆 Ride a train", func(): city3d.follow_next())
+	ride_btn.tooltip_text = "Follow a train in 3D (or click one)"
+	ride_btn.visible = false
+	h.add_child(ride_btn)
 	return p
 
 
@@ -298,10 +327,19 @@ func _do_step(last: bool) -> bool:
 	sim.step()
 	stepping = false
 	_save()
+	if _settings().get("rollback", true):
+		_rollback_save()
+	if last:
+		audio.play("tick")
+	for id in sim.st.get("justOpened", []):
+		if sim.PI.has(id) and sim.PI[id].get("line"):
+			audio.play("fanfare")
+			break
 	var go_on := true
 	var v5 = sim.st.get("v5")
 	if v5 and v5.ev:
 		set_speed(0)
+		audio.play("bell")
 		_event_dialog()
 		go_on = false
 	elif sim.st.alert and sim.st.autoPause and speed > 0:
@@ -325,6 +363,38 @@ func _save() -> void:
 	sim.save_to(SAVE_PATH)
 
 
+## Keeps a copy of each year so you can go back in time.
+func _rollback_save() -> void:
+	DirAccess.make_dir_recursive_absolute(ROLLBACK_DIR)
+	var y: int = sim.st.year
+	var files := _rollback_files()
+	for f in files:
+		if f.y >= y:
+			DirAccess.remove_absolute(f.path)
+	sim.save_to("%s/y%d.json" % [ROLLBACK_DIR, y])
+	files = _rollback_files()
+	while files.size() > KEEP_ROLLBACK:
+		DirAccess.remove_absolute(files[0].path)
+		files.remove_at(0)
+
+
+func _rollback_files() -> Array:
+	var out := []
+	var d := DirAccess.open(ROLLBACK_DIR)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.begins_with("y") and f.ends_with(".json"):
+			out.append({"y": int(f.substr(1, f.length() - 6)), "path": ROLLBACK_DIR + "/" + f})
+	out.sort_custom(func(a, b): return a.y < b.y)
+	return out
+
+
+func _clear_rollback() -> void:
+	for f in _rollback_files():
+		DirAccess.remove_absolute(f.path)
+
+
 func _modal_open() -> bool:
 	return modal_layer.get_child_count() > 0
 
@@ -340,6 +410,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				_advance(1)
 			KEY_L:
 				tabs.current_tab = 5
+			KEY_F11:
+				_set_setting("fullscreen", not _settings().fullscreen)
 			KEY_ESCAPE:
 				if draw != null:
 					_draw_cancel()
@@ -356,6 +428,8 @@ func _unhandled_input(e: InputEvent) -> void:
 # ================================================================ render
 func render() -> void:
 	lbl_year.text = str(sim.st.year)
+	if city3d.visible:
+		city3d.refresh()
 	_update_clock()
 	_kpis()
 	map.world.refresh()
@@ -977,6 +1051,9 @@ func _menu(id: int) -> void:
 		2: _report()
 		3: _welcome()
 		4: get_tree().quit()
+		5: _save_as_dialog()
+		6: _load_dialog()
+		7: _settings_dialog()
 
 
 func _welcome() -> void:
@@ -1033,6 +1110,7 @@ func _new_game_dialog() -> void:
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = sim.st.seed))
 	h.add_child(UI.button("Start", func():
 		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected]})
+		_clear_rollback()
 		_close_modal()
 		_save()
 		set_speed(0)
@@ -1395,6 +1473,7 @@ func _chal_notify() -> void:
 			stars[C.id] = C.stars
 			_pref_set("stars", stars)
 		_toast("%s Challenge complete — %s" % ["⭐".repeat(C.stars), d[2]])
+		audio.play("chime")
 
 
 # ================================================================ v6: newspaper
@@ -1532,6 +1611,7 @@ func _paper() -> void:
 	foot.add_child(auto)
 	foot.add_child(UI.button("Back to work", _close_modal))
 	v.add_child(foot)
+	audio.play("paper")
 	var panel := _modal(v, 820)
 	var ps := UI.card_style(paper_bg)
 	ps.set_content_margin_all(26)
@@ -1539,3 +1619,273 @@ func _paper() -> void:
 	ps.shadow_size = 20
 	panel.add_theme_stylebox_override("panel", ps)
 	st.v6.paperY = y
+
+
+# ================================================================ 3D city view
+func _toggle_3d() -> void:
+	var on := not city3d.visible
+	if on:
+		if draw != null:
+			_draw_cancel()
+		if city3d.sim == null:
+			city3d.setup(sim, map.world)
+		_banner("Building the 3D city…")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		city3d.ensure_built()
+		city3d.refresh()
+		# start over the spot the 2D map was showing
+		var c: Vector2 = map.cam.position
+		city3d.focus(c, clampf(700.0 / map.cam.zoom.x, 3, 900))
+		city3d.grab_focus()
+	city3d.visible = on
+	map.visible = not on
+	draw_btn.disabled = on
+	ride_btn.visible = on
+	metric_btn.disabled = on
+
+
+func _goto(lo: float, la: float, z2d: float, d3d: float) -> void:
+	if city3d.visible:
+		city3d.focus(map.world.P(lo, la), d3d)
+	elif z2d <= 0:
+		map.fit_region()
+	else:
+		map.fly_to(map.world.P(lo, la), z2d)
+
+
+func _on_ride(n: String) -> void:
+	if n != "":
+		_banner("Riding along on %s. Click empty ground to stop." % n)
+
+
+# ================================================================ settings
+const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": .8, "music": .5, "effects": .8, "rollback": true}
+
+
+func _settings() -> Dictionary:
+	var s: Dictionary = DEFAULTS.duplicate()
+	s.merge(_prefs().get("settings", {}), true)
+	return s
+
+
+func _set_setting(k: String, v) -> void:
+	var s := _settings()
+	s[k] = v
+	_pref_set("settings", s)
+	_apply_settings()
+
+
+func _apply_settings() -> void:
+	var s := _settings()
+	Audio.set_volume("Master", s.master)
+	Audio.set_volume("Music", s.music)
+	Audio.set_volume("Effects", s.effects)
+	get_tree().root.content_scale_factor = float(s.ui_scale)
+	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+		return
+	if s.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		_size_window(int(s.window))
+
+
+func _size_window(i: int) -> void:
+	var sz: Vector2i = WINDOW_SIZES[clampi(i, 0, WINDOW_SIZES.size() - 1)]
+	var scr := DisplayServer.screen_get_usable_rect()
+	sz = Vector2i(mini(sz.x, scr.size.x), mini(sz.y, scr.size.y))
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(sz)
+	DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
+
+
+func _settings_dialog() -> void:
+	var s := _settings()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("Settings", 24))
+	v.add_child(UI.label("Display", 16, UI.MUT))
+	var fs := CheckBox.new()
+	fs.text = "Full screen (F11)"
+	fs.button_pressed = s.fullscreen
+	fs.toggled.connect(func(on): _set_setting("fullscreen", on))
+	v.add_child(fs)
+	var wr := HBoxContainer.new()
+	wr.add_child(UI.label("Window size", 14))
+	var ws := OptionButton.new()
+	for sz in WINDOW_SIZES:
+		ws.add_item("%d × %d" % [sz.x, sz.y])
+	ws.select(int(s.window))
+	ws.item_selected.connect(func(i):
+		_set_setting("fullscreen", false)
+		_set_setting("window", i)
+		fs.set_pressed_no_signal(false)
+		_size_window(i))
+	wr.add_child(ws)
+	v.add_child(wr)
+	_setting_slider(v, "Text and panel size", "ui_scale", .75, 1.6, .05, func(x): return "%d%%" % roundi(x * 100))
+	v.add_child(UI.hsep())
+	v.add_child(UI.label("Sound", 16, UI.MUT))
+	_setting_slider(v, "Overall volume", "master", 0, 1, .05, func(x): return "%d%%" % roundi(x * 100))
+	_setting_slider(v, "Music", "music", 0, 1, .05, func(x): return "%d%%" % roundi(x * 100))
+	_setting_slider(v, "Sound effects", "effects", 0, 1, .05, func(x): return "%d%%" % roundi(x * 100))
+	v.add_child(UI.hsep())
+	v.add_child(UI.label("Saving", 16, UI.MUT))
+	var rb := CheckBox.new()
+	rb.text = "Keep a copy of each of the last %d years so I can go back in time" % KEEP_ROLLBACK
+	rb.button_pressed = s.rollback
+	rb.toggled.connect(func(on): _set_setting("rollback", on))
+	v.add_child(rb)
+	var paper := CheckBox.new()
+	paper.text = "Deliver the newspaper every five years and when lines open"
+	paper.button_pressed = not _prefs().get("paper_off", false)
+	paper.toggled.connect(func(on): _pref_set("paper_off", not on))
+	v.add_child(paper)
+	var row := HBoxContainer.new()
+	row.add_child(UI.button("Open save folder", func(): OS.shell_open(ProjectSettings.globalize_path("user://"))))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+	row.add_child(UI.button("Done", _close_modal))
+	v.add_child(row)
+	_modal(v, 560)
+
+
+func _setting_slider(v: VBoxContainer, label: String, key: String, lo: float, hi: float, stp: float, fmt: Callable) -> void:
+	var h := HBoxContainer.new()
+	var l := UI.label(label, 14)
+	l.custom_minimum_size.x = 170
+	h.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = stp
+	sl.value = float(_settings()[key])
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sl)
+	var val := UI.label(fmt.call(sl.value), 14, UI.MUT)
+	val.custom_minimum_size.x = 50
+	h.add_child(val)
+	sl.value_changed.connect(func(x):
+		val.text = fmt.call(x)
+		if key == "ui_scale":
+			return
+		_set_setting(key, x))
+	# resizing the interface while dragging is jarring, so apply it on release
+	sl.drag_ended.connect(func(_c): _set_setting(key, sl.value))
+	v.add_child(h)
+
+
+# ================================================================ save slots
+func _slot_files() -> Array:
+	var out := []
+	var d := DirAccess.open(SAVES_DIR)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".json"):
+			var path: String = SAVES_DIR + "/" + f
+			out.append({"name": f.trim_suffix(".json"), "path": path, "t": FileAccess.get_modified_time(path)})
+	out.sort_custom(func(a, b): return a.t > b.t)
+	return out
+
+
+func _save_as_dialog() -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("Save game as", 22))
+	var box := LineEdit.new()
+	box.text = "%s %d" % [sim.SCN[sim.st.scn].label if sim.st.get("scn") and sim.SCN.has(sim.st.scn) else "Game", sim.st.year]
+	box.max_length = 48
+	v.add_child(box)
+	var have := _slot_files()
+	if have.size():
+		v.add_child(UI.note("Existing saves: " + ", ".join(have.map(func(f): return f.name).slice(0, 8))))
+	var h := HBoxContainer.new()
+	var go := func():
+		var n := box.text.strip_edges().replace("/", "-").replace("\\", "-").replace(":", "-")
+		if n == "":
+			return
+		DirAccess.make_dir_recursive_absolute(SAVES_DIR)
+		sim.save_to("%s/%s.json" % [SAVES_DIR, n])
+		_close_modal()
+		_toast("Saved as “%s”." % n)
+		audio.play("click")
+	box.text_submitted.connect(func(_t): go.call())
+	h.add_child(UI.button("Save", go))
+	h.add_child(UI.button("Cancel", _close_modal))
+	v.add_child(h)
+	_modal(v, 480)
+	box.grab_focus()
+	box.select_all()
+
+
+func _peek(path: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY or not d.has("st"):
+		return {}
+	var st: Dictionary = d.st
+	var h: Dictionary = st.hist[-1] if st.get("hist", []).size() else {}
+	return {"year": int(st.get("year", 0)), "seed": int(st.get("seed", 0)), "share": h.get("share", 0.0), "appr": h.get("appr", 0.0)}
+
+
+func _load_path(path: String) -> void:
+	if not sim.load_from(path):
+		_toast("That save could not be read.")
+		return
+	_close_modal()
+	set_speed(0)
+	sel_zone = -1
+	map.world.sel_zone = -1
+	_save()
+	render()
+	_toast("Loaded %d." % sim.st.year)
+
+
+func _load_dialog() -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.add_child(UI.heading("Load a game", 22))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 420)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	sc.add_child(list)
+	v.add_child(sc)
+	var slots := _slot_files()
+	list.add_child(UI.label("Your saves", 15, UI.MUT))
+	if slots.is_empty():
+		list.add_child(UI.note("None yet. Use Game ▸ Save as… to keep a game you can come back to."))
+	for f in slots:
+		var info := _peek(f.path)
+		var row := HBoxContainer.new()
+		var l := UI.label("%s · %d · %d%% transit" % [f.name, info.get("year", 0), roundi(info.get("share", 0.0) * 100)], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		row.add_child(UI.button("Load", func(): _load_path(f.path)))
+		row.add_child(UI.button("Delete", func():
+			DirAccess.remove_absolute(f.path)
+			_load_dialog()))
+		list.add_child(row)
+	list.add_child(UI.hsep())
+	list.add_child(UI.label("Go back in time (this game)", 15, UI.MUT))
+	var rb := _rollback_files()
+	if rb.is_empty():
+		list.add_child(UI.note("A copy of each year is kept as you play."))
+	rb.reverse()
+	for f in rb:
+		if f.y >= int(sim.st.year):
+			continue
+		var info := _peek(f.path)
+		var row := HBoxContainer.new()
+		var l := UI.label("Start of %d · %d%% transit · approval %d%%" % [f.y, roundi(info.get("share", 0.0) * 100), roundi(info.get("appr", 0.0))], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		row.add_child(UI.button("Go back", func(): _load_path(f.path)))
+		list.add_child(row)
+	v.add_child(UI.button("Close", _close_modal))
+	_modal(v, 600)

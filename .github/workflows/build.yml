@@ -16,6 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +32,22 @@ jobs:
           mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
 
       - name: Import project
-        run: godot --headless --path game --import || true
+        run: timeout 300 godot --headless --path game --import || true
+
+      - name: Check scripts
+        run: |
+          fail=0
+          for f in $(cd game && find . -name '*.gd' -not -path './.godot/*'); do
+            out=$(timeout 60 godot --headless --path game --check-only -s "res://${f#./}" 2>&1)
+            if echo "$out" | grep -E "SCRIPT ERROR|Parse Error|Failed to load" ; then echo "^^ in $f"; fail=1; fi
+          done
+          exit $fail
+
+      - name: Smoke test (open the app and play a few years)
+        run: |
+          timeout 300 godot --headless --path game -s res://tools/smoke.gd 2>&1 | tee smoke.log
+          grep -q "SMOKE OK" smoke.log
+          ! grep -E "SCRIPT ERROR" smoke.log
 
       - uses: actions/setup-node@v4
         with:
@@ -42,7 +58,7 @@ jobs:
         run: |
           cd harness && npm ci --silent && cd ..
           node harness/run.js reference/rails-or-roads.html 2026 100 ref.json
-          godot --headless --path game -s res://tools/parity.gd -- 2026 100 "$PWD/godot.json"
+          timeout 900 godot --headless --path game -s res://tools/parity.gd -- 2026 100 "$PWD/godot.json"
           python3 harness/compare.py ref.json godot.json
 
       - name: Export Windows build
