@@ -6,6 +6,7 @@ const Chart := preload("res://ui/chart.gd")
 const City3D := preload("res://map/city3d.gd")
 const Audio := preload("res://ui/audio.gd")
 const ADV := preload("res://ui/advisors.gd")
+const Tutorial := preload("res://ui/tutorial.gd")
 const SAVES_DIR := "user://saves"
 const ROLLBACK_DIR := "user://autosaves"
 const KEEP_ROLLBACK := 15
@@ -39,6 +40,7 @@ var settings = Settings.new(self)
 var dialogs = Dialogs.new(self)
 var pane_views = Panes.new(self)
 var sim: GameSim
+var tutorial: Control
 var map: SubViewportContainer
 var tabs: TabContainer
 var panes = {}
@@ -93,7 +95,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	sim = GameSim.new()
-	if not sim.load_from(SAVE_PATH):
+	var fresh := not sim.load_from(SAVE_PATH)
+	if fresh:
 		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
 	_build_layout()
 	map.setup(sim)
@@ -101,8 +104,12 @@ func _ready() -> void:
 	render()
 	if _settings().get("start_3d", true):
 		await _toggle_3d()
+	tutorial = Tutorial.new(self)
+	add_child(tutorial)
 	if not FileAccess.file_exists("user://seen-welcome"):
 		_welcome()
+	if fresh:
+		tutorial.maybe_start()
 
 
 # ================================================================ layout
