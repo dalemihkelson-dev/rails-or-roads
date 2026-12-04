@@ -127,5 +127,24 @@ func _run() -> void:
 	m._close_modal()
 	m._report()
 	await _wait(3)
+	for rl in [{"kind": "mayor", "city": 0}, {"kind": "premier"}, {"kind": "mayor", "city": 9}]:
+		m.sim.newGame(11, 2045, {"role": rl})
+		m.render()
+		for y in 9:
+			m._advance(1)
+			m._close_modal()
+		var pid = ""
+		for p in m.sim.PJ:
+			if m.sim.st.proj[p.id].status == "proposed" and m.sim.fund_sources(p.id).size():
+				pid = p.id
+				break
+		if pid != "":
+			m.sim.startProject(pid, m.sim.fund_sources(pid)[0][0])
+		m.sim.propose_own("t")
+		m._advance(1)
+		m._close_modal()
+		print("smoke: role ", m.sim.role_title(), " year ", m.sim.st.year, " results ", m.sim.st.role.results, " funded ", pid)
+	m.sim.newGame(11, 2126, {})
+	m.render()
 	print("SMOKE OK ", m.sim.st.year)
 	quit()

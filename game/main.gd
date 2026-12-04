@@ -395,7 +395,7 @@ func _process(delta: float) -> void:
 
 func _update_clock() -> void:
 	var d = JS.date_of(int(sim.st.year), int(sim.st.clock.day))
-	lbl_clock.text = "%s %d · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused"]
+	lbl_clock.text = "%s %d · %s · %s" % [MONTHS[d.m], d.dt, "playing" if speed > 0 else "paused", sim.role_title()]
 
 
 func _advance(n: int) -> void:
@@ -434,6 +434,10 @@ func _do_step(last: bool) -> bool:
 			break
 	var go_on = true
 	_after_year()
+	if sim.st.get("role", {}).get("pending"):
+		set_speed(0)
+		_election_popup()
+		go_on = false
 	var v5 = sim.st.get("v5")
 	if v5 and v5.ev:
 		set_speed(0)
@@ -633,6 +637,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 		s0.add_child(UI.note("You reached %d. See what it meant for an average household." % st.year))
 		s0.add_child(UI.button("End-of-game summary", _report))
 		v.add_child(UI.card(s0))
+	_role_card(v)
 	_chal_card(v)
 	# ambition
 	sim.v5Ensure()
@@ -671,6 +676,11 @@ func _plan_pane(v: VBoxContainer) -> void:
 			fl.add_child(b)
 		amb.add_child(fl)
 	v.add_child(UI.card(amb))
+	if sim.role_kind() == "mayor":
+		_mayor_levers(v)
+		return
+	if sim.role_kind() == "premier":
+		_premier_levers(v)
 	# quick plans
 	var qp = UI.section("Quick plans")
 	qp.add_child(UI.note("Each sets your levers and starts a project list. Same seed = same weather, elections and shocks, so plans compare fairly."))
@@ -728,6 +738,111 @@ func _plan_pane(v: VBoxContainer) -> void:
 	gs.add_child(ap)
 	gs.add_child(UI.note("Seed %d · scenario: %s · ends in %d" % [st.seed, sim.SCN[st.get("scn", "free")].label, st.horizon]))
 	v.add_child(UI.card(gs))
+
+
+# ================================================================ roles
+## A slider bound to any dictionary value (city or province levers).
+func _dslider(parent: Control, d: Dictionary, key: String, label: String, lo: float, hi: float, stp: float, fmt: Callable, help: String) -> void:
+	var top = HBoxContainer.new()
+	var l = UI.label(label, 14)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(l)
+	var val = UI.label(fmt.call(float(d[key])), 15)
+	top.add_child(val)
+	parent.add_child(top)
+	var sl = HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = stp
+	sl.value = float(d[key])
+	sl.value_changed.connect(func(x):
+		d[key] = x
+		val.text = fmt.call(x)
+		debounce = .25)
+	parent.add_child(sl)
+	parent.add_child(UI.note(help))
+
+
+func _role_card(v: VBoxContainer) -> void:
+	var sec = UI.section("")
+	sec.add_child(UI.heading({"chief": "🚦", "premier": "🏛️", "mayor": "🏙️"}[sim.role_kind()] + " You are " + sim.role_title(), 19))
+	var goals = {
+		"chief": "Run the region's transit and roads money, fund any project, and keep the cities and Queen's Park on side.",
+		"premier": "You run Metrolinx and the provincial highway program as well as the regional authority. Your choices decide what gets built across Ontario, and the voters decide whether you stay.",
+		"mayor": "Your city's money and your city's projects are yours. Queen's Park and the regional authority are run by others; win them over with results, and win your elections every four years.",
+	}
+	sec.add_child(UI.note(goals[sim.role_kind()]))
+	var res: Array = sim.st.get("role", {}).get("results", [])
+	if res.size():
+		var w = res.filter(func(r): return r.won).size()
+		sec.add_child(UI.label("Elections: won %d of %d" % [w, res.size()], 14, UI.GOOD if w == res.size() else UI.WARN))
+	v.add_child(UI.card(sec))
+
+
+func _mayor_levers(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	var ci = sim.role_city()
+	var p: Dictionary = st.role.pol
+	var pot: Dictionary = st.get("pots", {}).get("city:" + sim.CITIES[ci].id, {"t": 0.0, "r": 0.0})
+	var sec = UI.section("Your city's plan")
+	sec.add_child(UI.note("This year your city has %s for transit and %s for roads after running costs." % [UI.money(pot.t), UI.money(pot.r)]))
+	_dslider(sec, p, "levy", "Transit levy on property tax", 0, 15, 1, func(x): return "%d%%" % roundi(x), "Pays for buses and city projects. Every point costs a little approval.")
+	_dslider(sec, p, "bus", "Local bus service", 70, 200, 5, func(x): return "%d%%" % roundi(x), "Of 2026 service. More buses win riders, but cost money every year.")
+	_dslider(sec, p, "roadShare", "Roads ↔ Transit", 0, 1, .05, func(x): return "%d%% transit" % roundi((1 - x) * 100), "How your city's building money splits between roads and transit.")
+	var up = CheckBox.new()
+	up.text = "Allow taller homes near stations (upzoning)"
+	up.button_pressed = JS.truthy(p.upzone)
+	up.toggled.connect(func(on): p.upzone = on)
+	sec.add_child(up)
+	v.add_child(UI.card(sec))
+	var ideas = UI.section("New ideas for your city")
+	var h = HBoxContainer.new()
+	h.add_child(UI.button("💡 Propose a transit project", func(): sim.propose_own("t"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 Propose a road project", func(): sim.propose_own("r"); render(); tabs.current_tab = 1))
+	ideas.add_child(h)
+	ideas.add_child(UI.note("Fund your city's projects from the Projects tab. Regional lines are up to the Transportation Authority."))
+	v.add_child(UI.card(ideas))
+
+
+func _premier_levers(v: VBoxContainer) -> void:
+	var st: Dictionary = sim.st
+	var sec = UI.section("Queen's Park")
+	_dslider(sec, st.prov, "split", "Provincial capital: highways ↔ transit", 0, 1, .05, func(x): return "%d%% transit" % roundi(x * 100), "Each year %s goes to Metrolinx transit and provincial highways in this split." % UI.money(st.last.fin.get("provCap", 0.0)))
+	sec.add_child(UI.label("Tools you allow the region to use", 14))
+	var fl = HFlowContainer.new()
+	for t in [["fuel", "Fuel tax"], ["toll", "Highway tolls"], ["cordon", "Congestion charge"], ["park", "Parking levy"], ["hst", "Sales tax"], ["reg", "Registration tax"]]:
+		var cb = CheckBox.new()
+		cb.text = t[1]
+		cb.button_pressed = not JS.truthy(st.prov.bans.get(t[0]))
+		cb.toggled.connect(func(on):
+			if on:
+				st.prov.bans.erase(t[0])
+			else:
+				st.prov.bans[t[0]] = 1
+			debounce = .25)
+		fl.add_child(cb)
+	sec.add_child(fl)
+	sec.add_child(UI.note("Allowing a tool doesn't switch it on. It lets the Revenue tools below be used. Voters notice either way."))
+	var h = HBoxContainer.new()
+	h.add_child(UI.button("💡 New Metrolinx project", func(): sim.propose_own("t"); render(); tabs.current_tab = 1))
+	h.add_child(UI.button("💡 New highway project", func(): sim.propose_own("r"); render(); tabs.current_tab = 1))
+	sec.add_child(h)
+	v.add_child(UI.card(sec))
+
+
+## Election night: a big moment, win or lose.
+func _election_popup() -> void:
+	var r = sim.st.get("role", {}).get("pending")
+	if not r:
+		return
+	sim.st.role.erase("pending")
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.add_child(UI.heading(("🎉 You won in %s!" if r.won else "😬 You lost in %s") % r.where, 26))
+	v.add_child(UI.note(("Voters gave you another four years with %d%% approval. Make them count." if r.won else "Only %d%% approved of you. Your party holds on in a minority, so you keep governing, but the next four years have to be better.") % roundi(r.appr)))
+	v.add_child(UI.button("Back to work", func(): _close_modal()))
+	audio.play("fanfare" if r.won else "bell")
+	_modal(v)
 
 
 func _refresh_money() -> void:
@@ -800,7 +915,14 @@ func _proj_card(p: Dictionary) -> Control:
 		meta.append("%d yrs planned" % int(p.yrs))
 		if p.get("opex"):
 			meta.append("Runs %s/yr" % UI.money(p.opex))
-		btn = UI.button("Fund it", func(): sim.startProject(p.id, "you"); render())
+		var srcs = sim.fund_sources(p.id)
+		if srcs.size():
+			var hb = HBoxContainer.new()
+			for src in srcs:
+				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): sim.startProject(p.id, src[0]); render()))
+			v.add_child(hb)
+		else:
+			meta.append("Not your call: %s decides" % sim.byName(p.by))
 	elif s.status == "open":
 		var op = s.get("opened")
 		meta.append("Opened %s%s" % [str(op) if op else "before 2026", (" · %d yrs late" % (op - s.official)) if (s.get("official") and op and op > s.official) else ""])
@@ -1185,6 +1307,19 @@ func _new_game_dialog() -> void:
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
+	g.add_child(UI.label("Play as", 14, UI.INK, true))
+	var roles = [[{"kind": "chief"}, "🚦 Chief of the Transportation Authority (classic)"], [{"kind": "premier"}, "🏛️ Premier of Ontario"]]
+	for id in sim.MAIN_CITIES:
+		for ci in sim.CITIES.size():
+			if sim.CITIES[ci].id == id:
+				roles.append([{"kind": "mayor", "city": ci}, "🏙️ Mayor of " + sim.CITIES[ci].name.replace("City of ", "")])
+	for ci in sim.CITIES.size():
+		if not (sim.CITIES[ci].id in sim.MAIN_CITIES):
+			roles.append([{"kind": "mayor", "city": ci}, "⭐ Challenge: Mayor of " + sim.CITIES[ci].name])
+	var role_btn = OptionButton.new()
+	for r in roles:
+		role_btn.add_item(r[1])
+	g.add_child(role_btn)
 	g.add_child(UI.label("Seed (same seed = same weather, events and elections)", 14, UI.INK, true))
 	var seed_box = SpinBox.new()
 	seed_box.min_value = 1
@@ -1217,7 +1352,7 @@ func _new_game_dialog() -> void:
 	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = sim.st.seed))
 	h.add_child(UI.button("Start", func():
-		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected]})
+		sim.newGame(int(seed_box.value), 2026 + int(yrs.value), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": roles[role_btn.selected][0]})
 		_clear_rollback()
 		_close_modal()
 		_save()
