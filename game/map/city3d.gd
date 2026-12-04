@@ -202,10 +202,10 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 0.95
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
@@ -221,7 +221,7 @@ func _environment() -> void:
 	env.fog_sky_affect = 0.15
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
+	env.adjustment_contrast = 1.14
 	var we = WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
@@ -261,7 +261,7 @@ func _apply_daylight() -> void:
 	sky_mat.set_shader_parameter("ground_col", Vector3(gnd.r, gnd.g, gnd.b))
 	sky_mat.set_shader_parameter("glow_amt", golden * 1.2)
 	sky_mat.set_shader_parameter("night", night)
-	env.ambient_light_energy = lerpf(0.75, 0.25, night)
+	env.ambient_light_energy = lerpf(0.42, 0.22, night)
 	env.fog_light_color = hor
 	for m in night_mats:
 		m.set_shader_parameter("night", night)
@@ -337,7 +337,7 @@ func _flat_polys(st: SurfaceTool, polys: Array, cols: Array, y: float) -> void:
 var water_polys: Array = []   # [{poly, rect}] for keeping new towers out of lakes
 
 
-const GROUND := Color("#9aab83")   # farmland and lawns
+const GROUND := Color("#7d9163")   # farmland and lawns
 
 
 func _ground() -> void:
