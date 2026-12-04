@@ -55,6 +55,12 @@ var zj: Array = []
 var tp = 0.0
 var tj = 0.0
 var stats = {}                         # trips taken by mode chain
+var riders = {}                        # rail line name -> boardings today
+var riders_prev = {}                   # yesterday's boardings
+var pol_note = ""                      # why the last driver changed their mind (for speech)
+
+# Downtown charge zone: Bathurst to Parliament, the lake to Bloor
+const CORDON := [-79.411, 43.637, -79.360, 43.670]
 const SHOW_DIST := 260.0
 var HIDDEN = Transform3D(Basis().scaled(Vector3(.001, .001, .001)), Vector3(0, -20, 0))
 
@@ -805,12 +811,15 @@ func _trip(i: int, a: int, b: int, kind: String) -> Array:
 	if d < 16.0 and p.bike and rng.randf() < .5 and p.role != "driver":
 		return [_leg("bike", path(a, b), 16.0, .055)]
 	var share: float = sim.st.last.m.share[p.hz] if sim.st.get("last") else .1
-	var want_transit = (not p.car) or rng.randf() < share * 1.8 or Vector2(p.car_at).distance_to(pa) >= 1.5
+	var lean = share * 1.8 + _policy_push(pa, pb, d)
+	var want_transit = (not p.car) or rng.randf() < lean or Vector2(p.car_at).distance_to(pa) >= 1.5
 	if p.role == "driver":
 		want_transit = false
 	if want_transit:
 		var t = _transit_legs(a, b)
 		if t.size():
+			if p.car and pol_note != "" and rng.randf() < .25:
+				_say(i, pol_note)
 			return t
 	var car_here = (p.car or p.role == "driver") and Vector2(p.car_at).distance_to(pa) < 1.5
 	if car_here:
@@ -823,6 +832,53 @@ func _trip(i: int, a: int, b: int, kind: String) -> Array:
 	if t2.size():
 		return t2
 	return [_leg("walk", path(a, b), 5.0, .052)]
+
+
+## How much this year's policies push a car owner towards transit for this trip.
+## Sets pol_note to a line they might say about it.
+func _policy_push(pa: Vector2, pb: Vector2, d: float) -> float:
+	pol_note = ""
+	var pol: Dictionary = sim.st.get("pol", {})
+	var bans: Dictionary = sim.st.get("prov", {}).get("bans", {})
+	var push = 0.0
+	var cordon = 0.0 if bans.get("cordon") else float(pol.get("cordon", 0.0))
+	if cordon > 0 and (in_cordon(pa) != in_cordon(pb)):
+		push += clampf(cordon / 15.0, .1, .45)
+		pol_note = ["Not paying the downtown charge, taking transit.", "Leaving the car at home. The downtown charge adds up.", "Cheaper to ride in than pay to drive downtown now."][rng.randi() % 3]
+	var toll = 0.0 if bans.get("toll") else float(pol.get("toll", 0.0))
+	if toll > 0 and d > 40:
+		push += clampf(toll * 1.5, .05, .3)
+		if pol_note == "":
+			pol_note = ["Highway tolls went up. Taking the GO instead.", "Skipping the tolls today, the train is easier."][rng.randi() % 2]
+	var fare = float(pol.get("fare", 3.3))
+	if fare < 3.0:
+		push += clampf((3.3 - fare) * .12, 0, .3)
+		if pol_note == "":
+			pol_note = "Fares are cheap now, why drive?"
+	elif fare > 4.0:
+		push -= clampf((fare - 3.3) * .06, 0, .2)
+	return push
+
+
+func in_cordon(p: Vector2) -> bool:
+	var a = World.P(CORDON[0], CORDON[3])
+	var b = World.P(CORDON[2], CORDON[1])
+	return p.x >= a.x and p.x <= b.x and p.y >= a.y and p.y <= b.y
+
+
+## Someone riding (or waiting for) a train on this line, or -1.
+func rider_on(line_name: String) -> int:
+	var waiting = -1
+	for i in people.size():
+		var p = people[i]
+		if p.state != "move" or p.leg >= p.legs.size():
+			continue
+		var L = p.legs[p.leg]
+		if L.type == "train" and rails[L.route].name == line_name:
+			if p.veh >= 0:
+				return i
+			waiting = i
+	return waiting
 
 
 func _transit_legs(a: int, b: int) -> Array:
@@ -967,6 +1023,8 @@ func update(delta: float, cam_target: Vector3, cam_dist: float) -> void:
 	var dn = int(floor((city.ct / city.DAY_SECONDS) + (24.0 - 4.0) / 24.0 + city.tod0 / 24.0))
 	if dn != day_n:
 		day_n = dn
+		riders_prev = riders
+		riders = {}
 		for i in people.size():
 			_plan_day(i)
 	var dt = delta * city.clock_mul
@@ -1038,6 +1096,9 @@ func _advance(i: int, p: Dictionary, dt: float) -> void:
 					if sd[1] == L.dir and absf(sd[0] - L.s_on) < (2.5 if L.type == "train" else (0.6 if L.type == "ferry" else 1.2)):
 						p.veh = k
 						person_mm.set_instance_transform(i, HIDDEN)
+						if L.type == "train":
+							var nm: String = rails[L.route].name
+							riders[nm] = riders.get(nm, 0) + 1
 						break
 				if p.wait > 240.0:
 					_next_leg(i, p)

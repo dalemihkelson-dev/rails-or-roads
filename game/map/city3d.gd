@@ -157,6 +157,10 @@ func ensure_built() -> void:
 	root.add_child(draft_root)
 	_waterway()
 	_harbour()
+	policy_root = Node3D.new()
+	root.add_child(policy_root)
+	rider_root = Node3D.new()
+	root.add_child(rider_root)
 	_growth_setup()
 	_weather_setup()
 	street = StreetLife.new()
@@ -169,6 +173,7 @@ func ensure_built() -> void:
 	refresh()
 	citizens.populate([2000, 4000, 6000][clampi(quality, 0, 2)])
 	growth_update(false)
+	policy_update()
 	set_quality(quality)
 
 
@@ -1137,6 +1142,10 @@ func _process(delta: float) -> void:
 	_update_trains()
 	_update_plane()
 	citizens.update(delta, target, dist)
+	_rider_t -= delta
+	if _rider_t <= 0:
+		_rider_t = 1.0
+		_update_rider_labels()
 	street.update(delta, target, dist)
 	_update_weather(delta)
 	for sp in spinners:
@@ -1510,6 +1519,16 @@ func follow_citizen(i: int) -> void:
 	citizen_clicked.emit(i)
 
 
+## Opening day: ride along with one of the first people to use a new line.
+func meet_first_rider(line_name: String) -> bool:
+	var i = citizens.rider_on(line_name)
+	if i < 0:
+		return false
+	follow_citizen(i)
+	citizens._say(i, ["First day on the new line! Saves me twenty minutes.", "Finally! I've waited years for this line.", "Took the new line today. So much better than the drive."][randi() % 3])
+	return true
+
+
 ## Follow somebody who is out and about right now (for the "Follow a person" button).
 func follow_random_citizen() -> void:
 	var opts = []
@@ -1671,6 +1690,150 @@ func _box(st: SurfaceTool, p: Vector2, dir: Vector2, length: float, width: float
 		st.add_vertex(lo[k]); st.add_vertex(hi[k2]); st.add_vertex(lo[k2])
 	st.add_vertex(hi[0]); st.add_vertex(hi[2]); st.add_vertex(hi[1])
 	st.add_vertex(hi[0]); st.add_vertex(hi[3]); st.add_vertex(hi[2])
+
+
+# ---------------------------------------------------------------- policies you can see on the street
+var policy_root: Node3D
+var rider_root: Node3D
+var rider_labels = {}       # line name -> Label3D
+var _rider_t = 0.0
+var pol_seen = {}           # what the street shows now, so the year card can say what changed
+
+
+## Toll gantries on the highways, charge gantries around downtown, red bus lanes.
+func policy_update() -> void:
+	if not built:
+		return
+	for c in policy_root.get_children():
+		c.queue_free()
+	var pol: Dictionary = sim.st.get("pol", {})
+	var bans: Dictionary = sim.st.get("prov", {}).get("bans", {})
+	var toll = 0.0 if bans.get("toll") else float(pol.get("toll", 0.0))
+	var cordon = 0.0 if bans.get("cordon") else float(pol.get("cordon", 0.0))
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roads: Array = world.osm.roads.r
+	var steel = Color("#9aa3aa")
+	var placed = []
+	# highway tolls: a gantry every few kilometres
+	if toll > 0:
+		for a in roads[0]:
+			var pts: PackedVector2Array = world._dec(a, 1, 10)
+			var run = 0.0
+			for i in range(1, pts.size()):
+				var seg = pts[i] - pts[i - 1]
+				run += seg.length()
+				if run < 28.0 or seg.length() < .05:
+					continue
+				run = 0.0
+				if _near_any(placed, pts[i], 10.0) or placed.size() > 90:
+					continue
+				placed.append(pts[i])
+				_gantry(st, pts[i], seg.normalized(), .5, steel, Color(0.2, 0.55, 0.95))
+	var n_toll = placed.size()
+	# downtown charge: gantries where main streets cross into the zone
+	if cordon > 0:
+		for c in [0, 1, 2]:
+			for a in roads[c]:
+				var pts: PackedVector2Array = world._dec(a, 1, 10)
+				for i in range(1, pts.size()):
+					if citizens.in_cordon(pts[i]) == citizens.in_cordon(pts[i - 1]):
+						continue
+					var m = (pts[i] + pts[i - 1]) * .5
+					if _near_any(placed, m, 1.2):
+						continue
+					placed.append(m)
+					_gantry(st, m, (pts[i] - pts[i - 1]).normalized(), .36 if c < 2 else .22, steel, Color(0.95, 0.65, 0.15))
+		var a0 = World.P(Citizens.CORDON[0], Citizens.CORDON[3])
+		var b0 = World.P(Citizens.CORDON[2], Citizens.CORDON[1])
+		var lb = _sign_label("🚦 Downtown charge $%d/day" % roundi(cordon), Color(1, .8, .3))
+		lb.position = V(Vector2((a0.x + b0.x) * .5, a0.y), 1.6)
+		policy_root.add_child(lb)
+	# bus lanes: red paint on the routes in places that funded faster buses
+	var lanes = SurfaceTool.new()
+	lanes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_lanes = 0
+	for r in citizens.routes:
+		var z: int = r.z
+		var zs: Dictionary = sim.st.z[z]
+		var ci = _city_of(z)
+		var cb = float(sim.st.city[ci].bus) if ci >= 0 else 100.0
+		var fast = float(zs.get("brt", 0.0)) > 0 or float(zs.get("busX", 0.0)) > 0 or cb >= 130.0
+		r.speed = 34.0 if fast else 26.0
+		if fast:
+			ribbon(lanes, r.pts, .07, .0515, Color(0.75, 0.16, 0.12))
+			n_lanes += 1
+	if n_lanes:
+		_mesh(lanes, road_mat, false, policy_root)
+	if placed.size():
+		_mesh(st, _mat(), true, policy_root)
+	pol_seen = {"toll": toll, "cordon": cordon, "tolls": n_toll, "gantries": placed.size() - n_toll, "lanes": n_lanes}
+
+
+func _city_of(z: int) -> int:
+	return int(sim.CITY_OF[z]) if z >= 0 and z < sim.CITY_OF.size() else -1
+
+
+func _near_any(list: Array, p: Vector2, r: float) -> bool:
+	for q in list:
+		if q.distance_to(p) < r:
+			return true
+	return false
+
+
+## A gantry over the road: two posts, a beam, and a lit panel.
+func _gantry(st: SurfaceTool, p: Vector2, dir: Vector2, w: float, steel: Color, panel: Color) -> void:
+	var side = Vector2(-dir.y, dir.x)
+	for s2 in [-1.0, 1.0]:
+		_box(st, p + side * w * .5 * s2, dir, .025, .025, .2, .05, steel)
+	_box(st, p, dir, .03, w + .04, .025, .24, steel)
+	_box(st, p, dir, .012, w * .6, .05, .19, panel)
+
+
+func _sign_label(t: String, col: Color) -> Label3D:
+	var lb = Label3D.new()
+	lb.text = t
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.fixed_size = true
+	lb.pixel_size = 0.0011
+	lb.font_size = 24
+	lb.outline_size = 10
+	lb.modulate = col
+	lb.outline_modulate = Color(0.05, 0.08, 0.12, .85)
+	lb.no_depth_test = true
+	return lb
+
+
+## "Line 5 Eglinton · 214 riders today" over each open line, when you are close enough to care.
+func _update_rider_labels() -> void:
+	var vis = dist < 140.0 and citizens.visible
+	rider_root.visible = vis
+	if not vis:
+		return
+	var seen = {}
+	for R in citizens.rails:
+		var nm: String = R.name
+		if seen.has(nm):
+			continue
+		seen[nm] = true
+		var n: int = citizens.riders.get(nm, 0)
+		var y: int = citizens.riders_prev.get(nm, 0)
+		var lb: Label3D = rider_labels.get(nm)
+		if lb == null or not is_instance_valid(lb):
+			lb = _sign_label("", Color(1, 1, 1))
+			lb.font_size = 20
+			rider_root.add_child(lb)
+			rider_labels[nm] = lb
+		# sit over the part of the line nearest the camera
+		var tp = Vector2(target.x, target.z)
+		var s = Citizens._s_on(R.pts, R.cum, tp)
+		var q: Vector2 = Citizens._at(R.pts, R.cum, s)[0]
+		lb.position = V(q, .9)
+		lb.visible = q.distance_to(tp) < dist * .8
+		var txt = "%s · %d riders today" % [nm, n]
+		if y > 0:
+			txt += " (yesterday %d)" % y
+		lb.text = txt
 
 
 # ---------------------------------------------------------------- Toronto Island and Billy Bishop

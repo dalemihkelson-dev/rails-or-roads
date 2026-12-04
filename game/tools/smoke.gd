@@ -102,6 +102,21 @@ func _run() -> void:
 	m.city3d.target = m.city3d.t_target
 	await _wait(10)
 	print("smoke: street people ", m.city3d.street.people.size(), " places ", m.city3d.street.pois.size())
+	# policies on the street
+	var before = m.city3d.pol_seen.duplicate()
+	m.sim.st.pol.cordon = 12.0
+	m.sim.st.pol.toll = 0.08
+	m.sim.st.z[0].brt = 1.0
+	m.city3d.policy_update()
+	print("smoke: street policy ", m.city3d.pol_seen, " riders ", cz.riders.size(), " ", cz.riders_prev.size())
+	m._street_news(before, m.city3d.pol_seen)
+	m.city3d._update_rider_labels()
+	if m.city3d.trains.size():
+		print("smoke: first rider ", m.city3d.meet_first_rider(m.city3d.trains[0].name))
+	m.sim.st.pol.cordon = 0.0
+	m.sim.st.pol.toll = 0.0
+	m.sim.st.z[0].brt = 0.0
+	m.city3d.policy_update()
 	m.city3d.set_weather("snow", 5)
 	await _wait(5)
 	m.city3d.set_weather("rain", 5)

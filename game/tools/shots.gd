@@ -119,6 +119,24 @@ func _run() -> void:
 				if L.type in ["ferry", "tunnel"]:
 					st[L.type] = st.get(L.type, 0) + 1
 	print("shot island riders ", st)
+	# this year's policies on the street: downtown charge, highway tolls, bus lanes
+	m.sim.st.pol.cordon = 12.0
+	m.sim.st.pol.toll = 0.08
+	m.sim.st.z[0].brt = 1.0
+	c.policy_update()
+	print("shot policy ", c.pol_seen)
+	_place(m, -79.411, 43.652, 6, 60, 40, 15.0)
+	for k in 40:
+		c.ct += 0.5
+		c.citizens.update(0.5, c.target, c.dist)
+	await _wait(10)
+	await _shot(m, "15_downtown_charge")
+	c.ct += 1.0
+	c._update_rider_labels()
+	_place(m, -79.40, 43.66, 30, 0, 50, 15.0)
+	c._update_rider_labels()
+	await _wait(5)
+	await _shot(m, "16_rider_counts")
 	_place(m, -78.3005, 44.308, 5, 20, 35, 11.0)
 	await _shot(m, "12_peterborough_lift_lock")
 	_place(m, -78.4, 44.45, 120, 0, 55, 11.0)

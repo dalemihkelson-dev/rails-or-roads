@@ -2181,14 +2181,57 @@ func _after_year() -> void:
 	for id in st.get("justOpened", []):
 		if sim.LINE_BY_PROJ.has(id):
 			opened.append(id)
+	var before: Dictionary = city3d.pol_seen.duplicate()
+	city3d.policy_update()
+	_street_news(before, city3d.pol_seen)
 	if city3d.visible:
 		city3d.growth_update(true)
 		if opened.size():
 			var l: Dictionary = sim.LINE_BY_PROJ[opened[0]]
 			city3d.celebrate_line(l)
 			_banner("🎉 %s opens! Riders are lining up." % l.name)
+			# a few seconds later, ride along with one of the first riders
+			var tw = create_tween()
+			tw.tween_interval(6.0)
+			tw.tween_callback(_meet_rider.bind(l.name))
 	_check_milestones()
 	_advisor_alerts()
+
+
+func _meet_rider(line_name: String) -> void:
+	if city3d.visible and city3d.meet_first_rider(line_name):
+		_toast("👤 Meet one of the first riders on %s." % line_name)
+
+
+## Tell the player what this year's decisions look like on the street, in plain words.
+func _street_news(a: Dictionary, b: Dictionary) -> void:
+	if a.is_empty() or b.is_empty():
+		return
+	var lines = []
+	if b.cordon > 0 and a.cordon <= 0:
+		lines.append("🚦 The downtown charge starts: orange gantries at the edge of downtown, and fewer people drive in.")
+	elif b.cordon <= 0 and a.cordon > 0:
+		lines.append("🚦 The downtown charge is gone: the gantries came down and more people drive downtown again.")
+	elif absf(b.cordon - a.cordon) >= 1:
+		lines.append("🚦 Downtown charge now $%d a day: %s cars in the core." % [roundi(b.cordon), "fewer" if b.cordon > a.cordon else "more"])
+	if b.toll > 0 and a.toll <= 0:
+		lines.append("🛣 Highway tolls start: blue gantries over the 400-series highways. Long trips shift to GO trains.")
+	elif b.toll <= 0 and a.toll > 0:
+		lines.append("🛣 Highway tolls are gone: the gantries came down and the highways fill up again.")
+	if b.lanes > a.lanes:
+		lines.append("🚌 New red bus lanes on %d routes: buses there run faster." % (b.lanes - a.lanes))
+	var h: Array = sim.st.get("hist", [])
+	if h.size() >= 2:
+		var s0 = float(h[-2].get("share", 0.0))
+		var s1 = float(h[-1].get("share", 0.0))
+		if absf(s1 - s0) >= .01:
+			lines.append("🚆 %s of trips are on transit now (was %s): you'll see %s on platforms and buses." % [_pct(s1), _pct(s0), "more people" if s1 > s0 else "fewer people"])
+	for t in lines:
+		_toast(t)
+
+
+func _pct(x: float) -> String:
+	return "%d%%" % roundi(x * 100.0)
 
 
 func _check_milestones() -> void:
