@@ -382,7 +382,7 @@ func evText(id: String, c: Dictionary) -> String:
 		"widen": return "%s council says gridlock is strangling local business and wants the highway widened." % zn(c.i)
 		"storm": return "Three big storms in a row. The winter maintenance budget is gone before February."
 		"shelter": return "With shelters full, more people are sleeping in stations. Riders are uneasy and outreach groups say they need help."
-		"audit": return "The federal government will send its project experts to audit Metrolinx's delivery, if Ontario agrees."
+		"audit": return Region.f("The federal government will send its project experts to audit {agency}'s delivery, if {province} agrees.")
 		"bike": return "Cyclists want protected lanes on a main street in %s. Some businesses fear losing parking." % zn(c.i)
 	return ""
 

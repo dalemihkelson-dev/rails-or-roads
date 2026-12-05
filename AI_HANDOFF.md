@@ -23,6 +23,20 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Region packs slice 2a (government names in sim text)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: architecture
+- Task completed: generic sim sentences that named Ontario, Queen's Park, Ottawa, Metrolinx or Toronto now use Region.f / Region.n: elections and alert, federal and provincial grants, cancellations, byName, hospital and power news, restructuring, the premier role and fund-source label. GTA-unique features (407 lease, Billy Bishop, de-amalgamation, Greenbelt, ferries) are deliberately left as they are; see the plan.
+- Files modified: game/sim/sim_core.gd, sim_v3.gd, sim_v4.gd, sim_v7.gd, docs/region-packs.md, AI_HANDOFF.md
+- Tests actually performed (automated, headless Godot 4.7.2): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR; parity.gd output (hist + news) byte-identical to before for seed 2026 over 100 years and seeds 7 and 11 over 60 years; textdump.gd 732 lines identical.
+- Known bugs or limitations: the EVT const titles, teams, letters, moments and festivals remain (slice 2b).
+- Financial or usage impact: $0.
+- Recommended next task: slice 2b, then slice 3 (load tables/osm from a region folder).
+
+---
+
 ## 2026-12-05 - Region packs: plan + slice 1 (UI text into region.json)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
