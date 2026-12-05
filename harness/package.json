@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node run.js ../reference/rails-or-roads.html 2026 10 /tmp/rails-or-roads-reference-test.json && python3 -m unittest test_compare.py",
+    "test:reference": "node run.js ../reference/rails-or-roads.html 2026 10 /tmp/rails-or-roads-reference-test.json",
+    "test:reference:long": "node run.js ../reference/rails-or-roads.html 2026 100 /tmp/rails-or-roads-reference-long.json",
+    "test:compare": "python3 -m unittest test_compare.py"
   },
   "keywords": [],
   "author": "",
