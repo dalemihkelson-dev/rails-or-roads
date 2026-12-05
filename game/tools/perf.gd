@@ -4,7 +4,7 @@ extends SceneTree
 ## Gate: draw calls and primitives against perf_budget.json (deterministic); frame time only
 ## fails past time_factor x baseline since CI is software-rendered. "calibrate": true = report only.
 
-const FRAMES_PER_VIEW := 40
+const FRAMES_PER_VIEW := 8  # CI renders in software (~1 s a frame): keep the sweep short
 # lo, la, dist, yaw, pitch, tod
 const VIEWS := [
 	[-79.60, 43.75, 420, -20, 52, 13.0],
@@ -61,7 +61,7 @@ func _run() -> void:
 	var prims := 0.0
 	for v in VIEWS:
 		_place(m, v)
-		await _wait(10)  # let streaming and shaders settle
+		await _wait(4)  # let streaming and shaders settle
 		for i in FRAMES_PER_VIEW:
 			var t0 := Time.get_ticks_usec()
 			await process_frame

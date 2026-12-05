@@ -83,7 +83,7 @@ jobs:
       - name: Frame budget (draw calls and primitives must stay under game/tools/perf_budget.json)
         run: |
           mkdir -p shots
-          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- "$PWD/shots" 2>&1 | tee perf.log | grep -E "PERF|ERROR|Vulkan|OpenGL"
+          timeout 1200 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- "$PWD/shots" 2>&1 | tee perf.log | grep -E "PERF|ERROR|Vulkan|OpenGL"
           grep -q "^PERF avg_ms" perf.log
           ! grep -q "PERF FAIL" perf.log
 
