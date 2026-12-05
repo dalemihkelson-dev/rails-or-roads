@@ -144,6 +144,9 @@ func _settings_dialog() -> void:
 	paper.button_pressed = not _prefs().get("paper_off", false)
 	paper.toggled.connect(func(on): _pref_set("paper_off", not on))
 	v.add_child(paper)
+	v.add_child(UI.button("Replay tutorial", func():
+		app._close_modal()
+		app.tutorial.start()))
 	var row = HBoxContainer.new()
 	row.add_child(UI.button("Open save folder", func(): OS.shell_open(ProjectSettings.globalize_path("user://"))))
 	var sp = Control.new()

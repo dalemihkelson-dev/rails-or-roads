@@ -214,7 +214,8 @@ func _new_game_dialog() -> void:
 		app.set_speed(0)
 		app.render()
 		if rl.stakes:
-			_welcome()))
+			_welcome()
+		app.tutorial.maybe_start()))
 	h.add_child(UI.button("Cancel", app._close_modal))
 	v.add_child(h)
 	app._modal(v, 600)
