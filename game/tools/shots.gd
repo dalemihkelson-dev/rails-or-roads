@@ -32,8 +32,10 @@ func _place(m, lo: float, la: float, d: float, yaw_deg: float, pitch_deg: float,
 	c.t_yaw = deg_to_rad(yaw_deg)
 	c.yaw = c.t_yaw
 	c.pitch = deg_to_rad(pitch_deg)
+	# hold the clock at this time of day (with the day/night cycle on, so night looks like night)
+	c.daynight = true
+	c.tod0 = fposmod(tod - c.ct * 24.0 / c.DAY_SECONDS, 24.0)
 	c.tod = tod
-	c.daynight = false
 	c._apply_daylight()
 
 
@@ -54,7 +56,6 @@ func _run() -> void:
 	m.sim.st.clock.day = 190
 	c.set_weather("clear", 1)
 	c.ground_snow = 0.0
-	c.daynight = false
 	_place(m, -79.60, 43.75, 420, -20, 52, 13.0)
 	await _wait(3)
 	await _shot(m, "1_region_day")
@@ -77,11 +78,11 @@ func _run() -> void:
 	# seasons: a residential street in October, then in January
 	m.sim.st.clock.day = 290
 	c.ground_snow = 0.0
-	_place(m, -79.335, 43.678, 4, 20, 35, 14.0)
+	_place(m, -79.352, 43.662, 5, 20, 38, 14.0)
 	await _wait(20)
 	await _shot(m, "7b_autumn")
 	m.sim.st.clock.day = 20
-	_place(m, -79.335, 43.678, 4, 20, 35, 14.0)
+	_place(m, -79.352, 43.662, 5, 20, 38, 14.0)
 	await _wait(20)
 	c.ground_snow = 0.7
 	await _wait(5)
@@ -104,7 +105,6 @@ func _run() -> void:
 	c.dist = 1.4
 	c.pitch = deg_to_rad(28)
 	await _shot(m, "10b_traffic_close")
-	c.daynight = false
 	c.tod = 21.5
 	c._apply_daylight()
 	await _shot(m, "10c_traffic_night")
@@ -118,7 +118,6 @@ func _run() -> void:
 	await _wait(30)
 	await _shot(m, "11_follow_person")
 	c.stop_follow()
-	c.daynight = false
 	_place(m, -79.384, 43.631, 9, 15, 38, 12.0)
 	for k in 160:
 		c.ct += 0.5
@@ -161,7 +160,6 @@ func _run() -> void:
 	c.tod = 20.5
 	await _wait(10)
 	await _shot(m, "17_ribfest_night")
-	c.daynight = false
 	_place(m, -78.3005, 44.308, 5, 20, 35, 11.0)
 	await _shot(m, "12_peterborough_lift_lock")
 	_place(m, -78.4, 44.45, 120, 0, 55, 11.0)

@@ -6,6 +6,7 @@ const Chart := preload("res://ui/chart.gd")
 const City3D := preload("res://map/city3d.gd")
 const Audio := preload("res://ui/audio.gd")
 const ADV := preload("res://ui/advisors.gd")
+const Tutorial := preload("res://ui/tutorial.gd")
 const SAVES_DIR := "user://saves"
 const ROLLBACK_DIR := "user://autosaves"
 const KEEP_ROLLBACK := 15
@@ -39,6 +40,7 @@ var settings = Settings.new(self)
 var dialogs = Dialogs.new(self)
 var pane_views = Panes.new(self)
 var sim: GameSim
+var tutorial: Control
 var map: SubViewportContainer
 var tabs: TabContainer
 var panes = {}
@@ -93,7 +95,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	sim = GameSim.new()
-	if not sim.load_from(SAVE_PATH):
+	var fresh := not sim.load_from(SAVE_PATH)
+	if fresh:
 		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
 	_build_layout()
 	map.setup(sim)
@@ -101,8 +104,12 @@ func _ready() -> void:
 	render()
 	if _settings().get("start_3d", true):
 		await _toggle_3d()
+	tutorial = Tutorial.new(self)
+	add_child(tutorial)
 	if not FileAccess.file_exists("user://seen-welcome"):
 		_welcome()
+	if fresh:
+		tutorial.maybe_start()
 
 
 # ================================================================ layout
@@ -933,12 +940,16 @@ func _photo_mode(on: bool) -> void:
 		await _toggle_3d()
 	photo = on
 	if on:
-		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs]
+		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs, person_card]
 		for c in mapwrap.get_children():
 			if c != city3d and c != map and c is Control and c.visible:
 				photo_hidden.append(c)
 		for c in photo_hidden:
 			c.visible = false
+		# no labels or speech bubbles in pictures
+		city3d.labels_off = true
+		for n in [city3d.label_root, city3d.rider_root, city3d.fx_root]:
+			n.visible = false
 		city3d.daynight = true
 		photo_hint = UI.label("📷 Photo mode · drag and scroll to frame · [ ] time of day · T blur · F12 save · P to leave", 13, Color(1, 1, 1, .75))
 		photo_hint.position = Vector2(14, 10)
@@ -950,6 +961,9 @@ func _photo_mode(on: bool) -> void:
 		for c in photo_hidden:
 			if is_instance_valid(c):
 				c.visible = true
+		city3d.labels_off = false
+		for n in [city3d.label_root, city3d.fx_root]:
+			n.visible = true
 		photo_hidden = []
 		if photo_hint and is_instance_valid(photo_hint):
 			photo_hint.queue_free()
