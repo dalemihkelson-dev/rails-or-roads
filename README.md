@@ -1,9 +1,34 @@
-# Right of Way (desktop)
+# Right of Way — desktop game
 
-Desktop version of the Right of Way browser game (formerly Rails or Roads GTA), built with the free Godot 4 engine.
+Right of Way is a desktop city-building and transport-planning game built with the free Godot 4 engine.
 
-- `game/` Godot project (simulation in `game/sim`, map in `game/map`, panels in `game/ui`, app in `main.gd`).
-- `harness/` runs the browser game headless and compares its yearly results with the Godot port.
-- `reference/` the browser version the port is matched against.
+- `game/` is the Godot desktop application: simulation in `game/sim`, 3D city and map in `game/map`, interface in `game/ui` and `game/app`.
+- `harness/` runs deterministic checks against the browser version, which is retained only as a reference for simulation parity.
+- `reference/` contains that browser reference build.
 
 Every push to `main` builds a Windows `.exe` (see the Releases page, "latest").
+
+## Desktop developer checks
+
+Install Godot 4.7.2 and run these from the repository root:
+
+```sh
+godot --headless --path game -s res://tools/check.gd
+godot --headless --path game -s res://tools/smoke.gd
+```
+
+The script check loads every game script. The smoke test opens the desktop scene, advances simulation years, exercises the panels and settings, and checks the 3D city systems.
+
+## Simulation parity checks
+
+Node.js 20+ and Python 3 are required. From the repository root:
+
+```sh
+cd harness
+npm ci
+npm test
+```
+
+`npm test` runs a short deterministic browser-reference simulation and regression tests for the comparison guard. Use `npm run test:reference:long` for a 100-year reference run.
+
+The comparison rejects truncated or misaligned yearly histories rather than silently comparing only the overlapping portion. This protects the desktop simulation check from false passes.

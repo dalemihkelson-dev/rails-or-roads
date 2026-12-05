@@ -75,6 +75,7 @@ var bus_mm: MultiMesh
 var street: Node3D
 var ground_mat: ShaderMaterial
 var ground_snow = 0.0
+var road_wet = 0.0
 var weather = "clear"
 var weather_t = 0.0
 var wx: GPUParticles3D
@@ -1502,6 +1503,9 @@ func _update_weather(delta: float) -> void:
 	ground_mat.set_shader_parameter("snow", ground_snow)
 	bld_mat.set_shader_parameter("snow", ground_snow)
 	road_mat.set_shader_parameter("snow", ground_snow * .8)
+	# Rain leaves a glossy film on asphalt; roads dry gradually after a shower.
+	road_wet = move_toward(road_wet, 1.0 if weather == "rain" else 0.0, delta * .22)
+	road_mat.set_shader_parameter("wet", road_wet)
 	if tree_mat:
 		tree_mat.set_shader_parameter("autumn", sea.autumn)
 		tree_mat.set_shader_parameter("bare", sea.bare)

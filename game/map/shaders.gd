@@ -69,6 +69,7 @@ render_mode cull_disabled;
 uniform float night = 0.0;
 uniform float has_tex = 0.0;
 uniform float snow = 0.0;
+uniform float wet = 0.0;
 uniform sampler2D asphalt : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -78,10 +79,14 @@ void fragment() {
 		vec3 t = texture(asphalt, wpos.xz * 2.2).rgb;
 		base *= mix(vec3(1.0), t / max(dot(t, vec3(0.333)), 0.05), 0.55);
 	}
-	// winter: salt-stained, slushy, a little wet
+	// Winter roads are pale with salt and slush; rain darkens the asphalt
+	// and gives it a reflective film that catches street and vehicle lights.
 	base = mix(base, base * vec3(1.05, 1.03, 1.0) + vec3(0.06), snow * 0.6);
+	base = mix(base, base * vec3(0.58, 0.62, 0.68), wet * 0.5);
 	ALBEDO = mix(base, base * 0.45, night * 0.6);
-	ROUGHNESS = mix(0.9, 0.55, snow);
+	ROUGHNESS = mix(mix(0.9, 0.55, snow), 0.16, wet);
+	SPECULAR = mix(0.3, 0.85, wet);
+	METALLIC = wet * 0.08;
 	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * 0.55;
 }
 """

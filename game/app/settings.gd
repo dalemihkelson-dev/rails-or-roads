@@ -39,7 +39,33 @@ func _settings() -> Dictionary:
 		# browsers get one thread and a simpler renderer: start light
 		s.quality = 0
 		s.fullscreen = false
-	s.merge(_prefs().get("settings", {}), true)
+
+	# Preferences are user-editable files. Ignore malformed values and unknown
+	# keys so a partial/corrupt settings file cannot break the desktop startup.
+	var saved = _prefs().get("settings", {})
+	if saved is Dictionary:
+		for key in DEFAULTS:
+			if not saved.has(key):
+				continue
+			var value = saved[key]
+			match typeof(DEFAULTS[key]):
+				TYPE_BOOL:
+					if typeof(value) == TYPE_BOOL:
+						s[key] = value
+				TYPE_INT:
+					# JSON numbers load as floats in Godot, so accept whole floats too
+					if typeof(value) == TYPE_INT or (typeof(value) == TYPE_FLOAT and is_equal_approx(value, roundf(value))):
+						s[key] = int(value)
+				TYPE_FLOAT:
+					if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+						s[key] = float(value)
+
+	# Keep persisted display/audio values inside the ranges exposed by Settings.
+	s.window = clampi(int(s.window), 0, WINDOW_SIZES.size() - 1)
+	s.quality = clampi(int(s.quality), 0, 2)
+	s.ui_scale = clampf(float(s.ui_scale), .75, 1.6)
+	for key in ["master", "music", "effects"]:
+		s[key] = clampf(float(s[key]), 0.0, 1.0)
 	return s
 
 
