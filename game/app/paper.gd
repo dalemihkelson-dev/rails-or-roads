@@ -13,7 +13,11 @@ func _init(main) -> void:
 func _news_pane(v: VBoxContainer) -> void:
 	v.add_child(UI.heading("News", 19))
 	var n = 0
-	for item in app.sim.st.news:
+	var rows: Array = []
+	for b in app.toast_backlog:
+		rows.append({"y": b.y, "txt": b.txt})
+	rows.append_array(app.sim.st.news)
+	for item in rows:
 		if n >= 150:
 			break
 		var h = HBoxContainer.new()

@@ -52,8 +52,8 @@ func _run() -> void:
 			2: m.tabs.current_tab = 1
 			3:
 				for pid in m.sim.st.proj:
-					if m.sim.st.proj[pid].status == "proposed":
-						m.sim.st.proj[pid].status = "building"
+					if m.sim.st.proj[pid].status == "proposed" and m.sim.fund_sources(pid).size():
+						m.sim.startProject(pid, m.sim.fund_sources(pid)[0][0])
 						break
 			4: t._manual_next()
 			5: m._advance(1)

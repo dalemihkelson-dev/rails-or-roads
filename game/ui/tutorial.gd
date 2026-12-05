@@ -15,7 +15,7 @@ const STEPS := [
 	["money", "Fund a project", "Find a project marked Proposed and press Fund it. Money is spent a little each year as it gets built.", "tabs", ""],
 	["transit", "Draw a line", "Press Draw a line. Click the map to place stops for a bus or LRT line, then press Build. Or skip this step.", "draw", "Skip step"],
 	["roads", "Next year", "Ready? Press Next year. The city moves forward one year.", "next", ""],
-	["planet", "Read the report", "That was your first year. Press Advisors to hear how it went, and watch two things: transit share should climb, and approval must stay above 38%. Come back to the advisors every year. Good luck!", "advisors", "Finish"],
+	["planet", "Read the report", "That was your first year. Press Advisors to hear how it went. Come back to the advisors every year. Good luck!", "advisors", "Finish"],
 ]
 
 var app
@@ -48,6 +48,11 @@ func maybe_start() -> void:
 	if DisplayServer.get_name() == "headless" or app.has_meta("no_tutorial") or done():
 		return
 	start()
+
+
+## True when maybe_start() would show the tutorial.
+func would_start() -> bool:
+	return not (DisplayServer.get_name() == "headless" or app.has_meta("no_tutorial") or done())
 
 
 func start() -> void:
@@ -112,11 +117,30 @@ func _go(i: int) -> void:
 	var who: Array = ADV.CAST[st[0]]
 	lbl_who.text = "%s  %s" % [who[0], who[1]]
 	lbl_step.text = "%d of %d" % [idx + 1, STEPS.size()]
-	lbl_text.text = st[2]
+	lbl_text.text = st[2] + (_next_goal() if idx == STEPS.size() - 1 else "")
 	btn_next.visible = st[4] != ""
 	btn_next.text = st[4]
 	base = _snapshot()
 	card.reset_size()
+
+
+## The last card ends on one concrete goal, taken from the role's plan (or the
+## player's challenge, if they picked one). Read-only.
+func _next_goal() -> String:
+	var goal := ""
+	var chal = app.sim.st.get("v6", {}).get("chal")
+	if chal:
+		var d = app.sim.chalById(chal.id)
+		if d:
+			goal = "finish your challenge, %s: %s" % [d[2], d[3]]
+	if goal == "":
+		for g in app.sim.goals():
+			if not g.met:
+				goal = g.text[0].to_lower() + g.text.substr(1)
+				break
+	if goal == "":
+		return ""
+	return "\n\nYour next goal: %s. Also keep approval above 38%%." % goal
 
 
 func _manual_next() -> void:
@@ -174,10 +198,33 @@ func _process(dt: float) -> void:
 		glow.visible = true
 	else:
 		glow.visible = false
-	var m: Control = app.mapwrap
-	var mr := m.get_global_rect()
 	card.size.y = 0.0
-	card.position = Vector2(mr.position.x + (mr.size.x - card.size.x) * 0.5, mr.end.y - card.size.y - 16)
+	card.position = _card_pos(tgt)
+
+
+## Sits next to the control it points at, never on top of it. Controls on the
+## right (the tabs) get the card on their left; the rest get it just below.
+func _card_pos(tgt: Control) -> Vector2:
+	var vp: Vector2 = app.get_viewport_rect().size
+	var cs := card.size
+	var pad := 14.0
+	if tgt == null or not tgt.is_visible_in_tree():
+		return Vector2(pad, vp.y - cs.y - pad)
+	var r := tgt.get_global_rect()
+	var p := Vector2.ZERO
+	if r.end.y < 90.0 and r.size.x < vp.x * 0.5:
+		# a button in the top bar: sit just under the stats row, over the map
+		var mr: Rect2 = app.mapwrap.get_global_rect()
+		p = Vector2(minf(r.get_center().x - cs.x * 0.5, mr.end.x - cs.x - pad), app.kpi_box.get_global_rect().end.y + pad + 6)
+	elif r.position.x > vp.x * 0.55:
+		p = Vector2(r.position.x - cs.x - pad, r.position.y + 56)
+	else:
+		p = Vector2(r.position.x, r.end.y + pad)
+		if r.size.x > vp.x * 0.5:
+			p.x = pad
+	if p.y + cs.y > vp.y - pad:
+		p.y = r.position.y - cs.y - pad
+	return Vector2(clampf(p.x, pad, maxf(pad, vp.x - cs.x - pad)), clampf(p.y, pad, maxf(pad, vp.y - cs.y - pad)))
 
 
 func _target(key: String) -> Control:

@@ -102,10 +102,12 @@ func _ready() -> void:
 	map.setup(sim)
 	loading.queue_free()
 	render()
-	if _settings().get("start_3d", true):
-		await _toggle_3d()
 	tutorial = Tutorial.new(self)
 	add_child(tutorial)
+	# a first-time player stays on the 2D map through the tutorial; the view
+	# never flips by itself while they are learning (the 3D button is one click away)
+	if _settings().get("start_3d", true) and not (fresh and tutorial.would_start()):
+		await _toggle_3d()
 	if not FileAccess.file_exists("user://seen-welcome"):
 		_welcome()
 	if fresh:
@@ -562,7 +564,9 @@ func _do_step(last: bool) -> bool:
 	if v5 and v5.ev:
 		set_speed(0)
 		audio.play("bell")
-		if v5.ev.id == "storm":
+		if not city3d.built:
+			pass  # the 3D city has not been opened yet; nothing to animate
+		elif v5.ev.id == "storm":
 			city3d.set_weather("snow", 60)
 		elif v5.ev.id in ["heat", "gardiner", "bridge"]:
 			city3d.set_weather("rain" if v5.ev.id != "heat" else "clear", 30)
@@ -842,7 +846,16 @@ func _banner(t: String) -> void:
 	tw.tween_callback(func(): banner.visible = false)
 
 
+## Notices that did not get a toast during the tutorial; the News tab lists them.
+var toast_backlog: Array = []
+
+
 func _toast(t: String) -> void:
+	if tutorial != null and tutorial.idx >= 0 and toast_box.get_child_count() >= 2:
+		toast_backlog.push_front({"y": int(sim.st.year), "txt": t.replace("\n", " ")})
+		if toast_backlog.size() > 40:
+			toast_backlog.pop_back()
+		return
 	var l = UI.label(t, 14, UI.HEAD_INK, true)
 	var s = StyleBoxFlat.new()
 	s.bg_color = Color(0.09, 0.13, 0.16, .92)
