@@ -45,7 +45,7 @@ void fragment() {
 		ROUGHNESS = mix(0.85, 0.1, cover);
 		METALLIC = cover * 0.3;
 		float lit = (shop ? step(mix(0.25, 0.85, late), r) : step(mix(0.42, 0.8, late), r)) * win;
-		lit = mix(0.2, lit, aa) * night;
+		lit = mix(0.06, lit, aa) * night;
 		vec3 warm = shop ? vec3(1.0, 0.86, 0.62) : mix(vec3(1.0, 0.76, 0.42), vec3(0.72, 0.84, 1.0), step(0.85, r));
 		EMISSION = warm * lit * (shop ? 3.0 : 2.4);
 	} else if (wnrm.y > 0.5) {

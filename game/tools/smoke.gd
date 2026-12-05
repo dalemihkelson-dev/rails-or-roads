@@ -49,6 +49,11 @@ func _run() -> void:
 		await m._toggle_3d()
 	await _wait(10)
 	print("smoke: 3D built ", m.city3d.built, " trains ", m.city3d.trains.size())
+	var tn = m.city3d.tree_nodes
+	var tot = 0
+	for t in tn:
+		tot += t.multimesh.instance_count
+	print("smoke: trees chunks ", tn.size(), " trees ", tot, " mesh verts ", (tn[0].multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() if tn.size() else -1), " first at ", (tn[0].position if tn.size() else Vector3.ZERO), " surfaces ", (tn[0].multimesh.mesh.get_surface_count() if tn.size() else -1))
 	var cz = m.city3d.citizens
 	print("smoke: citizens ", cz.people.size(), " graph ", cz.gpos.size(), " bus routes ", cz.routes.size(), " rails ", cz.rails.size(), " marinas ", cz.marinas.size())
 	var t0 = Time.get_ticks_msec()

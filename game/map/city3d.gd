@@ -712,8 +712,6 @@ func _trees() -> void:
 		mmi.material_override = m
 		mmi.position = V(centre)
 		mmi.visibility_range_end = 110.0
-		mmi.visibility_range_end_margin = 20.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mmi)
 		tree_nodes.append(mmi)
