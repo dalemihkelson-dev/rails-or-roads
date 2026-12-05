@@ -61,6 +61,8 @@ func _kpis() -> void:
 		var s = UI.card_style()
 		s.set_content_margin_all(8)
 		pc.add_theme_stylebox_override("panel", s)
+		if row[0] == "Capital this year":
+			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. Projects you fund spend it a little each year."
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
 	_why_line()

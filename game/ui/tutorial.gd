@@ -11,7 +11,7 @@ const PREF := "tutorial_done"
 const STEPS := [
 	["people", "Your goal", "Welcome! Your job is to grow transit use and keep people happy by 2050. You win by leaving the region better off. You lose if approval or money runs out.", "year", "Got it"],
 	["money", "Read the budget", "These boxes track how the region is doing. Transit share is the share of trips made by bus or train. Rush-hour delay is extra time stuck in traffic. Debt is what the authority owes. Approval is how much people like you. Hover over any box to learn more.", "kpi", "Got it"],
-	["transit", "Open Projects", "Ideas for new lines and roads live in the Projects tab. Click it to see what you could build.", "tabs", ""],
+	["transit", "Open Projects", "Ideas for new lines and roads live in the Projects tab. Click it to see what you could build.", "projtab", ""],
 	["money", "Fund a project", "Find a project marked Proposed and press Fund it. Money is spent a little each year as it gets built.", "tabs", ""],
 	["transit", "Draw a line", "Press Draw a line. Click the map to place stops for a bus or LRT line, then press Build. Or skip this step.", "draw", "Skip step"],
 	["roads", "Next year", "Ready? Press Next year. The city moves forward one year.", "next", ""],
@@ -192,7 +192,7 @@ func _process(dt: float) -> void:
 		return
 	var tgt := _target(STEPS[idx][3])
 	if tgt and tgt.is_visible_in_tree():
-		var r := tgt.get_global_rect()
+		var r := _rect(tgt)
 		glow.position = r.position - Vector2(4, 4)
 		glow.size = r.size + Vector2(8, 8)
 		glow.visible = true
@@ -210,9 +210,12 @@ func _card_pos(tgt: Control) -> Vector2:
 	var pad := 14.0
 	if tgt == null or not tgt.is_visible_in_tree():
 		return Vector2(pad, vp.y - cs.y - pad)
-	var r := tgt.get_global_rect()
+	var r := _rect(tgt)
 	var p := Vector2.ZERO
-	if r.end.y < 90.0 and r.size.x < vp.x * 0.5:
+	if STEPS[idx][3] == "projtab":
+		# right under the Projects tab itself, so the card and the tab read as one
+		p = Vector2(r.position.x, r.end.y + pad)
+	elif r.end.y < 90.0 and r.size.x < vp.x * 0.5:
 		# a button in the top bar: sit just under the stats row, over the map
 		var mr: Rect2 = app.mapwrap.get_global_rect()
 		p = Vector2(minf(r.get_center().x - cs.x * 0.5, mr.end.x - cs.x - pad), app.kpi_box.get_global_rect().end.y + pad + 6)
@@ -222,9 +225,20 @@ func _card_pos(tgt: Control) -> Vector2:
 		p = Vector2(r.position.x, r.end.y + pad)
 		if r.size.x > vp.x * 0.5:
 			p.x = pad
+	# keep clear of the milestone banner in the top-left of the map
+	if app.banner.visible and Rect2(p, cs).intersects(app.banner.get_global_rect()):
+		p.y = app.banner.get_global_rect().end.y + pad
 	if p.y + cs.y > vp.y - pad:
 		p.y = r.position.y - cs.y - pad
 	return Vector2(clampf(p.x, pad, maxf(pad, vp.x - cs.x - pad)), clampf(p.y, pad, maxf(pad, vp.y - cs.y - pad)))
+
+
+## The target's screen rect. For "projtab" that is just the Projects tab, not the whole tab strip.
+func _rect(tgt: Control) -> Rect2:
+	if STEPS[idx][3] == "projtab" and tgt is TabBar:
+		var tr: Rect2 = (tgt as TabBar).get_tab_rect(1)
+		return Rect2(tgt.get_global_rect().position + tr.position, tr.size)
+	return tgt.get_global_rect()
 
 
 func _target(key: String) -> Control:
@@ -232,6 +246,7 @@ func _target(key: String) -> Control:
 		"year": return app.lbl_year
 		"kpi": return app.kpi_box
 		"tabs": return app.tabs
+		"projtab": return app.tabs.get_tab_bar()
 		"draw": return app.draw_btn
 		"next": return _find_button(app.layout_root, "Next year")
 		"advisors": return _find_button(app.layout_root, "Advisors")

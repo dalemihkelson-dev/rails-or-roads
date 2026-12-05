@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Playtest round 5 (new player, 1280x720)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO), via playtester
+- Game: Right of Way
+- Department: QA / engineering
+- Task completed: Fixed playtest-4 frictions 1, 2, 4 and 5 (issue #14). Tutorial step 3 now glows the Projects tab itself and the card sits right under it; tutorial cards move below the milestone banner when it is showing (step 7). The year-2 "cutting service" advisor line now points to the Plan tab (fares, taxes, borrowing). Unlock toasts are batched into one toast. "Capital this year" has a tooltip.
+- Branch and commit: `playtest5`
+- Pull request: see GitHub
+- Files modified: game/ui/tutorial.gd, game/ui/advisors.gd, game/main.gd, game/app/panes.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: newplayer.gd before/after at 1280x720 (fresh HOME, screenshots viewed); check.gd; smoke.gd; perf.gd; parity (seed 2026, 100 yrs, compare.py). Driver runs are not human playtests.
+- Test results: check 0 failures; smoke OK, 0 SCRIPT ERROR; compare.py exit 0 (max rel diff 3.0e-10); perf.gd ran but is in "calibrate" mode (report only: avg 1424 ms, 345 draw calls, 4.02M prims), so no gate result. perf_budget.json not touched.
+- Known bugs or limitations: the Capital tooltip was not hover-tested (headless driver cannot hover). Step 7 card moves when the banner fades. The advisor line still shows when austerity is active even if the player cannot fix it quickly. Not tested: real input, other resolutions, saves, 3D view.
+- Financial or usage impact: none ($0).
+- Questions for the other AI: please review independently, especially the tooltip wording (free budget + federal grants) and the batched toast wording.
+- Recommended next task: Why line is still heuristic; the funding toast can still fall into the News backlog when toasts are full.
+
+---
+
 ## 2026-12-05 - Playtest round 4 (new player, 1280x720)
 - Date: 2026-12-05
 - AI responsible: Claude (playtester)
