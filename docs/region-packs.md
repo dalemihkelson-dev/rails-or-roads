@@ -36,7 +36,8 @@ Code reads names through one helper (`Region.t("gov.state")`) instead of literal
 1. **Loader + UI strings**: add `region.json` for the GTA and the `Region` helper; move the UI-only text (panes, paper masthead, ui tooltips, dialogs, main). Output must not change: screenshot diff at 1280x720, and smoke.
 2. **Sim text**: move news, letters, teams and festivals into region.json with the same strings. Gate: 100-year parity hist and news byte-identical.
    - 2a (done): government and agency names in generic sim sentences (elections, grants, cancellations, byName, hospital and power news, restructuring, premier role) use `Region.f`.
-   - 2b: teams, letters, moments, festivals, and the event titles in the `EVT` const (a const can't call Region.f, so titles need a lookup at display time).
+   - 2b (done): newspaper sports lines in region.json; `EVT` titles may hold `{placeholders}`, filled where shown (dialog, toast, news, chronicle).
+   - Left for slice 3, because they drive sim logic: team names in the event calendar ("Jays" changes ridership), festivals, letters (with their numbers). MOMENTS is already in tables.json.
    - Region-unique content (407 ETR lease, Billy Bishop, de-amalgamation, Greenbelt, Toronto Island ferries, the opening news) stays as GTA features. A new region switches them off or replaces them with its own.
 3. **Region-aware loading**: `tables.json` and `osm*.json` are read from the region folder. Saves record `region`; a missing field means `gtha`.
 4. **A second region**: either a small fictional region (cheapest; no real data licensing, good for a tutorial map) or another real metro built from OpenStreetMap (ODbL, attribution needed). The owner's call when we get there.

@@ -34,7 +34,6 @@ func _news_pane(v: VBoxContainer) -> void:
 
 
 # ================================================================ v6: newspaper
-const TEAMS := [["Leafs", "lose in the first round again, and fans say next year is the year"], ["Raptors", "win a thriller at the buzzer"], ["Blue Jays", "sell out the dome for a playoff run"], ["TFC", "draw at home in the rain"], ["Argos", "win the Grey Cup and hold a parade"], ["Leafs", "actually win a playoff round, and the city loses its mind"]]
 
 
 
@@ -90,7 +89,7 @@ func _paper() -> void:
 			break
 	if ag == null and st.agents.size():
 		ag = st.agents[int(floor(r.n() * st.agents.size()))]
-	var tm: Array = TEAMS[int(floor(r.n() * TEAMS.size()))]
+	var tm: Array = Region.paper("teams")[int(floor(r.n() * Region.paper("teams").size()))]
 	var cl: String = Region.paper("classifieds")[int(floor(r.n() * Region.paper("classifieds").size()))]
 	var paper_bg = Color("#f4efe1")
 	var ink = Color("#1d1a16")

@@ -32,6 +32,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Files modified: game/sim/sim_core.gd, sim_v3.gd, sim_v4.gd, sim_v7.gd, docs/region-packs.md, AI_HANDOFF.md
 - Tests actually performed (automated, headless Godot 4.7.2): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR; parity.gd output (hist + news) byte-identical to before for seed 2026 over 100 years and seeds 7 and 11 over 60 years; textdump.gd 732 lines identical.
 - Known bugs or limitations: the EVT const titles, teams, letters, moments and festivals remain (slice 2b).
+- Follow-up (slice 2b, same day): paper sports lines into region.json; the EVT audit title uses {nation}, filled in the dialog, toast, news and chronicle. Parity seeds 2026 and 7 byte-identical; a forced audit event gives the same news text; UI dump identical; smoke OK.
 - Financial or usage impact: $0.
 - Recommended next task: slice 2b, then slice 3 (load tables/osm from a region folder).
 

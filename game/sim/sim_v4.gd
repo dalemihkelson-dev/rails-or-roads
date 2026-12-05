@@ -324,7 +324,8 @@ const EVT := [
 	["widen", "🛣️", "A suburb demands a wider highway", [["Promise a widening", "Roads get more capacity, which fills up again within a few years. $0.5B."], ["Offer express buses instead", "$0.1B. A smaller win for drivers but more people ride."], ["Say no", "Free, but the mayor will remember it."]], 1],
 	["storm", "❄️", "Snow budget blown in January", [["Borrow to keep plowing", "$0.15B. Roads and bus routes stay clear."], ["Cut overnight service", "Saves money. Night workers are stuck, and approval dips."]], 0],
 	["shelter", "🏚️", "People sheltering in stations", [["Fund outreach workers", "$0.3B over a few years. Riders feel safer and people get housed."], ["Send in police", "Cheaper. Safety improves a little, but it is controversial."]], 0],
-	["audit", "🔍", "Ottawa offers a delivery audit", [["Accept the audit", "Some embarrassment now, but future projects slip less."], ["Decline", "No change."]], 0],
+	# titles may hold {region} names; the event dialog fills them with Region.f
+	["audit", "🔍", "{nation} offers a delivery audit", [["Accept the audit", "Some embarrassment now, but future projects slip less."], ["Decline", "No change."]], 0],
 	["bike", "🚲", "Bike lanes on a main street", [["Build them", "More people walk and cycle. A loud fight at council."], ["Keep the parking", "Drivers and shop owners are pleased."]], 0],
 ]
 
@@ -479,11 +480,11 @@ func resolveEv(k: int, auto: bool) -> void:
 	var ctx: Dictionary = E.ctx.duplicate()
 	ctx.r = Rg([st.seed, "v5o", E.y])
 	evApply(E.id, kk, ctx)
-	V.chron.push_front({"y": E.y, "ic": e[1], "t": e[2], "c": o[0], "auto": auto})
+	V.chron.push_front({"y": E.y, "ic": e[1], "t": Region.f(e[2]), "c": o[0], "auto": auto})
 	if V.chron.size() > 80:
 		V.chron.resize(80)
 	if not auto:
-		news("%s: you chose \"%s\"." % [e[2], o[0]])
+		news("%s: you chose \"%s\"." % [Region.f(e[2]), o[0]])
 
 
 ## Ambitions: id, icon, title, description, higher-is-better
