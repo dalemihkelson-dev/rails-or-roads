@@ -387,7 +387,7 @@ func _proj_card(p: Dictionary) -> Control:
 		var fc: Dictionary = CapitalQueue.forecast(app.sim, s.by, p.side).get(p.id, {})
 		if fc.size() and not fc.paid_now:
 			# the budget is used up by older projects: say so, since the bar will not move
-			var wl = UI.label("⏳ Waiting for money: %d older project%s paid first. %s" % [fc.pos, "s are" if fc.pos > 1 else " is", ("Expected %s." % CapitalQueue.when_text(app.sim, fc.open)) if fc.open > 0 else "No opening date at this year's capital."], 13, UI.BAD, true)
+			var wl = UI.label("⏳ Waiting for money: %s. %s" % [CapitalQueue.wait_reason(fc), ("Expected %s." % CapitalQueue.when_text(app.sim, fc.open)) if fc.open > 0 else "No opening date at this year's capital."], 13, UI.BAD, true)
 			if s.by == "you" and s.spent <= 0.0:
 				wl.text += " Nothing is spent yet, so cancelling costs nothing."
 			v.add_child(wl)
@@ -403,9 +403,10 @@ func _proj_card(p: Dictionary) -> Control:
 			meta.append("Runs %s/yr" % UI.money(p.opex))
 		var srcs = app.sim.fund_sources(p.id)
 		if srcs.size():
-			var hy: Dictionary = CapitalQueue.forecast(app.sim, srcs[-1][0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
-			if hy.get("pos", 0) > 0 and not hy.paid_now:
-				meta.append("If funded now: %d ahead in line, opens %s" % [hy.pos, CapitalQueue.when_text(app.sim, hy.open)])
+			for src in srcs:
+				var hy: Dictionary = CapitalQueue.forecast(app.sim, src[0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
+				if hy.size() and not hy.paid_now:
+					meta.append("If funded %snow: waits (%s), opens %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", CapitalQueue.wait_reason(hy), CapitalQueue.when_text(app.sim, hy.open)])
 			var hb = HBoxContainer.new()
 			for src in srcs:
 				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund(p.id, src[0])))

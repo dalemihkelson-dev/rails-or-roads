@@ -769,9 +769,9 @@ func _fund(id: String, by: String) -> void:
 	var p: Dictionary = sim.PI[id]
 	var fc: Dictionary = CapitalQueue.forecast(sim, by, p.side).get(id, {})
 	var when := "opens " + CapitalQueue.when_text(sim, fc.get("open", -1)) if fc.get("open", -1) > 0 else "has no opening date at this year's capital"
-	if fc.get("pos", 0) > 0 and not fc.get("paid_now", true):
+	if not fc.get("paid_now", true):
 		# older projects take this budget first, so say so instead of promising the planned year
-		_toast("Funded %s (%s). It waits behind %d older project%s: money from about %s, %s." % [p.name, UI.money(p.cost), fc.pos, "s" if fc.pos > 1 else "", str(fc.first) if fc.first > 0 else "later", when], true)
+		_toast("Funded %s (%s). It waits for money (%s): %s%s." % [p.name, UI.money(p.cost), CapitalQueue.wait_reason(fc), ("money from about %d, it " % fc.first) if fc.first > 0 else "it ", when], true)
 	else:
 		_toast("Funded %s: %s, %s. Progress is in Projects." % [p.name, UI.money(p.cost), when], true)
 	render()

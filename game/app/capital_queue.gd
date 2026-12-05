@@ -25,8 +25,9 @@ static func pot(sim, by: String, side: String) -> float:
 
 
 ## Forecast for every project that budget is building on that side, plus an optional
-## hypothetical {id, cost, yrs} funded now. Returns id -> {"pos", "first", "open", "paid_now"}:
-## pos = place in the queue (0 = paid first), first = year money first arrives,
+## hypothetical {id, cost, yrs} funded now. Returns id -> {"pos", "first", "open", "paid_now", "no_capital"}:
+## pos = older projects that still need money (0 = paid first), first = year money first arrives,
+## no_capital = this budget has nothing to spend this year,
 ## open = expected opening year (-1 if beyond the horizon).
 static func forecast(sim, by: String, side: String, extra := {}) -> Dictionary:
 	var st: Dictionary = sim.st
@@ -42,14 +43,19 @@ static func forecast(sim, by: String, side: String, extra := {}) -> Dictionary:
 		var late: int = int(s.get("extra", 0)) if s.get("lateNews") else 0
 		rows.append({"id": p.id, "start": int(s.start), "i": i, "true": float(s["true"]), "spent": float(s.spent), "yrs": int(p.yrs), "late": late})
 	if extra.size():
-		rows.append({"id": extra.id, "start": int(st.year), "i": 1 << 30, "true": float(extra.cost), "spent": 0.0, "yrs": int(extra.yrs), "late": 0})
+		# same tie-break as the sim: equal start years go in PJ order
+		var at: int = sim.PJ.find(sim.PI[extra.id]) + 1 if sim.PI.has(extra.id) else 1 << 30
+		rows.append({"id": extra.id, "start": int(st.year), "i": at, "true": float(extra.cost), "spent": 0.0, "yrs": int(extra.yrs), "late": 0})
 	rows.sort_custom(func(a, b): return a.start < b.start or (a.start == b.start and a.i < b.i))
 	var out := {}
-	for k in rows.size():
-		# fully paid projects only wait for the build time; they are not short of money
-		var done: bool = rows[k].spent >= rows[k]["true"] - 1e-6
-		out[rows[k].id] = {"pos": k, "first": -1, "open": -1, "paid_now": done}
 	var money_per_year := pot(sim, by, side)
+	var ahead := 0
+	for k in rows.size():
+		# fully paid projects only wait for the build time; they take no money, so they do not count as ahead
+		var done: bool = rows[k].spent >= rows[k]["true"] - 1e-6
+		out[rows[k].id] = {"pos": ahead, "first": -1, "open": -1, "paid_now": done, "no_capital": money_per_year <= 1e-6}
+		if not done:
+			ahead += 1
 	var left := rows.duplicate(true)
 	for k in HORIZON:
 		var y: int = int(st.year) + k
@@ -82,6 +88,14 @@ static func waiting(sim, by := "you") -> int:
 			if not f[id].paid_now:
 				n += 1
 	return n
+
+
+
+## Why a project is not being paid, in one phrase.
+static func wait_reason(f: Dictionary) -> String:
+	if f.get("no_capital", false) or f.get("pos", 0) == 0:
+		return "this budget has no capital to spend this year"
+	return "%d older project%s paid first" % [f.pos, "s are" if f.pos > 1 else " is"]
 
 
 ## "about 2041", or a plain warning when that is after the game ends or too far to tell.
