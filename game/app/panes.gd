@@ -30,7 +30,11 @@ func _kpis() -> void:
 		["Authority debt", UI.money(h.debt), 0.0, true, ""],
 		["Approval", "%d%%" % roundi(h.appr), h.appr - h0.appr, true, str(roundi(absf(h.appr - h0.appr)))],
 	]
+	var more: bool = bool(app.settings._prefs().get("kpi_more", false))
+	var core := ["Population", "Avg commute", "Transit share", "Rush-hour delay", "Authority debt", "Approval"]
 	for row in it:
+		if not more and not core.has(row[0]):
+			continue
 		var v = VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		v.custom_minimum_size.x = 112
@@ -49,6 +53,12 @@ func _kpis() -> void:
 		pc.add_theme_stylebox_override("panel", s)
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
+	var tb := UI.button("Fewer ▴" if more else "More ▾", func():
+		app.settings._pref_set("kpi_more", not more)
+		_kpis())
+	tb.tooltip_text = "Show %s numbers about the region" % ("only the key" if more else "all 12")
+	tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	app.kpi_box.add_child(tb)
 
 
 # ================================================================ plan
@@ -363,11 +373,11 @@ func _proj_card(p: Dictionary) -> Control:
 func _proj_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = app.sim.st
 	var groups = [
-		["Under construction", "Paid for by Ontario, Canada and Toronto. Each opens on its official date at the earliest and usually slips. Metrolinx delivery reform: %d%%." % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
-		["New projects in progress", "Projects started by you, Metrolinx, Ontario and the cities.", func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
-		["Alto high-speed rail", "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.", func(p): return p.by == "fed"],
 		["Transit you can fund", "", func(p): return p.side == "t" and st.proj[p.id].status == "proposed" and p.by != "fed"],
 		["Roads you can fund", "", func(p): return p.side == "r" and st.proj[p.id].status == "proposed"],
+		["New projects in progress", "Projects started by you, Metrolinx, Ontario and the cities.", func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
+		["Under construction", "Paid for by Ontario, Canada and Toronto. Each opens on its official date at the earliest and usually slips. Metrolinx delivery reform: %d%%." % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
+		["Alto high-speed rail", "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.", func(p): return p.by == "fed"],
 		["Open or cancelled", "", func(p): return st.proj[p.id].status == "open" or st.proj[p.id].status == "cancelled"],
 	]
 	var seen = {}
