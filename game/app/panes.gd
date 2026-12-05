@@ -83,38 +83,45 @@ func _kpis() -> void:
 	app.kpi_box.add_child(tb)
 
 
-## One line of cause for a worse approval or rush-hour delay since last year. Reads state only.
+## "What changed" under the stats when approval or rush-hour delay gets worse. Reads only the two
+## latest annual history records, never current sliders, so it reports observations rather than
+## claimed causes (docs/why-attribution-contract.md, PR #18).
 func _why_line() -> void:
 	var st: Dictionary = app.sim.st
 	var l: Label = app.why_lbl
-	l.visible = false
-	if st.hist.size() < 2:
-		return
-	var h: Dictionary = st.hist[-1]
-	var p: Dictionary = st.hist[-2]
+	var t := why_text(st.hist)
+	l.text = t
+	l.visible = t != ""
+
+
+## Pure text for _why_line: "" means hidden. Thresholds: approval down >0.5, delay (TTI) up >0.02,
+## commute context when avgT rose >0.05 min, population context when it rose.
+static func why_text(hist: Array) -> String:
+	if hist.size() < 2:
+		return ""
+	var h: Dictionary = hist[-1]
+	var p: Dictionary = hist[-2]
 	var parts: Array = []
+	var context := false
 	if h.appr < p.appr - 0.5:
-		var pain: Dictionary = app.sim.painOf()
-		var names := {"levy": "city property-tax levies", "upzone": "upzoning", "fuel": "fuel tax", "toll": "tolls", "cordon": "the cordon charge", "park": "parking charges", "hst": "sales tax", "reg": "registration fees", "fare": "high fares", "dc": "development charges", "lvc": "land value capture"}
-		var best := ""
-		var bv := 0.0
-		for k in names:
-			if pain.get(k, 0.0) > bv:
-				bv = pain[k]
-				best = k
-		var why: String = "voters dislike " + names[best] if best != "" and bv >= 1.0 else ""
+		var ad := maxi(1, roundi(p.appr - h.appr))
+		var a := "Approval fell %d pt%s" % [ad, "" if ad == 1 else "s"]
 		if h.avgT > p.avgT + 0.05:
-			why += (" and " if why != "" else "") + "commutes got %s min longer" % JS.fixed_str(h.avgT - p.avgT, 1)
-		if why == "":
-			why = "it settles toward voters' mood each year"
-		parts.append("Approval fell %d: %s." % [roundi(p.appr - h.appr), why])
+			a += ", while commutes got %s min longer" % JS.fixed_str(h.avgT - p.avgT, 1)
+			context = true
+		parts.append(a + ".")
 	if h.tti > p.tti + 0.02:
-		var cause: String = "%sM more people share the same roads" % JS.fixed_str(h.pop - p.pop, 2) if h.pop > p.pop else "traffic is still adjusting"
-		parts.append("Rush-hour delay is up %d pts: %s." % [roundi((h.tti - p.tti) * 100), cause])
+		var dd := maxi(1, roundi((h.tti - p.tti) * 100))
+		var d := "Rush-hour delay rose %d pt%s" % [dd, "" if dd == 1 else "s"]
+		if h.pop > p.pop:
+			d += ", while the region gained %sM people" % JS.fixed_str(h.pop - p.pop, 2)
+			context = true
+		parts.append(d + ".")
 	if parts.is_empty():
-		return
-	l.text = "Why: " + " ".join(PackedStringArray(parts))
-	l.visible = true
+		return ""
+	if not context:
+		parts.append("Review Plan and network conditions; cause not isolated.")
+	return "What changed: " + " ".join(PackedStringArray(parts))
 
 
 # ================================================================ plan
