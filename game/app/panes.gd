@@ -293,7 +293,7 @@ func _role_card(v: VBoxContainer) -> void:
 	sec.add_child(UI.heading({"chief": "🚦", "premier": "🏛️", "mayor": "🏙️"}[app.sim.role_kind()] + " You are " + app.sim.role_title(), 19))
 	var goals = {
 		"chief": Region.f("Run the region's transit and roads money, fund any project, and keep the cities and {state} on side."),
-		"premier": Region.f("You run {agency} and the provincial highway program as well as the regional authority. Your choices decide what gets built across {province}, and the voters decide whether you stay."),
+		"premier": Region.f("You run {agency} and the {sub_adj_lc} highway program as well as the regional authority. Your choices decide what gets built across {province}, and the voters decide whether you stay."),
 		"mayor": Region.f("Your city's money and your city's projects are yours. {state} and the regional authority are run by others; win them over with results, and win your elections every four years."),
 	}
 	sec.add_child(UI.note(goals[app.sim.role_kind()]))
@@ -302,7 +302,7 @@ func _role_card(v: VBoxContainer) -> void:
 		sec.add_child(UI.label("⭐ Score %d / 1000   ·   riders %d · commutes %d · money %d · approval %d" % [sc.total, sc.riders, sc.commute, sc.money, sc.votes], 15, UI.HEAD_INK, true))
 		for gl in app.sim.goals():
 			sec.add_child(UI.label("%s %s  (now %s)" % ["✅" if gl.met else "⬜", gl.text, gl.now], 14, UI.GOOD if gl.met else UI.INK, true))
-		sec.add_child(UI.note({"chief": "You lose your job if approval drops below 38%% at the Premier's review every four years, or if debt passes $%dB." % roundi(app.sim.BROKE_DEBT),
+		sec.add_child(UI.note({"chief": Region.f("You lose your job if approval drops below 38%% at the {leader_title}'s review every four years, or if debt passes $%dB.") % roundi(app.sim.BROKE_DEBT),
 			"premier": "You need %d%% approval on election night to stay. Debt over $%dB also ends your time in office." % [roundi(app.sim.WIN_APPR), roundi(app.sim.BROKE_DEBT)],
 			"mayor": "You need %d%% approval on election night to stay. Debt over $%dB also ends your time in office." % [roundi(app.sim.WIN_APPR), roundi(app.sim.BROKE_DEBT)]}[app.sim.role_kind()]))
 	var res: Array = app.sim.st.get("role", {}).get("results", [])
@@ -340,7 +340,7 @@ func _mayor_levers(v: VBoxContainer) -> void:
 func _premier_levers(v: VBoxContainer) -> void:
 	var st: Dictionary = app.sim.st
 	var sec = UI.section(Region.n("state"))
-	_dslider(sec, st.prov, "split", "Provincial capital: highways ↔ transit", 0, 1, .05, func(x): return "%d%% transit" % roundi(x * 100), Region.f("Each year %s goes to {agency} transit and provincial highways in this split.") % UI.money(st.last.fin.get("provCap", 0.0)))
+	_dslider(sec, st.prov, "split", Region.f("{sub_adj} capital: highways ↔ transit"), 0, 1, .05, func(x): return "%d%% transit" % roundi(x * 100), Region.f("Each year %s goes to {agency} transit and {sub_adj_lc} highways in this split.") % UI.money(st.last.fin.get("provCap", 0.0)))
 	sec.add_child(UI.label("Tools you allow the region to use", 14))
 	var fl = HFlowContainer.new()
 	for t in [["fuel", "Fuel tax"], ["toll", "Highway tolls"], ["cordon", "Congestion charge"], ["park", "Parking levy"], ["hst", "Sales tax"], ["reg", "Registration tax"]]:
@@ -492,11 +492,11 @@ func _players_pane(v: VBoxContainer) -> void:
 	v.add_child(_agent(Region.n("state_gov"), "%s · %s" % [st.prov.leader, P.name], st.prov.statement,
 		"Capital %s/yr · %d%% transit · blocks: %s · next election by %d" % [UI.money(f.provCap), roundi(st.prov.split * 100), ", ".join(PackedStringArray(bl)) if bl.size() else "nothing", st.prov.next]))
 	v.add_child(_agent(Region.n("nation_gov"), "%s · %s" % [st.fed.leader, F.name], st.fed.statement,
-		"Immigration %d%% of today's level · transit fund %s/yr · roads %s/yr · EV mandate %d%% · Alto %s · next election %d" % [roundi(st.fed.get("imm", 1.0) * 100), UI.money(f.fedT), UI.money(f.fedR), roundi(st.fed.get("evm", 0.0) * 100), st.proj.f_alto2.status, st.fed.next]))
+		"Immigration %d%% of today's level · transit fund %s/yr · roads %s/yr · EV mandate %d%% · Alto %s · next election %d" % [roundi(st.fed.get("imm", 1.0) * 100), UI.money(f.fedT), UI.money(f.fedR), roundi(st.fed.get("evm", 0.0) * 100), app.sim.pstatus("f_alto2"), st.fed.next]))
 	var pri = []
 	for id in st.mx.priorities.slice(0, 4):
 		pri.append(app.sim.PI[id].name if app.sim.PI.has(id) else id)
-	v.add_child(_agent(Region.n("agency"), "Provincial transit agency", st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
+	v.add_child(_agent(Region.n("agency"), Region.f("{sub_adj} transit agency"), st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
 	for ci in app.sim.CITIES.size():
 		var c: Dictionary = app.sim.CITIES[ci]
 		var s: Dictionary = st.city[ci]

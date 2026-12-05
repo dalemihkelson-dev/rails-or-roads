@@ -165,6 +165,14 @@ func _new_game_dialog() -> void:
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
+	var regions: Array = Region.available()
+	var region_btn = OptionButton.new()
+	if regions.size() > 1:
+		g.add_child(UI.label("Region", 14))
+		for rid in regions:
+			region_btn.add_item(Region.title(rid))
+		region_btn.selected = maxi(0, regions.find(Region.id))
+		g.add_child(region_btn)
 	g.add_child(UI.label("Play as", 14, UI.INK, true))
 	var roles = [[{"kind": "chief"}, "🚦 Chief of the Transportation Authority (classic)"], [{"kind": "premier"}, "🏛️ " + Region.n("premier")]]
 	for id in app.sim.MAIN_CITIES:
@@ -196,6 +204,18 @@ func _new_game_dialog() -> void:
 	for k in wi_keys:
 		wi.add_item(app.sim.WHATIF[k].label)
 	g.add_child(wi)
+	if regions.size() > 1:
+		# mayors and starting points belong to a region: in another region offer the region-wide roles from today
+		region_btn.item_selected.connect(func(i):
+			var other: bool = regions[i] != Region.id
+			role_btn.set_item_text(1, "🏛️ " + str(Region.peek(regions[i]).get("names", {}).get("premier", Region.n("premier"))))
+			for k in range(2, role_btn.item_count):
+				role_btn.set_item_disabled(k, other)
+			if other and role_btn.selected >= 2:
+				role_btn.selected = 0
+			if other:
+				wi.selected = 0
+			wi.disabled = other)
 	g.add_child(UI.label("Game length", 14))
 	var yrs = OptionButton.new()
 	var lens = [[24, true, "One career: 24 years, to 2050 (you can lose)"], [50, true, "Long career: 50 years (you can lose)"], [100, false, "Sandbox: 100 years, no goals, can't lose"]]
@@ -211,6 +231,17 @@ func _new_game_dialog() -> void:
 	h.add_child(UI.button("Start", func():
 		var rl: Dictionary = roles[role_btn.selected][0].duplicate()
 		rl.stakes = lens[yrs.selected][1]
+		var rid: String = regions[region_btn.selected] if regions.size() > 1 else Region.id
+		if rid != Region.id:
+			# another region: its tables load with a new sim, so start it, save it and reload the scene
+			if rl.kind == "mayor":
+				rl = {"kind": "chief", "stakes": rl.stakes}  # city numbers belong to the old region
+			Region.use(rid)
+			var s2 = GameSim.new()
+			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": "today", "role": rl})
+			s2.save_to(app.SAVE_PATH)
+			app.get_tree().reload_current_scene()
+			return
 		app.sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 		app._clear_rollback()
 		app._undo_clear()
@@ -301,7 +332,7 @@ func _report() -> void:
 	v.add_theme_constant_override("separation", 10)
 	if app.sim.stakes() and st.over:
 		var sc = app.sim.score()
-		var why = {"lost": "The voters sent you home in %d." % st.year, "broke": "The books collapsed in %d and the province took over." % st.year, "fired": "The Premier let you go in %d." % st.year}.get(st.get("overWhy", ""), "You served your full term, to %d." % st.year)
+		var why = {"lost": "The voters sent you home in %d." % st.year, "broke": Region.f("The books collapsed in %d and the {sub_noun} took over.") % st.year, "fired": Region.f("The {leader_title} let you go in %d.") % st.year}.get(st.get("overWhy", ""), "You served your full term, to %d." % st.year)
 		var met = app.sim.goals().filter(func(gl): return gl.met).size()
 		v.add_child(UI.heading("⭐ Final score %d / 1000 · %s" % [sc.total, "★".repeat(met) + "☆".repeat(3 - met)], 28))
 		v.add_child(UI.label("%s Goals met: %d of 3." % [why, met], 16, UI.INK, true))

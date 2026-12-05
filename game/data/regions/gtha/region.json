@@ -1,5 +1,6 @@
 {
  "id": "gtha",
+ "title": "Greater Golden Horseshoe, Ontario (real map)",
  "names": {
   "core_city": "Toronto",
   "region_short": "GTHA",
@@ -12,8 +13,19 @@
   "nation_long": "Canada",
   "nation_gov": "Government of Canada",
   "agency": "Metrolinx",
+  "sub_adj": "Provincial",
+  "sub_adj_lc": "provincial",
+  "sub_noun": "province",
+  "leader_title": "Premier",
+  "fed_title": "Prime Minister",
   "hsr": "Alto high-speed rail",
   "hsr_desc": "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal."
+ },
+ "start": {
+  "prov_party": "PC",
+  "prov_leader": "Premier Doug Ford",
+  "fed_party": "LIB",
+  "fed_leader": "Prime Minister Mark Carney"
  },
  "paper": {
   "masthead": "The Horseshoe Herald",

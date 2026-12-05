@@ -357,6 +357,26 @@ func _run() -> void:
 		print("SMOKE FAIL region folders: region not recorded or region files missing")
 		quit(1)
 		return
+	# second region (slice 4): Kestrel Bay loads and plays, a save remembers it, and region 1 text is untouched
+	if Region.local("Landed at Pearson") != "Landed at Pearson" or not Region.has("island") or Region.n("leader_title") != "Premier":
+		print("SMOKE FAIL region 1: local names, features or terms changed")
+		quit(1)
+		return
+	Region.use("kestrel")
+	var ks = GameSim.new()
+	ks.newGame(5, 2040, {"role": {"kind": "chief", "stakes": true}})
+	for i in 5:
+		ks.step()
+	var kpath := OS.get_user_data_dir() + "/kestrel-smoke.json"
+	ks.save_to(kpath)
+	var k_ok: bool = ks.st.year == 2031 and ks.st.proj.has("k_xb") and float(ks.st.hist[-1].pop) > 2.5 and Region.n("leader_title") == "Governor" and not Region.has("island")
+	Region.use("gtha")
+	var k_reg := GameSim.region_of(kpath)
+	print("smoke: kestrel year ", ks.st.year, " pop ", snappedf(ks.st.hist[-1].pop, .01), "M, save region ", k_reg, ", titles ", Region.title("kestrel"), " / ", Region.title("gtha"))
+	if not k_ok or k_reg != "kestrel" or GameSim.region_of("user://no-such-save.json") != "gtha" or Region.title("kestrel") == "kestrel":
+		print("SMOKE FAIL second region: Kestrel didn't play 5 years, or its save region or title is wrong")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

@@ -86,9 +86,9 @@ func fund_sources(id: String) -> Array:
 		"premier":
 			var out = [["you", "Transportation Authority"]]
 			if p.side == "t":
-				out.push_front(["mx", Region.f("{agency} (provincial transit)")])
+				out.push_front(["mx", Region.f("{agency} ({sub_adj_lc} transit)")])
 			else:
-				out.push_front(["prov", "Provincial highways"])
+				out.push_front(["prov", Region.f("{sub_adj} highways")])
 			return out
 		"mayor":
 			var ci = role_city()
@@ -122,10 +122,10 @@ func elections(y: int) -> void:
 		# your own seat is decided by your approval, not by the AI's coin toss
 		var won: bool = float(st.prov.appr) >= WIN_APPR
 		if st.prov.party != prov_party:
-			provApply(prov_party, "Premier (you)")
+			provApply(prov_party, Region.f("{leader_title} (you)"))
 		st.prov.split = prov_split
 		st.prov.bans = prov_bans
-		st.prov.leader = "Premier (you)"
+		st.prov.leader = Region.f("{leader_title} (you)")
 		_result(y, won, Region.n("province"), st.prov.appr)
 	elif k == "mayor" and (y - 2026) % 4 == 0 and y > 2026:
 		var s: Dictionary = st.city[ci]
@@ -166,15 +166,15 @@ func step() -> void:
 		why = "broke"
 	elif role_kind() == "chief" and (y - 2026) % 4 == 0 and y > 2026:
 		var a = float(st.approval)
-		st.role.results.append({"y": y, "won": a >= FIRE_APPR, "where": "the Premier's review", "appr": a})
+		st.role.results.append({"y": y, "won": a >= FIRE_APPR, "where": Region.f("the {leader_title}'s review"), "appr": a})
 		if a < FIRE_APPR:
 			why = "fired"
 	if why != "":
 		st.over = true
 		st.overWhy = why
 		news({"lost": "Election night: the voters have had enough. Your time in office is over.",
-			"broke": "The books have collapsed: the province takes over the authority's finances and replaces you.",
-			"fired": "The Premier calls you in: with approval this low, your contract is not renewed."}[why])
+			"broke": Region.f("The books have collapsed: the {sub_noun} takes over the authority's finances and replaces you."),
+			"fired": Region.f("The {leader_title} calls you in: with approval this low, your contract is not renewed.")}[why])
 
 
 ## Your own place's transit share (a mayor's city, otherwise the whole region).

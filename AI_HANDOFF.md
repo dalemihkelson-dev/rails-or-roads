@@ -23,6 +23,20 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Region packs slices 4 and 5 (Kestrel Bay + region picker)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: architecture / gameplay
+- Task completed: second region, Kestrel Bay in the made-up State of Northmere (owner chose a made-up region, then "a state, not a province"). tools/make_region_kestrel.py generates game/data/regions/kestrel/ from region 1. New Region helpers: use, peek, title, local, has, start. Hard-coded Provincial/Premier/Prime Minister words and the 2026 governments now come from region.json. Region-1 story content is gated by feature (duffin, jobsites, annex, island, 3d). Missing region-1 project ids are guarded (pstatus). New game has a Region picker; the game picks its region from the autosave on start-up. Festivals and the starting 2D view are region data.
+- Files modified: game/ui/region.gd, game/ui/ui.gd, game/sim/sim.gd, sim_core.gd, sim_v3.gd, sim_v4.gd, sim_v7.gd, game/app/dialogs.gd, game/app/panes.gd, game/main.gd, game/map/festivals.gd, game/map/map_view.gd, game/data/regions/gtha/region.json, game/data/regions/kestrel/* (new), game/tools/region_smoke.gd (new), game/tools/smoke.gd, game/tools/playtest6.gd, tools/make_region_kestrel.py (new), docs/region-packs.md, CHANGELOG.md
+- Tests actually performed (automated, headless or xvfb): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR (new Kestrel check: 5 years, save region, titles; region-1 terms unchanged); parity.gd seeds 2026 (100 y), 7 and 11 (60 y) byte-identical to main; textdump identical except the new Region row in New game; region_smoke.gd kestrel 30 years OK; Kestrel news and stories over 4 seeds x 40 years contain no region-1 place names; playtest6.gd 15 years in Kestrel in the game window, 0 SCRIPT ERROR; New game picker driven in the window: switching to Kestrel reloads into Kestrel.
+- Known bugs or limitations: Kestrel 3D view not built (button disabled); no Kestrel what-if starting points; mayor roles only after the reload; power grid uses region 1's state-wide numbers; the Olympics event still cites Montreal (real history, kept).
+- Financial or usage impact: $0.
+- Recommended next task: Kestrel 3D (city3d/harbour/waterway coordinates), then a small tutorial map.
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

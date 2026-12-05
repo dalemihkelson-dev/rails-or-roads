@@ -3,6 +3,8 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- A second region: **Kestrel Bay, State of Northmere**, a made-up bay city with five towns, its own lines, projects, parties, festivals and newspaper. Pick it under Game > New game > Region. It plays on the 2D map for now (its 3D view comes next). The Greater Golden Horseshoe plays exactly as before.
+- The year label no longer shows "2026.0" after loading a save.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.
 - The line under the stats is now "What changed": it reports what moved since last year (approval, rush-hour delay, commute, population) instead of guessing a cause, and says when the cause is not isolated.

@@ -1,0 +1,284 @@
+{
+ "id": "kestrel",
+ "title": "Kestrel Bay, State of Northmere (made-up region)",
+ "names": {
+  "core_city": "Kestrel",
+  "region_short": "Kestrel Bay",
+  "region_long": "Kestrel Bay region",
+  "province": "Northmere",
+  "state": "the Northmere statehouse",
+  "state_gov": "State of Northmere",
+  "premier": "Governor of Northmere",
+  "nation": "the federal government",
+  "nation_long": "the federal government",
+  "nation_gov": "Federal Government",
+  "agency": "Northmere Transit",
+  "sub_adj": "State",
+  "sub_adj_lc": "state",
+  "sub_noun": "state",
+  "leader_title": "Governor",
+  "fed_title": "President",
+  "hsr": "Intercity rail",
+  "hsr_desc": "No intercity high-speed rail is planned here yet."
+ },
+ "start": {
+  "prov_party": "COM",
+  "prov_leader": "Governor Ruth Calder",
+  "fed_party": "LIB",
+  "fed_leader": "President Elena Marsh"
+ },
+ "paper": {
+  "masthead": "The Bay Courier",
+  "towns": "Kestrel · Port Ashby · Fenwick · Larch Valley · Saltmarsh",
+  "reader_town": "Kestrel",
+  "classifieds": [
+   "FOR SALE: dinghy, one oar. Bay views included.",
+   "WANTED: anyone who has seen the 6:40 ferry leave on time.",
+   "FREE: a box of herring festival hats.",
+   "LOST: a Kestrel Transit pass, somewhere on the loop."
+  ],
+  "teams": [
+   [
+    "Kestrel Gulls",
+    "win a hockey thriller in overtime"
+   ],
+   [
+    "Kestrel Gulls",
+    "lose in the first round, and the harbour sighs"
+   ],
+   [
+    "Bay Rovers",
+    "draw at home in the fog"
+   ]
+  ]
+ },
+ "glossary": [
+  [
+   "levy",
+   "levy",
+   "A tax added on top of something, here usually property tax, set aside to pay for transit or roads."
+  ],
+  [
+   "BRT",
+   "BRT",
+   "Bus rapid transit: buses in their own lanes or busway, with stations and few stops, so they run fast like a train but cost much less."
+  ],
+  [
+   "LRT",
+   "LRT",
+   "Light rail transit: modern streetcars on their own tracks, faster than a bus, cheaper than a subway."
+  ],
+  [
+   "modal split",
+   "modal split",
+   "How trips are divided between ways of travelling: car, transit, walking and cycling."
+  ],
+  [
+   "transit share",
+   "transit share",
+   "The share of all trips taken by bus, streetcar or train."
+  ],
+  [
+   "GO",
+   "commuter rail",
+   "Commuter rail: the regional trains (Ash Valley and Bayshore lines)."
+  ],
+  [
+   "rush-hour delay",
+   "rush-hour delay",
+   "How much longer a drive takes at rush hour than on an empty road. +30% means a 30-minute trip takes 39."
+  ],
+  [
+   "opex",
+   "opex",
+   "Operating cost: the yearly bill to run something (drivers, power, repairs), on top of the cost to build it."
+  ],
+  [
+   "state of good repair",
+   "state of good repair",
+   "Fixing and replacing what already exists (tracks, bridges, buses) so it doesn't fall apart."
+  ],
+  [
+   "upzon",
+   "upzoning",
+   "Allowing taller or denser buildings than the old rules did, usually near stations."
+  ],
+  [
+   "development charge",
+   "development charges",
+   "Fees builders pay the city for each new home or office, to help pay for the roads, pipes and transit it will need."
+  ],
+  [
+   "land value capture",
+   "land value capture",
+   "Taxing some of the jump in land value near a new station to help pay for the line."
+  ],
+  [
+   "congestion charge",
+   "congestion charge",
+   "A daily fee to drive into the busiest part of downtown, like London and Stockholm charge."
+  ],
+  [
+   "cordon",
+   "cordon charge",
+   "A daily fee to drive into the busiest part of downtown."
+  ],
+  [
+   "fare integration",
+   "fare integration",
+   "One fare across the region: no paying twice when you switch from a local bus to GO or the subway."
+  ],
+  [
+   "induced demand",
+   "induced demand",
+   "When you add road space, more people choose to drive, so traffic fills it up again within a few years."
+  ],
+  [
+   "VKT",
+   "VKT",
+   "Vehicle kilometres travelled: the total distance driven by all vehicles."
+  ],
+  [
+   "TBM",
+   "TBM",
+   "Tunnel boring machine: the giant drill that digs subway tunnels."
+  ],
+  [
+   "NIMBY",
+   "NIMBY",
+   "\"Not in my back yard\": neighbours who oppose new housing or transit near them."
+  ],
+  [
+   "P3",
+   "P3",
+   "Public-private partnership: a company builds and often runs a project, and the government pays it over many years."
+  ],
+  [
+   "elevated metro",
+   "elevated metro",
+   "A subway-style train on a raised track above the street: cheaper than a tunnel, faster than LRT."
+  ]
+ ],
+ "views": [
+  [
+   "Region",
+   -79.33781,
+   43.88489,
+   0,
+   300
+  ],
+  [
+   "Kestrel",
+   -79.4,
+   43.83993,
+   40,
+   22
+  ],
+  [
+   "Larch Valley",
+   -79.47463,
+   44.16367,
+   30,
+   30
+  ]
+ ],
+ "local": {
+  "Pickering units 5-8": "Ashby Point's old units",
+  "Refurbished Pickering units": "Refurbished Ashby Point units",
+  "Wesleyville large nuclear (Port Hope)": "Holm Bay large nuclear",
+  "Bruce C": "Northmere C",
+  "The Bank of Canada": "The central bank",
+  "A new Canada–US trade deal": "A new national trade deal",
+  "across the 905": "across the region",
+  "Washington raises tariffs on Canadian goods. Factories in Brampton, Oshawa, Hamilton and Windsor-bound supply chains feel it first.": "Overseas markets raise tariffs on the nation's goods. Factories around Port Ashby feel it first.",
+  "the Don Valley Parkway and part of Union Station": "the Harbour Road underpass and part of Central Station",
+  "A Line 2 signal failure shuts the subway east of Yonge": "A signal failure shuts the Loop Line east of downtown",
+  "the Gardiner": "the Harbour Road viaduct",
+  "GO Transit workers": "Commuter rail workers",
+  "TTC workers": "Kestrel transit workers",
+  "The Jays win": "The Gulls win",
+  "The Raptors win": "The Bay Rovers win",
+  "Landed at Pearson": "Landed at Kestrel Airport",
+  "Took the UP Express and two buses": "Took the airport shuttle and two buses",
+  "seniors' Presto card": "seniors' Bay Pass",
+  "the Toronto Marathon": "the Kestrel Marathon",
+  "on the Humber": "on the Ash River",
+  "the Martin Goodman Trail": "the bay boardwalk",
+  "the 501 Queen": "the Harbour Line",
+  "take the UP Express": "take the airport shuttle"
+ },
+ "festivals": [
+  [
+   "herring",
+   "Herring Festival",
+   "Kestrel piers",
+   [
+    -79.38756,
+    43.83094
+   ],
+   200,
+   3,
+   "food",
+   [
+    "Off to the Herring Festival!",
+    "Smoked fish and a band on the piers.",
+    "Taking the Harbour Line down to the piers."
+   ]
+  ],
+  [
+   "regatta",
+   "Ash River Regatta",
+   "Larch Valley riverbank",
+   [
+    -79.47463,
+    44.16367
+   ],
+   160,
+   2,
+   "culture",
+   [
+    "Regatta day on the Ash River!",
+    "Cheering for the student crews."
+   ]
+  ],
+  [
+   "lanterns",
+   "Bay of Lanterns",
+   "Harbourfront",
+   [
+    -79.4,
+    43.83993
+   ],
+   290,
+   1,
+   "lights",
+   [
+    "Lanterns on the bay tonight.",
+    "Out late for the Bay of Lanterns."
+   ]
+  ],
+  [
+   "fair",
+   "Fenwick County Fair",
+   "Fenwick fairgrounds",
+   [
+    -78.80297,
+    43.96583
+   ],
+   240,
+   4,
+   "fair",
+   [
+    "County fair! Going to see the animals.",
+    "Fair food and the tractor pull."
+   ]
+  ]
+ ],
+ "fit": [
+  439,
+  97,
+  651,
+  610
+ ],
+ "features": []
+}

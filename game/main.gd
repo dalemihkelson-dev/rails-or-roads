@@ -96,6 +96,7 @@ func _ready() -> void:
 	add_child(loading)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	Region.use(GameSim.region_of(SAVE_PATH))
 	sim = GameSim.new()
 	var fresh := not sim.load_from(SAVE_PATH)
 	if fresh:
@@ -369,6 +370,9 @@ func _map_tools() -> Control:
 	var b3 = UI.button("🏙️ 3D", _toggle_3d)
 	b3.toggle_mode = true
 	b3.tooltip_text = "3D city view: drag to move, right-drag to turn, wheel to zoom, Q/E to rotate"
+	if not Region.has("3d"):
+		b3.disabled = true
+		b3.tooltip_text = "The 3D view isn't ready for this region yet. The 2D map has everything you need."
 	h.add_child(b3)
 	ride_btn = UI.button("🚆 Ride a train", func(): city3d.follow_next())
 	ride_btn.tooltip_text = "Follow a train in 3D (or click one)"
@@ -668,7 +672,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # ================================================================ render
 func render() -> void:
-	lbl_year.text = str(sim.st.year)
+	lbl_year.text = str(int(sim.st.year))
 	_apply_unlocks()
 	if city3d.visible:
 		city3d.refresh()
@@ -745,7 +749,7 @@ func _refresh_money() -> void:
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 20)
-	var rows = [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], ["Provincial and federal operating grants", f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
+	var rows = [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], [Region.f("{sub_adj} and federal operating grants"), f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
 		["Bus & streetcar service", -f.X.bus], ["Subway, LRT & GO operations", -f.X.rail], ["Transit repair (always funded)", -f.X.trSOGR], ["Road operations & repair (always funded)", -f.X.rdOps - f.X.rdSOGR], ["Weather damage", -f.X.weather], ["Debt payments", -f.X.debt],
 		["Left for new building" + ((" (emergency borrowing %s)" % UI.money(f.emergency)) if f.emergency > 0 else ""), f.free - f.borrow, true]]
 	for r in rows:
@@ -1173,6 +1177,8 @@ func _paper() -> void:
 # ================================================================ 3D city view
 func _toggle_3d() -> void:
 	var on = not city3d.visible
+	if on and not Region.has("3d"):
+		return  # this region's 3D city isn't built yet (docs/region-packs.md)
 	if on:
 		if city3d.sim == null:
 			city3d.setup(sim, map.world)
