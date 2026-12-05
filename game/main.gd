@@ -951,12 +951,16 @@ func _photo_mode(on: bool) -> void:
 		await _toggle_3d()
 	photo = on
 	if on:
-		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs]
+		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs, person_card]
 		for c in mapwrap.get_children():
 			if c != city3d and c != map and c is Control and c.visible:
 				photo_hidden.append(c)
 		for c in photo_hidden:
 			c.visible = false
+		# no labels or speech bubbles in pictures
+		city3d.labels_off = true
+		for n in [city3d.label_root, city3d.rider_root, city3d.fx_root]:
+			n.visible = false
 		city3d.daynight = true
 		photo_hint = UI.label("📷 Photo mode · drag and scroll to frame · [ ] time of day · T blur · F12 save · P to leave", 13, Color(1, 1, 1, .75))
 		photo_hint.position = Vector2(14, 10)
@@ -968,6 +972,9 @@ func _photo_mode(on: bool) -> void:
 		for c in photo_hidden:
 			if is_instance_valid(c):
 				c.visible = true
+		city3d.labels_off = false
+		for n in [city3d.label_root, city3d.fx_root]:
+			n.visible = true
 		photo_hidden = []
 		if photo_hint and is_instance_valid(photo_hint):
 			photo_hint.queue_free()

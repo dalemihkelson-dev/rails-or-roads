@@ -700,17 +700,18 @@ func _trees() -> void:
 		mm.use_colors = true
 		mm.mesh = tree_mesh
 		mm.instance_count = list.size()
+		# visibility range is measured from the node's origin, so put each chunk at its centre
+		var centre = Vector2((key.x + .5) * 40.0, (key.y + .5) * 40.0)
 		for i in list.size():
 			var sc = r.randf_range(0.7, 1.4)
 			var b = Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.3), sc))
-			mm.set_instance_transform(i, Transform3D(b, V(list[i], 0.03)))
+			mm.set_instance_transform(i, Transform3D(b, V(list[i] - centre, 0.03)))
 			mm.set_instance_color(i, greens[r.randi() % greens.size()].lerp(Color(0.6, 0.66, 0.4), r.randf() * .3))
 		var mmi = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = m
+		mmi.position = V(centre)
 		mmi.visibility_range_end = 110.0
-		mmi.visibility_range_end_margin = 20.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mmi)
 		tree_nodes.append(mmi)
@@ -1959,6 +1960,7 @@ func _fest_site(f: Array) -> Node3D:
 var policy_root: Node3D
 var rider_root: Node3D
 var rider_labels = {}       # line name -> Label3D
+var labels_off = false      # photo mode
 var _rider_t = 0.0
 var pol_seen = {}           # what the street shows now, so the year card can say what changed
 
@@ -2069,7 +2071,7 @@ func _sign_label(t: String, col: Color) -> Label3D:
 
 ## "Line 5 Eglinton · 214 riders today" over each open line, when you are close enough to care.
 func _update_rider_labels() -> void:
-	var vis = dist < 70.0 and citizens.visible
+	var vis = dist < 70.0 and citizens.visible and not labels_off
 	rider_root.visible = vis
 	if not vis:
 		return
