@@ -42,7 +42,7 @@ func _event_dialog() -> void:
 	h.add_child(UI.label(e[1], 40))
 	var tv = VBoxContainer.new()
 	tv.add_child(UI.label(str(E.y), 14, UI.MUT))
-	tv.add_child(UI.heading(e[2], 24))
+	tv.add_child(UI.heading(Region.f(e[2]), 24))
 	h.add_child(tv)
 	v.add_child(h)
 	v.add_child(UI.label(app.sim.evText(E.id, E.ctx), 15, UI.INK, true))
@@ -56,7 +56,7 @@ func _event_dialog() -> void:
 		b.pressed.connect(func():
 			app.sim.resolveEv(k, false)
 			app._close_modal()
-			app._toast("%s: %s" % [e[2], o[0]])
+			app._toast("%s: %s" % [Region.f(e[2]), o[0]])
 			app._save()
 			app.render())
 		v.add_child(b)

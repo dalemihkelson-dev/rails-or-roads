@@ -282,7 +282,7 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 	v3Record()
 	v4Record()
 	news("Welcome to 2026. Line 5 Eglinton and Line 6 Finch West have just opened. Ontario Line, the Scarborough and Yonge North subway extensions, Eglinton West, the Hazel McCallion LRT, Highway 413 and the Bradford Bypass are under construction.")
-	news("Your role: chair of a new GTHA Transportation Authority. You control regional taxes, borrowing and where regional capital goes. Cities, Queen's Park, Ottawa and Metrolinx are run by AI players with their own goals.")
+	news(Region.f("Your role: chair of a new {region_short} Transportation Authority. You control regional taxes, borrowing and where regional capital goes. Cities, {state}, {nation} and {agency} are run by AI players with their own goals."))
 
 
 # ---------------------------------------------------------------- network
@@ -854,13 +854,13 @@ func elections(y: int) -> void:
 		var leader: String = "Premier Doug Ford" if party == "PC" and inc == "PC" and y < 2031 else "%s Premier" % PROV_PARTIES[party].name
 		if party != inc:
 			provApply(party, leader)
-			news("Ontario election: a %s government takes power. %s" % [PROV_PARTIES[party].name, PROV_PARTIES[party].blurb])
+			news(Region.f("{province} election: a %s government takes power. %s") % [PROV_PARTIES[party].name, PROV_PARTIES[party].blurb])
 		else:
 			st.prov.leader = leader
-			news("Ontario election: the %s government is re-elected." % PROV_PARTIES[party].name)
+			news(Region.f("{province} election: the %s government is re-elected.") % PROV_PARTIES[party].name)
 		st.prov.next = y + 4 + (-1 if r.n() < .25 else 0)
 		st.prov.due = true
-		st.alert = "Ontario election"
+		st.alert = Region.f("{province} election")
 	if y == st.fed.next:
 		var inc: String = st.fed.party
 		var hpI: float = st.hist[-1].homePrice / st.hist[0].homePrice if st.hist.size() else 1.0
@@ -893,7 +893,7 @@ func elections(y: int) -> void:
 				var s: Dictionary = st.proj[id]
 				if s.status == "building" and r.n() < .6:
 					s.status = "cancelled"
-					news("Ottawa cancels %s. Sunk design and early-works money is written off." % PI[id].name)
+					news(Region.f("{nation} cancels %s. Sunk design and early-works money is written off.") % PI[id].name)
 		st.fed.next = y + 4
 		st.fed.due = true
 		st.alert = (st.alert + " · " if st.alert else "") + "Federal election"
@@ -1027,10 +1027,10 @@ func macro(y: int) -> void:
 				news("Recession: tax revenue falls and growth slows for two years.")
 			"fedT":
 				fx.grantT += 3
-				news("Ottawa announces a $3B one-time transit infrastructure top-up for the region.")
+				news(Region.f("{nation} announces a $3B one-time transit infrastructure top-up for the region."))
 			"provR":
 				fx.grantR += 2.5
-				news("Queen's Park announces a $2.5B one-time \"Get It Built\" roads fund.")
+				news(Region.f("{state} announces a $2.5B one-time \"Get It Built\" roads fund."))
 			"tbm":
 				var b = PJ.filter(func(p): return st.proj[p.id].status == "building" and p.side == "t" and p.get("line"))
 				if b.size():
@@ -1121,7 +1121,7 @@ func macro(y: int) -> void:
 			"reformWin":
 				if st.mx.reformInvest >= 2 and e.r < .7:
 					st.reform = clamp_(st.reform + .15, 0, 1)
-					news("Metrolinx delivery reform pays off: a new project finishes on budget. Future delays should shrink.")
+					news(Region.f("{agency} delivery reform pays off: a new project finishes on budget. Future delays should shrink."))
 	st.tripRate += (st.remote - st.tripRate) * .35
 	if st.get("av"):
 		st.capMul = minf(1.15, st.capMul + .015)
@@ -1201,9 +1201,9 @@ func startProject(id: String, by: String) -> void:
 
 func byName(by: String) -> String:
 	if by == "you": return "The Transportation Authority"
-	if by == "mx": return "Metrolinx"
-	if by == "prov": return "Ontario"
-	if by == "fed": return "Ottawa"
+	if by == "mx": return Region.n("agency")
+	if by == "prov": return Region.n("province")
+	if by == "fed": return Region.n("nation")
 	var c = by_city(by)
 	return c.name if c else by
 
@@ -2226,7 +2226,7 @@ func moments(y: int) -> void:
 	var n = 1 if r.n() < .5 else 2
 	for k in n:
 		var mo: Array = MOMENTS[int(floor(r.n() * MOMENTS.size()))]
-		news("Toronto moment: " + mo[0])
+		news(Region.f("{core_city} moment: ") + mo[0])
 		st.buzz += mo[1] * .5
 		st.shareShock += mo[2]
 
