@@ -346,6 +346,17 @@ func _run() -> void:
 		print("SMOKE FAIL region: region.json missing names, views, glossary or masthead")
 		quit(1)
 		return
+	# region folders (slice 3): data loads from data/regions/<id>/, saves record the region,
+	# and an old save without the field still loads
+	var sd: Dictionary = m.sim.save_data()
+	var old_save := sd.duplicate()
+	old_save.erase("region")
+	m.sim.load_data(JSON.parse_string(JSON.stringify(old_save)))
+	print("smoke: regions ", Region.available(), " save region ", sd.get("region"), " tables from ", Region.file("tables.json"))
+	if sd.get("region") != "gtha" or not Region.available().has("gtha") or not FileAccess.file_exists(Region.file("osm.json")):
+		print("SMOKE FAIL region folders: region not recorded or region files missing")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

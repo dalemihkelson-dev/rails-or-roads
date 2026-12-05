@@ -136,10 +136,10 @@ func _layer(fade_from := -99.0, fade_to := -99.0) -> Node2D:
 
 
 func _build_base() -> void:
-	var f = FileAccess.open("res://data/osm.json", FileAccess.READ)
+	var f = FileAccess.open(Region.file("osm.json"), FileAccess.READ)
 	osm = JSON.parse_string(f.get_as_text())
-	if FileAccess.file_exists("res://data/osm_tris.json"):
-		var tj = JSON.parse_string(FileAccess.open("res://data/osm_tris.json", FileAccess.READ).get_as_text())
+	if FileAccess.file_exists(Region.file("osm_tris.json")):
+		var tj = JSON.parse_string(FileAccess.open(Region.file("osm_tris.json"), FileAccess.READ).get_as_text())
 		if tj is Dictionary and tj.has("water"):
 			water_tris = tj.water
 	# land

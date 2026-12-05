@@ -6,10 +6,14 @@ extends "res://sim/sim_v7.gd"
 
 ## Everything needed to resume a game later.
 func save_data() -> Dictionary:
-	return {"v": 1, "st": st, "hosp": HOSP}
+	return {"v": 1, "st": st, "hosp": HOSP, "region": Region.id}
 
 
 func load_data(d: Dictionary) -> void:
+	# saves from before region packs have no region field: they are the default region
+	var reg: String = str(d.get("region", Region.DEFAULT))
+	if reg != Region.id:
+		push_warning("Save is from region '%s' but '%s' is loaded; loading it anyway." % [reg, Region.id])
 	_reset_tables()
 	st = d.st
 	HOSP = d.get("hosp", HOSP)

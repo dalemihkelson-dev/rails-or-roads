@@ -3,7 +3,7 @@
 The owner said on 2026-12-05 that Right of Way does not have to stay GTA-specific if that helps in the long run. This plan keeps the GTA as region 1 and makes other regions possible without a rewrite. Nothing here changes the game yet.
 
 ## What is already data
-`game/data/tables.json` holds most of the region: 17 zones (`ZD`, with population, jobs, travel times), 14 cities (`CITIES`, with leaders and leanings), 81 lines, 32 highways, 51 projects (`PJ`), parties (`PROV_PARTIES`, `FED_PARTIES`), hospitals, campuses, landmarks, festivals and the shoreline. `game/data/osm.json` and `osm_tris.json` hold the map geometry. So a second region is mostly a second set of these files.
+`game/data/regions/gtha/tables.json` holds most of the region: 17 zones (`ZD`, with population, jobs, travel times), 14 cities (`CITIES`, with leaders and leanings), 81 lines, 32 highways, 51 projects (`PJ`), parties (`PROV_PARTIES`, `FED_PARTIES`), hospitals, campuses, landmarks, festivals and the shoreline. `osm.json` and `osm_tris.json` in the same folder hold the map geometry. So a second region is mostly a second set of these files.
 
 ## What is still hard-coded (about 220 literal mentions in 20 scripts)
 | Where | Count | What |
@@ -39,7 +39,7 @@ Code reads names through one helper (`Region.t("gov.state")`) instead of literal
    - 2b (done): newspaper sports lines in region.json; `EVT` titles may hold `{placeholders}`, filled where shown (dialog, toast, news, chronicle).
    - Left for slice 3, because they drive sim logic: team names in the event calendar ("Jays" changes ridership), festivals, letters (with their numbers). MOMENTS is already in tables.json.
    - Region-unique content (407 ETR lease, Billy Bishop, de-amalgamation, Greenbelt, Toronto Island ferries, the opening news) stays as GTA features. A new region switches them off or replaces them with its own.
-3. **Region-aware loading**: `tables.json` and `osm*.json` are read from the region folder. Saves record `region`; a missing field means `gtha`.
+3. **Region-aware loading** (done): all four files live in `game/data/regions/gtha/` and load through `Region.file()`. Saves record `region`; a missing field means `gtha`. Export filters include `data/regions/*/*.json`.
 4. **A second region**: either a small fictional region (cheapest; no real data licensing, good for a tutorial map) or another real metro built from OpenStreetMap (ODbL, attribution needed). The owner's call when we get there.
 5. **Region picker** in New game.
 
