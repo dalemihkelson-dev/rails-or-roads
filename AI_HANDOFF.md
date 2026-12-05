@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Playtest round 6 (years 1-15): capital queue made visible
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: QA + engineering
+- Task completed: scripted 15-year playtest (game/tools/playtest6.gd). Top friction: projects funded after a big one get $0 for 10+ years (oldest-first payment), but the Fund reply promised the planned year and the stats said "15 building". Added app/capital_queue.gd, a read-only forecast that replays the payment rule. The forecast now drives the Fund reply, the "Waiting for money" line on Projects cards, "If funded now" on proposals and "N waiting" in the Capital box.
+- Branch and commit: claude/project-thread-tz7jhe (see PR)
+- Pull request: see issue #19
+- Files modified: game/app/capital_queue.gd (new), game/app/panes.gd, game/main.gd, game/tools/check.gd, game/tools/smoke.gd, game/tools/playtest6.gd (new), CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed (automated, headless Godot 4.7.2 + Node): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR, with a new capital-queue check; harness npm test OK; 100-year parity compare.py exit 0 (max rel diff 2.95e-10); perf.gd 345 draw calls, 4.02M prims, no PERF FAIL; playtest6.gd before/after screenshots; save, reload and continue at 2041.
+- Test results: all pass. No sim code changed, so parity is unchanged.
+- Known bugs or limitations: the forecast assumes this year's capital repeats and does not reveal hidden lateness, so it can be optimistic (seen: 4 years in 1 of 3 seeds). Premier and mayor budgets were not exercised.
+- Financial or usage impact: $0.
+- Questions for the other AI: should money be shared across projects instead of oldest first? That would be a sim change that breaks parity with reference/, so it needs a decision. Also, PR #18: approval falls in years 10-15 with the same levy Why line every year; please add a lever pointer to the fixture list.
+- Recommended next task: the funding design decision above; repeated events (same event in 2027 and 2036); human playtest.
+
+---
+
 ## 2026-12-05 - Action replies always show (funding toast no longer lost)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

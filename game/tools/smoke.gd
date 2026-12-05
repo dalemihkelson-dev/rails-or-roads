@@ -221,6 +221,74 @@ func _run() -> void:
 		print("SMOKE FAIL toast: action reply hidden or box overfull")
 		quit(1)
 		return
+	# capital queue (playtest 6): a project funded behind a big one gets no money; the UI must say so
+	m.sim.newGame(7, 2050, {})
+	m.render()
+	var big := ""
+	var small := ""
+	for p in m.sim.PJ:
+		if p.side == "t" and m.sim.st.proj[p.id].status == "proposed" and m.sim.fund_sources(p.id).size():
+			if big == "" and p.cost >= 8.0:
+				big = p.id
+			elif small == "" and p.cost < 5.0:
+				small = p.id
+	var CQ = load("res://app/capital_queue.gd")
+	m._fund(big, "you")
+	var hypo: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": small, "cost": m.sim.PI[small].cost, "yrs": m.sim.PI[small].yrs})[small]
+	m._fund(small, "you")
+	var reply: String = m.toast_box.get_child(m.toast_box.get_child_count() - 1).text
+	var fq = CQ.forecast(m.sim, "you", "t")
+	# review of PR #20: the "if funded now" forecast must agree with the funded one (same queue place)
+	if hypo.pos != fq[small].pos or hypo.paid_now != fq[small].paid_now:
+		print("SMOKE FAIL capital queue: proposal forecast ", hypo, " differs from funded ", fq[small])
+		quit(1)
+		return
+	# a fully paid older project takes no money, so it must not count as ahead
+	var keep_spent: float = m.sim.st.proj[big].spent
+	m.sim.st.proj[big].spent = m.sim.st.proj[big]["true"]
+	var paid_ahead: Dictionary = CQ.forecast(m.sim, "you", "t")[small]
+	m.sim.st.proj[big].spent = keep_spent
+	# no capital at all is a different reason than a queue
+	var keep_pots = m.sim.st.pots
+	m.sim.st.pots = {"you": {"t": 0.0, "r": 0.0}}
+	var broke: Dictionary = CQ.forecast(m.sim, "you", "t")[big]
+	m.sim.st.pots = keep_pots
+	print("smoke: queue edge cases paid_ahead ", paid_ahead, " broke ", CQ.wait_reason(broke))
+	if paid_ahead.pos != 0 or not paid_ahead.paid_now or broke.paid_now or not CQ.wait_reason(broke).contains("no capital"):
+		print("SMOKE FAIL capital queue: paid-ahead or no-capital case wrong")
+		quit(1)
+		return
+	m.sim.step()
+	m._after_year()
+	m.render()
+	var card_txt := []
+	var card = m.pane_views._proj_card(m.sim.PI[small])
+	var stack = [card]
+	while stack.size():
+		var n = stack.pop_back()
+		if n is Label:
+			card_txt.append(n.text)
+		stack.append_array(n.get_children())
+	card.free()
+	print("smoke: queue reply '", reply, "' forecast ", fq[small], " spent ", m.sim.st.proj[small].spent, " card ", card_txt)
+	if fq[small].pos != 1 or fq[small].paid_now or m.sim.st.proj[small].spent > 0.0 or not reply.contains("1 older project is paid first") or not " ".join(card_txt).contains("Waiting for money"):
+		print("SMOKE FAIL capital queue: waiting project not explained")
+		quit(1)
+		return
+	# reverse funding order in the same year: the sim breaks the tie by project list order, so must the forecast
+	m.sim.newGame(7, 2050, {})
+	m.render()
+	m._fund(small, "you")
+	var hyp_big: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": big, "cost": m.sim.PI[big].cost, "yrs": m.sim.PI[big].yrs})[big]
+	m._fund(big, "you")
+	var rq: Dictionary = CQ.forecast(m.sim, "you", "t")
+	m.sim.step()
+	var got := {big: m.sim.st.proj[big].spent > 0.0, small: m.sim.st.proj[small].spent > 0.0}
+	print("smoke: reverse order forecast ", rq, " hypothetical big ", hyp_big, " paid after a year ", got)
+	if hyp_big.pos != rq[big].pos or got[big] != rq[big].paid_now or got[small] != rq[small].paid_now:
+		print("SMOKE FAIL capital queue: reverse funding order forecast does not match the sim")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
