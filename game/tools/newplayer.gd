@@ -53,7 +53,7 @@ func _run() -> void:
 			3:
 				for pid in m.sim.st.proj:
 					if m.sim.st.proj[pid].status == "proposed" and m.sim.fund_sources(pid).size():
-						m.sim.startProject(pid, m.sim.fund_sources(pid)[0][0])
+						m._fund(pid, m.sim.fund_sources(pid)[0][0])
 						break
 			4: t._manual_next()
 			5: m._advance(1)

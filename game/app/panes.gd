@@ -30,8 +30,16 @@ func _kpis() -> void:
 		["Authority debt", UI.money(h.debt), 0.0, true, ""],
 		["Approval", "%d%%" % roundi(h.appr), h.appr - h0.appr, true, str(roundi(absf(h.appr - h0.appr)))],
 	]
+	var fin: Dictionary = app.sim.st.last.get("fin", {}) if app.sim.st.get("last") else {}
+	var building := 0
+	for pid in app.sim.st.proj:
+		if app.sim.st.proj[pid].status == "building" and app.sim.st.proj[pid].get("by") == "you":
+			building += 1
+	var cap_note := "%d building" % building if building else "to spend on new lines"
+	if fin.has("free"):
+		it.insert(4, ["Capital this year", UI.money(fin.free + fin.fedT + fin.fedR), 0.0, true, cap_note])
 	var more: bool = bool(app.settings._prefs().get("kpi_more", false))
-	var core := ["Population", "Avg commute", "Transit share", "Rush-hour delay", "Authority debt", "Approval"]
+	var core := ["Population", "Avg commute", "Transit share", "Rush-hour delay", "Capital this year", "Authority debt", "Approval"]
 	for row in it:
 		if not more and not core.has(row[0]):
 			continue
@@ -46,6 +54,8 @@ func _kpis() -> void:
 			var good: bool = (d > 0) == row[3]
 			dl.text = ("+" if d > 0 else "−") + row[4] + " since 2026"
 			dl.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
+		elif row[0] == "Capital this year":
+			dl.text = row[4]
 		v.add_child(dl)
 		var pc = PanelContainer.new()
 		var s = UI.card_style()
@@ -53,12 +63,47 @@ func _kpis() -> void:
 		pc.add_theme_stylebox_override("panel", s)
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
+	_why_line()
 	var tb := UI.button("Fewer ▴" if more else "More ▾", func():
 		app.settings._pref_set("kpi_more", not more)
 		_kpis())
 	tb.tooltip_text = "Show %s numbers about the region" % ("only the key" if more else "all 12")
 	tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	app.kpi_box.add_child(tb)
+
+
+## One line of cause for a worse approval or rush-hour delay since last year. Reads state only.
+func _why_line() -> void:
+	var st: Dictionary = app.sim.st
+	var l: Label = app.why_lbl
+	l.visible = false
+	if st.hist.size() < 2:
+		return
+	var h: Dictionary = st.hist[-1]
+	var p: Dictionary = st.hist[-2]
+	var parts: Array = []
+	if h.appr < p.appr - 0.5:
+		var pain: Dictionary = app.sim.painOf()
+		var names := {"levy": "city property-tax levies", "upzone": "upzoning", "fuel": "fuel tax", "toll": "tolls", "cordon": "the cordon charge", "park": "parking charges", "hst": "sales tax", "reg": "registration fees", "fare": "high fares", "dc": "development charges", "lvc": "land value capture"}
+		var best := ""
+		var bv := 0.0
+		for k in names:
+			if pain.get(k, 0.0) > bv:
+				bv = pain[k]
+				best = k
+		var why: String = "voters dislike " + names[best] if best != "" and bv >= 1.0 else ""
+		if h.avgT > p.avgT + 0.05:
+			why += (" and " if why != "" else "") + "commutes got %s min longer" % JS.fixed_str(h.avgT - p.avgT, 1)
+		if why == "":
+			why = "it settles toward voters' mood each year"
+		parts.append("Approval fell %d: %s." % [roundi(p.appr - h.appr), why])
+	if h.tti > p.tti + 0.02:
+		var cause: String = "%sM more people share the same roads" % JS.fixed_str(h.pop - p.pop, 2) if h.pop > p.pop else "traffic is still adjusting"
+		parts.append("Rush-hour delay is up %d pts: %s." % [roundi((h.tti - p.tti) * 100), cause])
+	if parts.is_empty():
+		return
+	l.text = "Why: " + " ".join(PackedStringArray(parts))
+	l.visible = true
 
 
 # ================================================================ plan
@@ -347,7 +392,7 @@ func _proj_card(p: Dictionary) -> Control:
 		if srcs.size():
 			var hb = HBoxContainer.new()
 			for src in srcs:
-				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._undo_push("Fund " + p.name); app.sim.startProject(p.id, src[0]); app.render()))
+				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund(p.id, src[0])))
 			v.add_child(hb)
 		else:
 			meta.append("Not your call: %s decides" % app.sim.byName(p.by))

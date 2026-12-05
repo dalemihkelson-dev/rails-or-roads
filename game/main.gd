@@ -47,6 +47,7 @@ var panes = {}
 var lbl_year: Label
 var lbl_clock: Label
 var kpi_box: HFlowContainer
+var why_lbl: Label
 var speed_btns: Array = []
 var speed = 0
 var day_acc = 0.0
@@ -132,7 +133,13 @@ func _build_layout() -> void:
 	kpi_box = HFlowContainer.new()
 	kpi_box.add_theme_constant_override("h_separation", 8)
 	kpi_box.add_theme_constant_override("v_separation", 8)
-	kp.add_child(kpi_box)
+	var kvb := VBoxContainer.new()
+	kvb.add_theme_constant_override("separation", 6)
+	kvb.add_child(kpi_box)
+	why_lbl = UI.label("", 13, UI.MUT, true)
+	why_lbl.visible = false
+	kvb.add_child(why_lbl)
+	kp.add_child(kvb)
 	root.add_child(kp)
 	var split = HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -205,7 +212,7 @@ func _build_layout() -> void:
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.custom_minimum_size.x = 460
 	split.add_child(tabs)
-	for t in [["plan", "Your plan"], ["proj", "Projects"], ["players", "Players"], ["trends", "Trends"], ["news", "News"], ["ledger", "Ledger"], ["zone", "Place"]]:
+	for t in [["plan", "Plan"], ["proj", "Projects"], ["players", "Players"], ["trends", "Trends"], ["news", "News"], ["ledger", "Ledger"], ["zone", "Place"]]:
 		var sc = ScrollContainer.new()
 		sc.name = t[1]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -750,6 +757,14 @@ func _refresh_money() -> void:
 	money_box.add_child(UI.note("Plus borrowing %s, federal transit %s and federal roads %s. Your capital this year: transit %s, roads %s. Queen's Park separately spends %s through Metrolinx and its highway program." % [UI.money(f.borrow), UI.money(f.fedT), UI.money(f.fedR), UI.money(f.free * sp + f.fedT), UI.money(f.free * (1 - sp) + f.fedR), UI.money(f.provCap)]))
 
 
+## Fund a project from the Projects tab, and say what it cost and when it should open.
+func _fund(id: String, by: String) -> void:
+	_undo_push("Fund " + sim.PI[id].name)
+	sim.startProject(id, by)
+	_toast("Funded %s: %s, opens about %d. Progress is in Projects." % [sim.PI[id].name, UI.money(sim.PI[id].cost), sim.st.year + int(sim.PI[id].yrs)])
+	render()
+
+
 func _cancel(id: String) -> void:
 	var s: Dictionary = sim.st.proj[id]
 	s.status = "cancelled" if s.get("official") else "proposed"
@@ -950,7 +965,8 @@ func _undo_ui() -> void:
 	if undo_btn == null:
 		return
 	undo_btn.disabled = undo_stack.is_empty()
-	undo_btn.text = "↶ Undo" if undo_stack.is_empty() else "↶ Undo: %s" % String(undo_stack[-1].label).left(24)
+	undo_btn.text = "↶ Undo"
+	undo_btn.tooltip_text = "Undo your last choice this year (Ctrl+Z)" if undo_stack.is_empty() else "Undo: %s (Ctrl+Z)" % undo_stack[-1].label
 
 
 # ---------------------------------------------------------------- photo mode

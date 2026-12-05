@@ -72,8 +72,8 @@ static func make_theme() -> Theme:
 	var tab_sel = _box(PANEL, RULE, 0, 0)
 	tab_sel.border_width_bottom = 3
 	tab_sel.border_color = RED
-	tab_sel.content_margin_left = 12
-	tab_sel.content_margin_right = 12
+	tab_sel.content_margin_left = 8
+	tab_sel.content_margin_right = 8
 	tab_sel.content_margin_top = 8
 	tab_sel.content_margin_bottom = 8
 	var tab_un = tab_sel.duplicate()
