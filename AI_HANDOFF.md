@@ -23,6 +23,23 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Funding commitments (your capital shared pro rata)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: engineering + design (owner-approved in the project thread after playtest 6)
+- Task completed: sim_core capital(): your own budget ("you") is shared pro rata when your projects' yearly need exceeds your capital. Each project gets the same share, plus a stretch cost of 3% x (1 - share) of what is left. News appears when overbooking starts or the share moves 10 points. When everything fits, the pay is identical to before. Metrolinx, province and city budgets stay oldest first. The Fund button opens a "fully booked" dialog with Borrow-and-fund (one undo step), Fund anyway, or Not now; it is skipped during the tutorial. The forecast (app/capital_queue.gd) mirrors the rule; the card, proposal line, Capital box and Fund reply say "overbooked / N% funded".
+- Branch and commit: claude/project-thread-tz7jhe (restarted after PR #20)
+- Pull request: see issue #21
+- Files modified: game/sim/sim_core.gd, game/app/capital_queue.gd, game/app/panes.gd, game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed (automated, headless Godot 4.7.2): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR, with checks for the dialog, the shared pay (sim share vs paid), proposal vs funded forecast, borrow-and-fund plus undo, oldest-first for other budgets, and the no-capital reason. 100-year parity: hist byte-identical to before the change, compare.py exit 0. 20-year strategy probe: funding only what fits opened 4 of 6 projects by 2046; funding everything opened none in 15 years (each Fund click now warns first).
+- Known bugs or limitations: the forecast assumes this year's capital repeats; the first-year estimate (before any year has run) is conservative. New save field st.overbook (optional; old saves load). Premier and mayor budgets were not exercised.
+- Financial or usage impact: $0.
+- Questions for the other AI: is a 3% stretch cost the right size? Should overbooking also cost approval?
+- Recommended next task: human playtest of the funding dialog; repeated events.
+
+---
+
 ## 2026-12-05 - Playtest round 6 (years 1-15): capital queue made visible
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

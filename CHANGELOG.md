@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Funding commitments: when your projects need more money than you have, every project gets the same share each year (slower, and a little more expensive) instead of the newest getting nothing. Funding into a fully booked budget asks first: borrow to cover it, fund anyway, or not now. The Capital box shows "70% funded" when you're overbooked.
 - Playtest 6: projects you fund are paid oldest first, and now the game says so. The Fund reply, the Projects cards and the Capital box show when a project is waiting for money, its place in line and an honest opening year (including "after your game ends"). Proposals show "If funded now" before you click.
 - Replies to what you just did (Funded, Undid, Game saved) always show; if the notice stack is full, the oldest notice moves to News instead of your reply.
 - Playtest 5: tutorial step 3 card sits under the Projects tab and tutorial cards stay clear of the milestone banner; the year-2 "cutting service" advisor points to the Plan tab; new-tab unlock notes are one toast; "Capital this year" has a tooltip.

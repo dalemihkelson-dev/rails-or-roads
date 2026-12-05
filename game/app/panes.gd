@@ -37,7 +37,14 @@ func _kpis() -> void:
 		if app.sim.st.proj[pid].status == "building" and app.sim.st.proj[pid].get("by") == "you":
 			building += 1
 	var wait_n := CapitalQueue.waiting(app.sim) if building else 0
-	var cap_note := ("%d building" % building if building else "to spend on new lines") + ((", %d waiting" % wait_n) if wait_n else "")
+	var share := 1.0
+	if building:
+		for side in ["t", "r"]:
+			var b := CapitalQueue.booked(app.sim, "you", side)
+			var have := CapitalQueue.pot(app.sim, "you", side)
+			if b > have + 1e-6:
+				share = minf(share, have / b)
+	var cap_note := ("%d building" % building if building else "to spend on new lines") + ((", %d waiting" % wait_n) if wait_n else "") + ((", %d%% funded" % roundi(share * 100)) if share < 1.0 else "")
 	if fin.has("free"):
 		it.insert(4, ["Capital this year", UI.money(fin.free + fin.fedT + fin.fedR), 0.0, true, cap_note])
 	var more: bool = bool(app.settings._prefs().get("kpi_more", false))
@@ -64,7 +71,7 @@ func _kpis() -> void:
 		s.set_content_margin_all(8)
 		pc.add_theme_stylebox_override("panel", s)
 		if row[0] == "Capital this year":
-			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. Projects you fund are paid oldest first; \"waiting\" ones get nothing until older ones finish."
+			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. If your projects need more than this, each gets the same share (\"70% funded\"), so all of them run slower and cost a bit more."
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
 	_why_line()
@@ -391,6 +398,8 @@ func _proj_card(p: Dictionary) -> Control:
 			if s.by == "you" and s.spent <= 0.0:
 				wl.text += " Nothing is spent yet, so cancelling costs nothing."
 			v.add_child(wl)
+		elif fc.get("share", 1.0) < 1.0:
+			v.add_child(UI.label("⚠ Your capital is overbooked: this project gets %d%% of what it needs this year, so it runs slower and costs a bit more. Expected %s." % [roundi(fc.share * 100), CapitalQueue.when_text(app.sim, fc.open)], 13, UI.WARN, true))
 		elif fc.get("open", -1) > 0 and fc.open != exp_y + (int(s.extra) if s.get("lateNews") else 0):
 			meta.append("Expected " + CapitalQueue.when_text(app.sim, fc.open))
 		if s.by == "you":
@@ -405,11 +414,13 @@ func _proj_card(p: Dictionary) -> Control:
 		if srcs.size():
 			for src in srcs:
 				var hy: Dictionary = CapitalQueue.forecast(app.sim, src[0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
-				if hy.size() and not hy.paid_now:
+				if hy.size() and hy.paid_now and hy.share < 1.0:
+					meta.append("If funded %snow: overbooks your capital (every project gets %d%%), opens %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", roundi(hy.share * 100), CapitalQueue.when_text(app.sim, hy.open)])
+				elif hy.size() and not hy.paid_now:
 					meta.append("If funded %snow: waits (%s), opens %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", CapitalQueue.wait_reason(hy), CapitalQueue.when_text(app.sim, hy.open)])
 			var hb = HBoxContainer.new()
 			for src in srcs:
-				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund(p.id, src[0])))
+				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund_click(p.id, src[0])))
 			v.add_child(hb)
 		else:
 			meta.append("Not your call: %s decides" % app.sim.byName(p.by))

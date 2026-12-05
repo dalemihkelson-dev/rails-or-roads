@@ -1314,6 +1314,11 @@ func _active(by: String) -> int:
 	return n
 
 
+## Extra cost per year for a project paid only part of its need, as a share of what is left to pay
+## at a 0% share (contracts stretched, crews idle). At a 70% share that is 0.9% of the rest.
+const STRETCH_COST := 0.03
+
+
 func capital(fin: Dictionary) -> void:
 	var y: int = st.year
 	var pots = {}
@@ -1397,10 +1402,30 @@ func capital(fin: Dictionary) -> void:
 			var money: float = pot[side]
 			var list = PJ.filter(func(p): return p.side == side and st.proj[p.id].status == "building" and st.proj[p.id].by == by and not st.proj[p.id].get("official"))
 			list = R.sort_by(list, func(a, b): return st.proj[a.id].start - st.proj[b.id].start)
+			# your own budget is shared: when your projects need more than you have, each gets the
+			# same share of its yearly need (slower, and a little dearer) instead of the newest getting
+			# nothing. When everything fits, this pays exactly what oldest-first paid.
+			var share: float = 1.0
+			if by == "you":
+				var total: float = 0.0
+				for p in list:
+					var s0: Dictionary = st.proj[p.id]
+					total += minf(s0["true"] - s0.spent, s0["true"] / p.yrs * 1.15)
+				var ob: Dictionary = st.get("overbook", {})
+				var was: float = float(ob.get(side, 1.0))
+				if total > money + 1e-9:
+					share = maxf(0.0, money) / total
+				ob[side] = share
+				st.overbook = ob
+				# a news line when it starts or the share moves by 10 points, not every year
+				if share < 1.0 and absf(share - was) >= .1:
+					news("Your %s capital is overbooked: projects get %d%% of what they need this year, so they run slower and cost a bit more." % ["transit" if side == "t" else "road", R.jround(share * 100)])
 			for p in list:
 				var s: Dictionary = st.proj[p.id]
+				if share < 1.0:
+					s["true"] += (1.0 - share) * STRETCH_COST * (s["true"] - s.spent)
 				var need = minf(s["true"] - s.spent, s["true"] / p.yrs * 1.15)
-				var pay = minf(need, money)
+				var pay = minf(need * share, money)
 				s.spent += pay
 				money -= pay
 				spent[side] += pay
