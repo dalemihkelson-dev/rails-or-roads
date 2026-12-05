@@ -250,10 +250,11 @@ func _top_bar() -> Control:
 	h.add_child(lbl_year)
 	lbl_clock = UI.label("", 14, Color("#c9d3da"))
 	lbl_clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# the clock soaks up spare width and clips instead of pushing the buttons off-screen
+	lbl_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_clock.clip_text = true
+	lbl_clock.custom_minimum_size.x = 0
 	h.add_child(lbl_clock)
-	var spacer = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(spacer)
 	var sp = HBoxContainer.new()
 	sp.add_theme_constant_override("separation", 2)
 	for i in SPEEDS.size():
@@ -301,6 +302,16 @@ func _top_bar() -> Control:
 	pm.add_item("Quit", 4)
 	pm.id_pressed.connect(_menu)
 	h.add_child(menu)
+	# narrow windows: drop the day/week/month speed buttons so nothing is pushed off-screen
+	var fit := func():
+		var narrow: bool = get_viewport().get_visible_rect().size.x < 1560
+		h.add_theme_constant_override("separation", 8 if narrow else 16)
+		for i in [2, 3, 4]:
+			if i < speed_btns.size():
+				speed_btns[i].visible = not narrow
+	p.tree_entered.connect(func():
+		get_viewport().size_changed.connect(fit)
+		fit.call())
 	return p
 
 

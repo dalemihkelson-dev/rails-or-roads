@@ -10,12 +10,12 @@ const PREF := "tutorial_done"
 ## [advisor, title, text, target, manual button label ("" = advances by itself)]
 const STEPS := [
 	["people", "Your goal", "Welcome! Your job is to grow transit use and keep people happy by 2050. You win by leaving the region better off. You lose if approval or money runs out.", "year", "Got it"],
-	["money", "Read the budget", "These boxes across the top show your money, debt, approval and riders. Hover over one to see what it means. Keep debt in check.", "kpi", "Got it"],
+	["money", "Read the budget", "These boxes track how the region is doing. Transit share is the share of trips made by bus or train. Rush-hour delay is extra time stuck in traffic. Debt is what the authority owes. Approval is how much people like you. Hover over any box to learn more.", "kpi", "Got it"],
 	["transit", "Open Projects", "Ideas for new lines and roads live in the Projects tab. Click it to see what you could build.", "tabs", ""],
 	["money", "Fund a project", "Find a project marked Proposed and press Fund it. Money is spent a little each year as it gets built.", "tabs", ""],
 	["transit", "Draw a line", "Press Draw a line. Click the map to place stops for a bus or LRT line, then press Build. Or skip this step.", "draw", "Skip step"],
 	["roads", "Next year", "Ready? Press Next year. The city moves forward one year.", "next", ""],
-	["planet", "Read the report", "That was your first year. Press Advisors to hear how it went. Come back to them every year. Good luck!", "advisors", "Finish"],
+	["planet", "Read the report", "That was your first year. Press Advisors to hear how it went, and watch two things: transit share should climb, and approval must stay above 38%. Come back to the advisors every year. Good luck!", "advisors", "Finish"],
 ]
 
 var app
