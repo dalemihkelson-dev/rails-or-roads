@@ -14,3 +14,6 @@ Existing train_car: 4 boxes / 48 triangles. Do not replace every carriage with a
 - Render overhead and oblique at actual map scale; verify rail alignment and no clipping.
 - Compare current and candidate fleet at same camera and traffic seed; run perf.gd and existing budget gates.
 - No changes to simulation or save schema; no release publishing. Native tests and renders not executed by author.
+
+## Infrastructure study
+Standalone station (9 boxes, 108 triangles) and warehouse (10 boxes, 120 triangles), ground at y=0; illustrative scale only. Verify actual clearance, map footprint and night emissive shader conventions before placing anywhere. No automatic replacement of OSM buildings or stations. Native compile/render and performance tests remain pending.
