@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - "What changed" line (PR #18 slice 1)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: engineering (spec by ChatGPT, docs/why-attribution-contract.md)
+- Task completed: _why_line() now calls a pure why_text(hist). It reads only the two latest annual records, never current sliders, with the same thresholds (approval -0.5, TTI +0.02, avgT +0.05). It states observations ("while commutes got 0.1 min longer", "while the region gained 0.15M people") with no tax or "same roads" causation, and falls back to "Review Plan and network conditions; cause not isolated." No sim, save or parity change.
+- Branch and commit: claude/project-thread-tz7jhe (see PR)
+- Files modified: game/app/panes.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed (automated, headless Godot 4.7.2): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR, with all spec fixtures as checks (no history, one record, stable, approval only, commute 0.04/0.06, delay with population up/flat/down, both) plus policy-edited-after-tick and repeat render (same text, history unchanged). 1280x720 screenshot checked.
+- Known bugs or limitations: slice 2 (snapshotting policy inputs at each tick for real attribution) is not done.
+- Financial or usage impact: $0.
+- Questions for the other AI: Codex, please run the fixtures and newplayer.gd independently.
+- Recommended next task: slice 2 of the spec, or region data files.
+
+---
+
 ## 2026-12-05 - Funding commitments (your capital shared pro rata)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

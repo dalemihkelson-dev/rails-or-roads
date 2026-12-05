@@ -294,6 +294,50 @@ func _run() -> void:
 		print("SMOKE FAIL capital queue: oldest-first forecast wrong for other budgets")
 		quit(1)
 		return
+	# "What changed" line (docs/why-attribution-contract.md fixtures): observations from history only
+	var P = load("res://app/panes.gd")
+	var base := {"appr": 50.0, "avgT": 40.0, "tti": 1.30, "pop": 10.0}
+	var mk = func(d: Dictionary) -> Array:
+		var h2 := base.duplicate()
+		h2.merge(d, true)
+		return [base.duplicate(), h2]
+	var fx := [
+		["no history", [], ""],
+		["one record", [base], ""],
+		["stable", mk.call({"appr": 49.7, "tti": 1.31}), ""],
+		["approval only", mk.call({"appr": 47.0}), "What changed: Approval fell 3 pts. Review Plan and network conditions; cause not isolated."],
+		["commute 0.04", mk.call({"appr": 47.0, "avgT": 40.04}), "What changed: Approval fell 3 pts. Review Plan and network conditions; cause not isolated."],
+		["commute 0.06", mk.call({"appr": 47.0, "avgT": 40.06}), "What changed: Approval fell 3 pts, while commutes got 0.1 min longer."],
+		["delay, pop up", mk.call({"tti": 1.34, "pop": 10.15}), "What changed: Rush-hour delay rose 4 pts, while the region gained 0.15M people."],
+		["delay, pop flat", mk.call({"tti": 1.34}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
+		["delay, pop down", mk.call({"tti": 1.34, "pop": 9.9}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
+		["both", mk.call({"appr": 48.0, "avgT": 40.3, "tti": 1.35, "pop": 10.1}), "What changed: Approval fell 2 pts, while commutes got 0.3 min longer. Rush-hour delay rose 5 pts, while the region gained 0.10M people."],
+	]
+	for f in fx:
+		var got_t: String = P.why_text(f[1])
+		var bad_words := ["voters dislike", "settles toward", "same roads", "still adjusting", "because"]
+		var claims := bad_words.filter(func(w): return got_t.contains(w))
+		if got_t != f[2] or claims.size():
+			print("SMOKE FAIL why fixture '", f[0], "': got '", got_t, "' want '", f[2], "'")
+			quit(1)
+			return
+	# policy edited after the tick, and a repeat render: same text, no state change
+	m.sim.newGame(7, 2050, {})
+	m.sim.step()
+	m.sim.step()
+	m.render()
+	var w1: String = m.why_lbl.text
+	var snap := JSON.stringify(m.sim.st.hist)
+	m.sim.st.pol.fare = 6.0
+	for c in m.sim.st.city:
+		c.levy = 40
+	m.render()
+	m.render()
+	if m.why_lbl.text != w1 or JSON.stringify(m.sim.st.hist) != snap:
+		print("SMOKE FAIL why: text changed after editing policy or re-rendering: '", w1, "' -> '", m.why_lbl.text, "'")
+		quit(1)
+		return
+	print("smoke: why fixtures ", fx.size(), " OK; live line '", w1, "'")
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
