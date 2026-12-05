@@ -339,6 +339,13 @@ func _run() -> void:
 		quit(1)
 		return
 	print("smoke: why fixtures ", fx.size(), " OK; live line '", w1, "'")
+	# region data (docs/region-packs.md slice 1): names come from data/region.json
+	var rf: String = Region.f("{state} and {nation} fund {agency}")
+	print("smoke: region ", Region.data().id, " '", rf, "' views ", Region.views().size(), " glossary ", Region.glossary().size())
+	if rf.contains("{") or Region.views().size() < 1 or Region.glossary().size() < 10 or str(Region.paper("masthead")) == "":
+		print("SMOKE FAIL region: region.json missing names, views, glossary or masthead")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

@@ -91,7 +91,7 @@ func _ready() -> void:
 	bg.color = UI.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	loading = UI.label("Loading the Golden Horseshoe…", 28, UI.INK)
+	loading = UI.label(Region.f("Loading the {region_long}…"), 28, UI.INK)
 	loading.set_anchors_preset(Control.PRESET_CENTER)
 	add_child(loading)
 	await get_tree().process_frame
@@ -364,9 +364,8 @@ func _map_tools() -> Control:
 	h.add_child(draw_btn)
 	h.add_child(UI.button("+", func(): map.zoom_by(1.5)))
 	h.add_child(UI.button("−", func(): map.zoom_by(1 / 1.5)))
-	h.add_child(UI.button("Region", func(): _goto(-79.6, 43.75, 0, 520)))
-	h.add_child(UI.button("Toronto", func(): _goto(-79.385, 43.65, 40, 22)))
-	h.add_child(UI.button("Barrie", func(): _goto(-79.69, 44.38, 30, 30)))
+	for vw in Region.views():   # [label, lon, lat, 2D zoom (0 = whole region), 3D distance]
+		h.add_child(UI.button(vw[0], func(): _goto(vw[1], vw[2], vw[3], vw[4])))
 	var b3 = UI.button("🏙️ 3D", _toggle_3d)
 	b3.toggle_mode = true
 	b3.tooltip_text = "3D city view: drag to move, right-drag to turn, wheel to zoom, Q/E to rotate"
@@ -694,7 +693,7 @@ func _apply_unlocks() -> void:
 		var was = unlock_seen.get(k, open)
 		tabs.set_tab_hidden(idx, not open)
 		if open and not was:
-			fresh.append({"players": "Players (what the cities, Queen's Park and Ottawa want)", "trends": "Trends (charts of how the region is changing)", "ledger": "Ledger (every promise and deal)"}[k])
+			fresh.append({"players": Region.f("Players (what the cities, {state} and {nation} want)"), "trends": "Trends (charts of how the region is changing)", "ledger": "Ledger (every promise and deal)"}[k])
 		unlock_seen[k] = open
 	# one toast for everything that opened at once, so the map stays clear
 	if fresh.size():
@@ -759,7 +758,7 @@ func _refresh_money() -> void:
 		g.add_child(b)
 	money_box.add_child(g)
 	var sp: float = st.pol.split / 100.0
-	money_box.add_child(UI.note("Plus borrowing %s, federal transit %s and federal roads %s. Your capital this year: transit %s, roads %s. Queen's Park separately spends %s through Metrolinx and its highway program." % [UI.money(f.borrow), UI.money(f.fedT), UI.money(f.fedR), UI.money(f.free * sp + f.fedT), UI.money(f.free * (1 - sp) + f.fedR), UI.money(f.provCap)]))
+	money_box.add_child(UI.note(Region.f("Plus borrowing %s, federal transit %s and federal roads %s. Your capital this year: transit %s, roads %s. {state} separately spends %s through {agency} and its highway program.") % [UI.money(f.borrow), UI.money(f.fedT), UI.money(f.fedR), UI.money(f.free * sp + f.fedT), UI.money(f.free * (1 - sp) + f.fedR), UI.money(f.provCap)]))
 
 
 ## Fund a project from the Projects tab, and say what it cost and when it should open.

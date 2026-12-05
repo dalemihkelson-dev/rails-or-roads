@@ -37,7 +37,6 @@ func _news_pane(v: VBoxContainer) -> void:
 const TEAMS := [["Leafs", "lose in the first round again, and fans say next year is the year"], ["Raptors", "win a thriller at the buzzer"], ["Blue Jays", "sell out the dome for a playoff run"], ["TFC", "draw at home in the rain"], ["Argos", "win the Grey Cup and hold a parade"], ["Leafs", "actually win a playoff round, and the city loses its mind"]]
 
 
-const CLASSIFIEDS := ["FOR RENT: parking spot near Union. $450/month. Serious inquiries only.", "LOST: one Presto card, sentimental value.", "WANTED: roommate who does not mind the streetcar bell at 5 AM.", "FOR SALE: winter tires, used once (the city plowed that year).", "FREE: couch on the curb. You will need a truck. Good luck.", "SEEKING: anyone who has seen the 501 on time."]
 
 
 func _paper_auto() -> void:
@@ -92,7 +91,7 @@ func _paper() -> void:
 	if ag == null and st.agents.size():
 		ag = st.agents[int(floor(r.n() * st.agents.size()))]
 	var tm: Array = TEAMS[int(floor(r.n() * TEAMS.size()))]
-	var cl: String = CLASSIFIEDS[int(floor(r.n() * CLASSIFIEDS.size()))]
+	var cl: String = Region.paper("classifieds")[int(floor(r.n() * Region.paper("classifieds").size()))]
 	var paper_bg = Color("#f4efe1")
 	var ink = Color("#1d1a16")
 	var v = VBoxContainer.new()
@@ -104,10 +103,10 @@ func _paper() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mt.add_child(l)
 	v.add_child(mt)
-	var mast = UI.label("The Horseshoe Herald", 40, ink)
+	var mast = UI.label(Region.paper("masthead"), 40, ink)
 	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(mast)
-	var sub = UI.label("Toronto · Hamilton · Barrie · Waterloo · Niagara · Durham · Peterborough", 12, ink)
+	var sub = UI.label(Region.paper("towns"), 12, ink)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	v.add_child(UI.hsep())
@@ -143,11 +142,11 @@ func _paper() -> void:
 	var c3 = VBoxContainer.new()
 	c3.add_child(UI.label("LETTERS", 12, ink))
 	var letter = "I just want my bus to come on time."
-	var who = "A reader, Toronto"
+	var who = "A reader, " + Region.paper("reader_town")
 	if ag:
 		if ag.log.size():
 			letter = ag.log[0].txt
-		who = "%s, %s" % [ag.n, app.sim.zn(ag.h) if ag.get("h") != null else "Toronto"]
+		who = "%s, %s" % [ag.n, app.sim.zn(ag.h) if ag.get("h") != null else Region.paper("reader_town")]
 	c3.add_child(UI.label("“%s”" % letter, 13, ink, true))
 	c3.add_child(UI.label("— " + who, 12, Color("#4a443b"), true))
 	c3.add_child(UI.label("SPORTS", 12, ink))

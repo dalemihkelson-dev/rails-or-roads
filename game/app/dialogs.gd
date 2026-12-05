@@ -69,7 +69,7 @@ func _welcome() -> void:
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Right of Way", 28))
 	if app.sim.stakes():
-		v.add_child(UI.label("You run transit and roads for the Toronto region, starting in 2026. You have %d years. Every car, bus and person you see is a real resident with a home, a job and a daily routine." % (int(app.sim.st.horizon) - 2026), 15, UI.INK, true))
+		v.add_child(UI.label(Region.f("You run transit and roads for the {core_city} region, starting in 2026. You have %d years. Every car, bus and person you see is a real resident with a home, a job and a daily routine.") % (int(app.sim.st.horizon) - 2026), 15, UI.INK, true))
 		v.add_child(UI.heading("Your first five minutes", 19))
 		v.add_child(UI.label("1. Fund a project from the Projects tab, or draw your own busway with a few stops along a busy street.\n2. Press Next year. New lines open a year or so later.\n3. Read what the advisors say, then keep going. A short guide will walk you through it.", 15, UI.INK, true))
 		v.add_child(UI.note("Drag to pan, scroll to zoom. Space pauses. Press Live to watch the city in real time."))
@@ -89,7 +89,7 @@ func _welcome() -> void:
 		v.add_child(hb)
 		app._modal(v, 600)
 		return
-	v.add_child(UI.label("You chair a new GTHA Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, Queen's Park, Ottawa and Metrolinx are run by AI players with their own goals, and projects open late the way they do in Toronto.", 15, UI.INK, true))
+	v.add_child(UI.label(Region.f("You chair a new {region_short} Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, {state}, {nation} and {agency} are run by AI players with their own goals, and projects open late the way they do in {core_city}."), 15, UI.INK, true))
 	v.add_child(UI.label("There's no winning. Play 100 years and see what your choices meant for an average household, then try the same seed with a different plan.", 15, UI.INK, true))
 	v.add_child(UI.note("Controls: drag to pan, scroll to zoom, click a circle for details. Space pauses, N plays the next year, keys 1–7 change what the map shows. The game saves automatically every year."))
 	v.add_child(UI.button("Start playing", func():
@@ -166,7 +166,7 @@ func _new_game_dialog() -> void:
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
 	g.add_child(UI.label("Play as", 14, UI.INK, true))
-	var roles = [[{"kind": "chief"}, "🚦 Chief of the Transportation Authority (classic)"], [{"kind": "premier"}, "🏛️ Premier of Ontario"]]
+	var roles = [[{"kind": "chief"}, "🚦 Chief of the Transportation Authority (classic)"], [{"kind": "premier"}, "🏛️ " + Region.n("premier")]]
 	for id in app.sim.MAIN_CITIES:
 		for ci in app.sim.CITIES.size():
 			if app.sim.CITIES[ci].id == id:
@@ -368,7 +368,7 @@ func _check_milestones() -> void:
 		if ADV.ms_met(app.sim, m):
 			V7.ms[m[0]] = st.year
 			st.debt = maxf(0, st.debt - m[4])
-			app._toast("🏅 Milestone: %s. Ottawa sends a $%sB grant." % [m[1], JS.fixed_str(m[4], 1)])
+			app._toast(Region.f("🏅 Milestone: %s. {nation} sends a $%sB grant.") % [m[1], JS.fixed_str(m[4], 1)])
 			app.sim.news("Milestone reached: %s. A $%sB federal grant follows." % [m[1], JS.fixed_str(m[4], 1)])
 			app.audio.play("chime")
 	var t = ADV.tier_of(st.hist[-1].share)
