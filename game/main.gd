@@ -763,18 +763,73 @@ func _refresh_money() -> void:
 
 
 ## Fund a project from the Projects tab, and say what it cost and when it should open.
-func _fund(id: String, by: String) -> void:
+## extra_borrow: more yearly borrowing taken on together with the project (one undo step).
+func _fund(id: String, by: String, extra_borrow := 0.0) -> void:
 	_undo_push("Fund " + sim.PI[id].name)
+	if extra_borrow > 0.0:
+		sim.st.pol.borrow = minf(8.0, sim.st.pol.borrow + extra_borrow)
+		_refresh_money()
 	sim.startProject(id, by)
 	var p: Dictionary = sim.PI[id]
 	var fc: Dictionary = CapitalQueue.forecast(sim, by, p.side).get(id, {})
 	var when := "opens " + CapitalQueue.when_text(sim, fc.get("open", -1)) if fc.get("open", -1) > 0 else "has no opening date at this year's capital"
+	var lend := (" Borrowing is now %s/yr." % UI.money(sim.st.pol.borrow)) if extra_borrow > 0.0 else ""
 	if not fc.get("paid_now", true):
 		# older projects take this budget first, so say so instead of promising the planned year
-		_toast("Funded %s (%s). It waits for money (%s): %s%s." % [p.name, UI.money(p.cost), CapitalQueue.wait_reason(fc), ("money from about %d, it " % fc.first) if fc.first > 0 else "it ", when], true)
+		_toast("Funded %s (%s). It waits for money (%s): %s%s.%s" % [p.name, UI.money(p.cost), CapitalQueue.wait_reason(fc), ("money from about %d, it " % fc.first) if fc.first > 0 else "it ", when, lend], true)
+	elif fc.get("share", 1.0) < 1.0:
+		_toast("Funded %s (%s). Your capital is overbooked: every project gets %d%% of what it needs, so all of them slow down. It %s.%s" % [p.name, UI.money(p.cost), roundi(fc.share * 100), when, lend], true)
 	else:
-		_toast("Funded %s: %s, %s. Progress is in Projects." % [p.name, UI.money(p.cost), when], true)
+		_toast("Funded %s (%s), %s. Progress is in Projects.%s" % [p.name, UI.money(p.cost), when, lend], true)
 	render()
+
+
+## The Fund button. If your own budget is already fully booked, ask first: borrow to cover it,
+## fund anyway (every project slows), or not now. Skipped during the tutorial to keep it short.
+func _fund_click(id: String, by: String) -> void:
+	var p: Dictionary = sim.PI[id]
+	var extra := {"id": id, "cost": p.cost, "yrs": p.yrs}
+	var have: float = CapitalQueue.pot(sim, by, p.side)
+	var want: float = CapitalQueue.booked(sim, by, p.side, extra)
+	if by != "you" or want <= have + 1e-6 or (tutorial != null and tutorial.idx >= 0):
+		_fund(id, by)
+		return
+	var before := CapitalQueue.forecast(sim, by, p.side)
+	var after := CapitalQueue.forecast(sim, by, p.side, extra)
+	var slip := 0.0
+	var n := 0
+	for k in before:
+		if before[k].open > 0 and after.has(k) and after[k].open > 0:
+			slip += after[k].open - before[k].open
+			n += 1
+	var share: float = after[id].share
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(UI.heading("Your capital is fully booked", 22))
+	v.add_child(UI.label("You have %s a year for %s. Your projects would ask for %s a year with %s. Every project would get %d%% of what it needs, so each runs slower and costs a bit more." % [UI.money(have), "transit" if p.side == "t" else "roads", UI.money(want), p.name, roundi(share * 100)], 15, UI.INK, true))
+	v.add_child(UI.note("If you fund it anyway: it opens %s%s." % [CapitalQueue.when_text(sim, after[id].open), (", and your other projects slip about %.1f years on average" % (slip / n)) if n and slip > 0 else ""]))
+	var sp: float = sim.st.pol.split / 100.0
+	var part: float = sp if p.side == "t" else 1.0 - sp
+	var f: Dictionary = sim.st.last.get("fin", {}) if sim.st.get("last") else {}
+	var lenders_ok: bool = f.has("own") and sim.st.debt <= 3.0 * f.own
+	var need_b: float = ceilf((want - have) / maxf(part, .05) / .25) * .25
+	var can_borrow: bool = lenders_ok and sim.st.pol.borrow + need_b <= 8.0
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	if can_borrow:
+		var bb = UI.button("Borrow %s/yr more and fund" % UI.money(need_b), func():
+			_close_modal()
+			_fund(id, by, need_b))
+		bb.tooltip_text = "Only %d%% of new borrowing goes to %s (your split in Plan). Debt costs interest and voters notice above 4x revenue." % [roundi(part * 100), "transit" if p.side == "t" else "roads"]
+		h.add_child(bb)
+	h.add_child(UI.button("Fund anyway", func():
+		_close_modal()
+		_fund(id, by)))
+	h.add_child(UI.button("Not now", _close_modal))
+	v.add_child(h)
+	if not can_borrow:
+		v.add_child(UI.note("Lenders will not lend more right now." if not lenders_ok else "Covering it would need more than the $8B/yr borrowing limit."))
+	_modal(v, 560.0)
 
 
 func _cancel(id: String) -> void:

@@ -1,11 +1,13 @@
 extends RefCounted
-## Read-only forecast of when projects you fund will open.
-## The sim pays each budget's projects oldest first (sim_core.gd, the "pots" loop), so a big
-## early project can leave later ones waiting with $0 spent. This replays that rule on a copy,
-## assuming this year's capital repeats, so the UI can say "waiting" and give an honest year.
+## Read-only forecast of when funded projects will open.
+## The sim (sim_core.gd capital()) shares your own budget across your projects pro rata when
+## they need more than you have; other budgets (Metrolinx, cities) pay oldest first, so later
+## projects there can wait with $0. This replays those rules on a copy, assuming this year's
+## capital repeats, so the UI can show "overbooked" or "waiting" with an honest year.
 ## It never changes sim state, so parity with the browser reference is unaffected.
 
 const HORIZON := 60
+const STRETCH_COST := 0.03   # keep equal to sim_core.gd STRETCH_COST
 
 
 ## This year's capital for one budget ("you", "mx", "city:..."), per side.
@@ -27,7 +29,8 @@ static func pot(sim, by: String, side: String) -> float:
 ## Forecast for every project that budget is building on that side, plus an optional
 ## hypothetical {id, cost, yrs} funded now. Returns id -> {"pos", "first", "open", "paid_now", "no_capital"}:
 ## pos = older projects that still need money (0 = paid first), first = year money first arrives,
-## no_capital = this budget has nothing to spend this year,
+## no_capital = this budget has nothing to spend this year, share = part of each project's yearly
+## need paid this year (below 1 when your own budget is overbooked),
 ## open = expected opening year (-1 if beyond the horizon).
 static func forecast(sim, by: String, side: String, extra := {}) -> Dictionary:
 	var st: Dictionary = sim.st
@@ -53,17 +56,30 @@ static func forecast(sim, by: String, side: String, extra := {}) -> Dictionary:
 	for k in rows.size():
 		# fully paid projects only wait for the build time; they take no money, so they do not count as ahead
 		var done: bool = rows[k].spent >= rows[k]["true"] - 1e-6
-		out[rows[k].id] = {"pos": ahead, "first": -1, "open": -1, "paid_now": done, "no_capital": money_per_year <= 1e-6}
+		out[rows[k].id] = {"pos": ahead if by != "you" else 0, "first": -1, "open": -1, "paid_now": done, "no_capital": money_per_year <= 1e-6, "share": 1.0}
 		if not done:
 			ahead += 1
+	var shared: bool = by == "you"
 	var left := rows.duplicate(true)
 	for k in HORIZON:
 		var y: int = int(st.year) + k
 		var money := money_per_year
 		var still: Array = []
+		# your own budget is shared pro rata when overbooked (same rule as sim_core capital())
+		var share := 1.0
+		if shared:
+			var total := 0.0
+			for r in left:
+				total += minf(r["true"] - r.spent, r["true"] / r.yrs * 1.15)
+			if total > money + 1e-9:
+				share = maxf(0.0, money) / total
 		for r in left:
+			if share < 1.0:
+				r["true"] += (1.0 - share) * STRETCH_COST * (r["true"] - r.spent)
+			if k == 0:
+				out[r.id].share = share
 			var need := minf(r["true"] - r.spent, r["true"] / r.yrs * 1.15)
-			var pay := minf(need, money)
+			var pay := minf(need * share, money)
 			money -= pay
 			r.spent += pay
 			if pay > 1e-6 and out[r.id].first < 0:
@@ -105,3 +121,18 @@ static func when_text(sim, open: int) -> String:
 	if open > int(sim.st.horizon) + 1:
 		return "about %d, after your game ends" % open
 	return "about %d" % open
+
+
+## Yearly money your projects on one side would ask for (optionally with one more project).
+static func booked(sim, by: String, side: String, extra := {}) -> float:
+	var st: Dictionary = sim.st
+	var total := 0.0
+	for p in sim.PJ:
+		if p.side != side:
+			continue
+		var s: Dictionary = st.proj[p.id]
+		if s.status == "building" and s.get("by") == by and not s.get("official"):
+			total += minf(s["true"] - s.spent, s["true"] / p.yrs * 1.15)
+	if extra.size():
+		total += extra.cost / extra.yrs * 1.15
+	return total
