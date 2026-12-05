@@ -53,8 +53,9 @@ func _settings() -> Dictionary:
 					if typeof(value) == TYPE_BOOL:
 						s[key] = value
 				TYPE_INT:
-					if typeof(value) == TYPE_INT:
-						s[key] = value
+					# JSON numbers load as floats in Godot, so accept whole floats too
+					if typeof(value) == TYPE_INT or (typeof(value) == TYPE_FLOAT and is_equal_approx(value, roundf(value))):
+						s[key] = int(value)
 				TYPE_FLOAT:
 					if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 						s[key] = float(value)
