@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Playtest 4: "Capital this year" box in the stats row; funding a project says its cost and opening year; a one-line "Why" under the stats when approval or rush-hour delay gets worse; all seven right-hand tabs fit at 1280 wide ("Your plan" is now "Plan"); the Undo button no longer widens the top bar.
 - Calmer first year for new players; six key stats with More; Projects fund-first; tutorial card beside its target (PR #8).
 - Settings keep saved window size and graphics quality.
 - Rain-slick road reflections in the 3D city.

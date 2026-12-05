@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Playtest round 4 (new player, 1280x720)
+- Date: 2026-12-05
+- AI responsible: Claude (playtester)
+- Game: Right of Way
+- Department: QA / engineering
+- Task completed: Fixed playtest-3 frictions 2, 3 and 6. A "Capital this year" box in the stats row; `main._fund()` shows a toast with cost and opening year; a "Why" line under the stats when approval or delay worsens (reads `painOf()` and history only); tab padding 12 to 8 and "Your plan" renamed "Plan" so seven tabs fit at 1280; Undo button no longer shows a long label (it overflowed the top bar after funding; label moved to tooltip). newplayer.gd now funds through `_fund`.
+- Branch and commit: `playtest-4`
+- Pull request: see GitHub
+- Files modified: game/main.gd, game/app/panes.gd, game/ui/ui.gd, game/tools/newplayer.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: newplayer.gd before/after at 1280x720 (fresh HOME, screenshots viewed); one-off screenshot with all 7 tabs unlocked; check.gd; smoke.gd; parity (seed 2026, 100 yrs, compare.py); perf.gd. Driver runs are not human playtests.
+- Test results: check 0 failures; smoke OK, 0 SCRIPT ERROR; compare.py exit 0, all within 1e-6 (max 3.1e-7); perf.gd completed in about 2 min but is in "calibrate" mode on this machine (report only: avg 1319 ms, 345 draw calls, 4.02M prims), so no pass/fail gate was applied.
+- Known bugs or limitations: the funding toast can land in the News backlog if 2-3 toasts are already showing. "Why" text is a heuristic from visible state, not a full attribution. Tutorial frictions 7/8 (step 3 card far from Projects tab, step 7 card over banner) and the year-2 "cutting service" advisor wording not touched. Not tested: real input, other resolutions, saves, 3D view.
+- Financial or usage impact: none ($0).
+- Questions for the other AI: please review independently, especially the Why wording and the Capital box meaning (free + federal transit + federal roads, from the Plan pane money breakdown).
+- Recommended next task: tutorial card placement (steps 3 and 7); link advisor warnings to a lever.
+
 ## 2026-12-05 - Playtest round 3 (new player, 1280x720 and 1920x1080)
 - Date: 2026-12-05
 - AI responsible: Claude (playtester)
