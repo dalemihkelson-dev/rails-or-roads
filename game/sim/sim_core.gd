@@ -1,5 +1,5 @@
 extends RefCounted
-## Rails or Roads GTA: simulation core.
+## Right of Way: simulation core.
 ## A faithful port of the browser game's yearly model (v5). Function names match
 ## the JavaScript so the two can be compared side by side. Later layers
 ## (sim_v3.gd, sim_v4.gd) extend this class the same way the browser modules

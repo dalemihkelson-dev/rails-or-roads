@@ -67,7 +67,7 @@ func _event_dialog() -> void:
 func _welcome() -> void:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
-	v.add_child(UI.heading("Rails or Roads GTA", 28))
+	v.add_child(UI.heading("Right of Way", 28))
 	if app.sim.stakes():
 		v.add_child(UI.label("You run transit and roads for the Toronto region, starting in 2026. You have %d years. Every car, bus and person you see is a real resident with a home, a job and a daily routine." % (int(app.sim.st.horizon) - 2026), 15, UI.INK, true))
 		v.add_child(UI.heading("Your first five minutes", 19))

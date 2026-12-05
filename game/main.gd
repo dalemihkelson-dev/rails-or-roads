@@ -1,5 +1,5 @@
 extends Control
-## Rails or Roads GTA, desktop edition: window layout, clock, panels and dialogs.
+## Right of Way, desktop edition: window layout, clock, panels and dialogs.
 
 const MapView := preload("res://map/map_view.gd")
 const Chart := preload("res://ui/chart.gd")
@@ -244,7 +244,7 @@ func _top_bar() -> Control:
 	title.custom_minimum_size = Vector2(250, 36)
 	title.add_theme_font_size_override("normal_font_size", 28)
 	title.add_theme_color_override("default_color", UI.HEAD_INK)
-	title.text = "Rails [color=#ff5a4f]or[/color] Roads GTA"
+	title.text = "Right [color=#ff5a4f]of[/color] Way"
 	h.add_child(title)
 	lbl_year = UI.label("2026", 34, UI.HEAD_INK)
 	h.add_child(lbl_year)
@@ -976,7 +976,7 @@ func _save_screenshot() -> void:
 		return
 	var img = get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute("user://screenshots")
-	var name = "user://screenshots/rails-or-roads-%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
+	var name = "user://screenshots/right-of-way-%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
 	img.save_png(name)
 	_toast("📷 Saved %s" % ProjectSettings.globalize_path(name))
 
