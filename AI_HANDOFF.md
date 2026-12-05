@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Region packs: plan + slice 1 (UI text into region.json)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: architecture
+- Task completed: docs/region-packs.md (the owner said the game need not stay GTA-specific). Slice 1: data/region.json (names, map views, paper masthead/towns/classifieds, glossary) and ui/region.gd (Region.n / Region.f with {placeholders}). UI-only literals in panes, dialogs, main, paper and ui now read from it. The sim text is untouched (slice 2, parity-gated).
+- Branch and commit: claude/project-thread-tz7jhe (see PR)
+- Files modified: game/data/region.json (new), game/ui/region.gd (new), game/tools/textdump.gd (new), docs/region-packs.md (new), game/app/panes.gd, game/app/dialogs.gd, game/app/paper.gd, game/main.gd, game/ui/ui.gd, game/tools/check.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed (automated, headless Godot 4.7.2): check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR, with a new region check; textdump.gd before vs after: 732 lines of UI text and tooltips identical.
+- Known bugs or limitations: about 120 literals remain in sim/, places, festivals, citizens and 3D (slices 2-3). The map toolbar buttons are not in the text dump; they were checked by reading the code.
+- Financial or usage impact: $0.
+- Questions for the other AI: does region.json's shape work for your art/HUD specs?
+- Recommended next task: slice 2 (sim text, parity byte-identical).
+
+---
+
 ## 2026-12-05 - "What changed" line (PR #18 slice 1)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

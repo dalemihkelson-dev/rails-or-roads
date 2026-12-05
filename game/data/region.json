@@ -1,0 +1,196 @@
+{
+ "id": "gtha",
+ "names": {
+  "core_city": "Toronto",
+  "region_short": "GTHA",
+  "region_long": "Golden Horseshoe",
+  "province": "Ontario",
+  "state": "Queen's Park",
+  "state_gov": "Government of Ontario",
+  "premier": "Premier of Ontario",
+  "nation": "Ottawa",
+  "nation_long": "Canada",
+  "nation_gov": "Government of Canada",
+  "agency": "Metrolinx",
+  "hsr": "Alto high-speed rail",
+  "hsr_desc": "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal."
+ },
+ "paper": {
+  "masthead": "The Horseshoe Herald",
+  "towns": "Toronto · Hamilton · Barrie · Waterloo · Niagara · Durham · Peterborough",
+  "reader_town": "Toronto",
+  "classifieds": [
+   "FOR RENT: parking spot near Union. $450/month. Serious inquiries only.",
+   "LOST: one Presto card, sentimental value.",
+   "WANTED: roommate who does not mind the streetcar bell at 5 AM.",
+   "FOR SALE: winter tires, used once (the city plowed that year).",
+   "FREE: couch on the curb. You will need a truck. Good luck.",
+   "SEEKING: anyone who has seen the 501 on time."
+  ]
+ },
+ "glossary": [
+  [
+   "levy",
+   "levy",
+   "A tax added on top of something, here usually property tax, set aside to pay for transit or roads."
+  ],
+  [
+   "BRT",
+   "BRT",
+   "Bus rapid transit: buses in their own lanes or busway, with stations and few stops, so they run fast like a train but cost much less."
+  ],
+  [
+   "LRT",
+   "LRT",
+   "Light rail transit: modern streetcars on their own tracks, faster than a bus, cheaper than a subway."
+  ],
+  [
+   "modal split",
+   "modal split",
+   "How trips are divided between ways of travelling: car, transit, walking and cycling."
+  ],
+  [
+   "transit share",
+   "transit share",
+   "The share of all trips taken by bus, streetcar or train."
+  ],
+  [
+   "GO",
+   "GO",
+   "GO Transit: the regional trains and buses run by Metrolinx, linking the GTA's cities and towns."
+  ],
+  [
+   "UP Express",
+   "UP Express",
+   "The airport train between Union Station and Pearson Airport."
+  ],
+  [
+   "Metrolinx",
+   "Metrolinx",
+   "The Ontario government agency that plans and runs regional transit, including GO and the new LRT and subway projects."
+  ],
+  [
+   "Queen's Park",
+   "Queen's Park",
+   "Ontario's government (named after the park its legislature sits in)."
+  ],
+  [
+   "rush-hour delay",
+   "rush-hour delay",
+   "How much longer a drive takes at rush hour than on an empty road. +30% means a 30-minute trip takes 39."
+  ],
+  [
+   "opex",
+   "opex",
+   "Operating cost: the yearly bill to run something (drivers, power, repairs), on top of the cost to build it."
+  ],
+  [
+   "state of good repair",
+   "state of good repair",
+   "Fixing and replacing what already exists (tracks, bridges, buses) so it doesn't fall apart."
+  ],
+  [
+   "upzon",
+   "upzoning",
+   "Allowing taller or denser buildings than the old rules did, usually near stations."
+  ],
+  [
+   "development charge",
+   "development charges",
+   "Fees builders pay the city for each new home or office, to help pay for the roads, pipes and transit it will need."
+  ],
+  [
+   "land value capture",
+   "land value capture",
+   "Taxing some of the jump in land value near a new station to help pay for the line."
+  ],
+  [
+   "congestion charge",
+   "congestion charge",
+   "A daily fee to drive into the busiest part of downtown, like London and Stockholm charge."
+  ],
+  [
+   "cordon",
+   "cordon charge",
+   "A daily fee to drive into the busiest part of downtown."
+  ],
+  [
+   "HST",
+   "HST",
+   "Harmonized sales tax: the 13% sales tax in Ontario."
+  ],
+  [
+   "Greenbelt",
+   "Greenbelt",
+   "Protected farmland, forest and wetland around the GTA where most building is not allowed."
+  ],
+  [
+   "Wheel-Trans",
+   "Wheel-Trans",
+   "Door-to-door transit for people who can't use regular buses and trains."
+  ],
+  [
+   "fare integration",
+   "fare integration",
+   "One fare across the region: no paying twice when you switch from a local bus to GO or the subway."
+  ],
+  [
+   "induced demand",
+   "induced demand",
+   "When you add road space, more people choose to drive, so traffic fills it up again within a few years."
+  ],
+  [
+   "400-series",
+   "400-series highways",
+   "Ontario's big freeways: the 400, 401, 404, 407, 427 and so on."
+  ],
+  [
+   "VKT",
+   "VKT",
+   "Vehicle kilometres travelled: the total distance driven by all vehicles."
+  ],
+  [
+   "TBM",
+   "TBM",
+   "Tunnel boring machine: the giant drill that digs subway tunnels."
+  ],
+  [
+   "NIMBY",
+   "NIMBY",
+   "\"Not in my back yard\": neighbours who oppose new housing or transit near them."
+  ],
+  [
+   "P3",
+   "P3",
+   "Public-private partnership: a company builds and often runs a project, and the government pays it over many years."
+  ],
+  [
+   "elevated metro",
+   "elevated metro",
+   "A subway-style train on a raised track above the street: cheaper than a tunnel, faster than LRT."
+  ]
+ ],
+ "views": [
+  [
+   "Region",
+   -79.6,
+   43.75,
+   0,
+   520
+  ],
+  [
+   "Toronto",
+   -79.385,
+   43.65,
+   40,
+   22
+  ],
+  [
+   "Barrie",
+   -79.69,
+   44.38,
+   30,
+   30
+  ]
+ ]
+}

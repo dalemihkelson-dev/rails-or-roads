@@ -148,7 +148,7 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 		val.text = fmt.call(x)
 		app.debounce = .25)
 	v.add_child(s)
-	var hl = UI.note(("Blocked by Queen's Park. " if blocked else "") + help)
+	var hl = UI.note((Region.f("Blocked by {state}. ") if blocked else "") + help)
 	v.add_child(hl)
 	parent.add_child(v)
 
@@ -241,7 +241,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	_slider(evs, "ev", "EV incentives & public chargers", 0, 2, .1, func(x): return "$%sB/yr" % JS.fixed_str(x, 1), "EVs are %d%% of cars on the road." % roundi(app.sim.evShare(st.year) * 100))
 	v.add_child(UI.card(evs))
 	var rt = UI.section("Revenue tools")
-	rt.add_child(UI.note(("The %s government blocks some tools." % app.sim.PROV_PARTIES[st.prov.party].name) if bans.size() and not st.sandbox else "Queen's Park allows all tools."))
+	rt.add_child(UI.note(("The %s government blocks some tools." % app.sim.PROV_PARTIES[st.prov.party].name) if bans.size() and not st.sandbox else Region.f("{state} allows all tools.")))
 	var tl = [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on 400-series highways", 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
 		["cordon", "Downtown congestion charge", 0, 25, 1, func(x): return "$%d/day" % roundi(x)], ["park", "Commercial parking levy", 0, 1500, 50, func(x): return "$%d/space/yr" % roundi(x)],
 		["hst", "Regional sales tax", 0, 2, .25, func(x): return "%s pts" % JS.fixed_str(x, 2)], ["reg", "Vehicle registration tax", 0, 300, 10, func(x): return "$%d/yr" % roundi(x)],
@@ -292,9 +292,9 @@ func _role_card(v: VBoxContainer) -> void:
 	var sec = UI.section("")
 	sec.add_child(UI.heading({"chief": "🚦", "premier": "🏛️", "mayor": "🏙️"}[app.sim.role_kind()] + " You are " + app.sim.role_title(), 19))
 	var goals = {
-		"chief": "Run the region's transit and roads money, fund any project, and keep the cities and Queen's Park on side.",
-		"premier": "You run Metrolinx and the provincial highway program as well as the regional authority. Your choices decide what gets built across Ontario, and the voters decide whether you stay.",
-		"mayor": "Your city's money and your city's projects are yours. Queen's Park and the regional authority are run by others; win them over with results, and win your elections every four years.",
+		"chief": Region.f("Run the region's transit and roads money, fund any project, and keep the cities and {state} on side."),
+		"premier": Region.f("You run {agency} and the provincial highway program as well as the regional authority. Your choices decide what gets built across {province}, and the voters decide whether you stay."),
+		"mayor": Region.f("Your city's money and your city's projects are yours. {state} and the regional authority are run by others; win them over with results, and win your elections every four years."),
 	}
 	sec.add_child(UI.note(goals[app.sim.role_kind()]))
 	if app.sim.stakes():
@@ -339,8 +339,8 @@ func _mayor_levers(v: VBoxContainer) -> void:
 
 func _premier_levers(v: VBoxContainer) -> void:
 	var st: Dictionary = app.sim.st
-	var sec = UI.section("Queen's Park")
-	_dslider(sec, st.prov, "split", "Provincial capital: highways ↔ transit", 0, 1, .05, func(x): return "%d%% transit" % roundi(x * 100), "Each year %s goes to Metrolinx transit and provincial highways in this split." % UI.money(st.last.fin.get("provCap", 0.0)))
+	var sec = UI.section(Region.n("state"))
+	_dslider(sec, st.prov, "split", "Provincial capital: highways ↔ transit", 0, 1, .05, func(x): return "%d%% transit" % roundi(x * 100), Region.f("Each year %s goes to {agency} transit and provincial highways in this split.") % UI.money(st.last.fin.get("provCap", 0.0)))
 	sec.add_child(UI.label("Tools you allow the region to use", 14))
 	var fl = HFlowContainer.new()
 	for t in [["fuel", "Fuel tax"], ["toll", "Highway tolls"], ["cordon", "Congestion charge"], ["park", "Parking levy"], ["hst", "Sales tax"], ["reg", "Registration tax"]]:
@@ -358,7 +358,7 @@ func _premier_levers(v: VBoxContainer) -> void:
 	sec.add_child(fl)
 	sec.add_child(UI.note("Allowing a tool doesn't switch it on. It lets the Revenue tools below be used. Voters notice either way."))
 	var h = HBoxContainer.new()
-	h.add_child(UI.button("💡 New Metrolinx project", func(): app._undo_push("Proposal"); app.sim.propose_own("t"); app.render(); app.tabs.current_tab = 1))
+	h.add_child(UI.button(Region.f("💡 New {agency} project"), func(): app._undo_push("Proposal"); app.sim.propose_own("t"); app.render(); app.tabs.current_tab = 1))
 	h.add_child(UI.button("💡 New highway project", func(): app._undo_push("Proposal"); app.sim.propose_own("r"); app.render(); app.tabs.current_tab = 1))
 	sec.add_child(h)
 	v.add_child(UI.card(sec))
@@ -455,9 +455,9 @@ func _proj_pane(v: VBoxContainer) -> void:
 	var groups = [
 		["Transit you can fund", "", func(p): return p.side == "t" and st.proj[p.id].status == "proposed" and p.by != "fed"],
 		["Roads you can fund", "", func(p): return p.side == "r" and st.proj[p.id].status == "proposed"],
-		["New projects in progress", "Projects started by you, Metrolinx, Ontario and the cities.", func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
-		["Under construction", "Paid for by Ontario, Canada and Toronto. Each opens on its official date at the earliest and usually slips. Metrolinx delivery reform: %d%%." % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
-		["Alto high-speed rail", "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.", func(p): return p.by == "fed"],
+		["New projects in progress", Region.f("Projects started by you, {agency}, {province} and the cities."), func(p): return st.proj[p.id].status == "building" and not st.proj[p.id].get("official")],
+		["Under construction", Region.f("Paid for by {province}, {nation_long} and {core_city}. Each opens on its official date at the earliest and usually slips. {agency} delivery reform: %d%%.") % roundi(st.reform * 100), func(p): return st.proj[p.id].get("official") and st.proj[p.id].status == "building" and p.by != "fed"],
+		[Region.n("hsr"), Region.n("hsr_desc"), func(p): return p.by == "fed"],
 		["Open or cancelled", "", func(p): return st.proj[p.id].status == "open" or st.proj[p.id].status == "cancelled"],
 	]
 	var seen = {}
@@ -482,21 +482,21 @@ func _players_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = app.sim.st
 	var f: Dictionary = st.last.fin
 	v.add_child(UI.heading("Who's playing", 19))
-	v.add_child(UI.note("Built-in personalities run the cities, Queen's Park, Ottawa and Metrolinx. Each sets its policy at the start of its term and reacts to how things are going."))
+	v.add_child(UI.note(Region.f("Built-in personalities run the cities, {state}, {nation} and {agency}. Each sets its policy at the start of its term and reacts to how things are going.")))
 	var bl = []
 	for k in st.prov.bans:
 		if st.prov.bans[k]:
 			bl.append(k)
 	var P: Dictionary = app.sim.PROV_PARTIES[st.prov.party]
 	var F: Dictionary = app.sim.FED_PARTIES[st.fed.party]
-	v.add_child(_agent("Government of Ontario", "%s · %s" % [st.prov.leader, P.name], st.prov.statement,
+	v.add_child(_agent(Region.n("state_gov"), "%s · %s" % [st.prov.leader, P.name], st.prov.statement,
 		"Capital %s/yr · %d%% transit · blocks: %s · next election by %d" % [UI.money(f.provCap), roundi(st.prov.split * 100), ", ".join(PackedStringArray(bl)) if bl.size() else "nothing", st.prov.next]))
-	v.add_child(_agent("Government of Canada", "%s · %s" % [st.fed.leader, F.name], st.fed.statement,
+	v.add_child(_agent(Region.n("nation_gov"), "%s · %s" % [st.fed.leader, F.name], st.fed.statement,
 		"Immigration %d%% of today's level · transit fund %s/yr · roads %s/yr · EV mandate %d%% · Alto %s · next election %d" % [roundi(st.fed.get("imm", 1.0) * 100), UI.money(f.fedT), UI.money(f.fedR), roundi(st.fed.get("evm", 0.0) * 100), st.proj.f_alto2.status, st.fed.next]))
 	var pri = []
 	for id in st.mx.priorities.slice(0, 4):
 		pri.append(app.sim.PI[id].name if app.sim.PI.has(id) else id)
-	v.add_child(_agent("Metrolinx", "Provincial transit agency", st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
+	v.add_child(_agent(Region.n("agency"), "Provincial transit agency", st.mx.statement, "Priorities: %s · reform effort %d/3 · reform index %d%%" % [", ".join(PackedStringArray(pri)), st.mx.reformInvest, roundi(st.reform * 100)]))
 	for ci in app.sim.CITIES.size():
 		var c: Dictionary = app.sim.CITIES[ci]
 		var s: Dictionary = st.city[ci]
