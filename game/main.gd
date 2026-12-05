@@ -33,6 +33,7 @@ const Drawing := preload("res://app/drawing.gd")
 const Settings := preload("res://app/settings.gd")
 const Dialogs := preload("res://app/dialogs.gd")
 const Panes := preload("res://app/panes.gd")
+const CapitalQueue := preload("res://app/capital_queue.gd")
 var saves = Saves.new(self)
 var paper = Paper.new(self)
 var drawing = Drawing.new(self)
@@ -765,7 +766,14 @@ func _refresh_money() -> void:
 func _fund(id: String, by: String) -> void:
 	_undo_push("Fund " + sim.PI[id].name)
 	sim.startProject(id, by)
-	_toast("Funded %s: %s, opens about %d. Progress is in Projects." % [sim.PI[id].name, UI.money(sim.PI[id].cost), sim.st.year + int(sim.PI[id].yrs)], true)
+	var p: Dictionary = sim.PI[id]
+	var fc: Dictionary = CapitalQueue.forecast(sim, by, p.side).get(id, {})
+	var when := "opens " + CapitalQueue.when_text(sim, fc.get("open", -1)) if fc.get("open", -1) > 0 else "has no opening date at this year's capital"
+	if fc.get("pos", 0) > 0 and not fc.get("paid_now", true):
+		# older projects take this budget first, so say so instead of promising the planned year
+		_toast("Funded %s (%s). It waits behind %d older project%s: money from about %s, %s." % [p.name, UI.money(p.cost), fc.pos, "s" if fc.pos > 1 else "", str(fc.first) if fc.first > 0 else "later", when], true)
+	else:
+		_toast("Funded %s: %s, %s. Progress is in Projects." % [p.name, UI.money(p.cost), when], true)
 	render()
 
 

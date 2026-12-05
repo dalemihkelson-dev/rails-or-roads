@@ -4,6 +4,7 @@ extends RefCounted
 
 const Chart := preload("res://ui/chart.gd")
 const Places := preload("res://ui/places.gd")
+const CapitalQueue := preload("res://app/capital_queue.gd")
 
 var app
 
@@ -35,7 +36,8 @@ func _kpis() -> void:
 	for pid in app.sim.st.proj:
 		if app.sim.st.proj[pid].status == "building" and app.sim.st.proj[pid].get("by") == "you":
 			building += 1
-	var cap_note := "%d building" % building if building else "to spend on new lines"
+	var wait_n := CapitalQueue.waiting(app.sim) if building else 0
+	var cap_note := ("%d building" % building if building else "to spend on new lines") + ((", %d waiting" % wait_n) if wait_n else "")
 	if fin.has("free"):
 		it.insert(4, ["Capital this year", UI.money(fin.free + fin.fedT + fin.fedR), 0.0, true, cap_note])
 	var more: bool = bool(app.settings._prefs().get("kpi_more", false))
@@ -62,7 +64,7 @@ func _kpis() -> void:
 		s.set_content_margin_all(8)
 		pc.add_theme_stylebox_override("panel", s)
 		if row[0] == "Capital this year":
-			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. Projects you fund spend it a little each year."
+			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. Projects you fund are paid oldest first; \"waiting\" ones get nothing until older ones finish."
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
 	_why_line()
@@ -382,6 +384,15 @@ func _proj_card(p: Dictionary) -> Control:
 		meta.append(app.sim.byName(s.by))
 		meta.append("Spent %s of %s" % [UI.money(s.spent), UI.money(s["true"])])
 		meta.append("Planned %d%s" % [exp_y, (" → now ~%d" % (exp_y + int(s.extra))) if s.get("lateNews") else ""])
+		var fc: Dictionary = CapitalQueue.forecast(app.sim, s.by, p.side).get(p.id, {})
+		if fc.size() and not fc.paid_now:
+			# the budget is used up by older projects: say so, since the bar will not move
+			var wl = UI.label("⏳ Waiting for money: %d older project%s paid first. %s" % [fc.pos, "s are" if fc.pos > 1 else " is", ("Expected %s." % CapitalQueue.when_text(app.sim, fc.open)) if fc.open > 0 else "No opening date at this year's capital."], 13, UI.BAD, true)
+			if s.by == "you" and s.spent <= 0.0:
+				wl.text += " Nothing is spent yet, so cancelling costs nothing."
+			v.add_child(wl)
+		elif fc.get("open", -1) > 0 and fc.open != exp_y + (int(s.extra) if s.get("lateNews") else 0):
+			meta.append("Expected " + CapitalQueue.when_text(app.sim, fc.open))
 		if s.by == "you":
 			btn = UI.button("Cancel", func(): app._cancel(p.id))
 	elif s.status == "proposed":
@@ -392,6 +403,9 @@ func _proj_card(p: Dictionary) -> Control:
 			meta.append("Runs %s/yr" % UI.money(p.opex))
 		var srcs = app.sim.fund_sources(p.id)
 		if srcs.size():
+			var hy: Dictionary = CapitalQueue.forecast(app.sim, srcs[-1][0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
+			if hy.get("pos", 0) > 0 and not hy.paid_now:
+				meta.append("If funded now: %d ahead in line, opens %s" % [hy.pos, CapitalQueue.when_text(app.sim, hy.open)])
 			var hb = HBoxContainer.new()
 			for src in srcs:
 				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund(p.id, src[0])))

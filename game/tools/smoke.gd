@@ -221,6 +221,38 @@ func _run() -> void:
 		print("SMOKE FAIL toast: action reply hidden or box overfull")
 		quit(1)
 		return
+	# capital queue (playtest 6): a project funded behind a big one gets no money; the UI must say so
+	m.sim.newGame(7, 2050, {})
+	m.render()
+	var big := ""
+	var small := ""
+	for p in m.sim.PJ:
+		if p.side == "t" and m.sim.st.proj[p.id].status == "proposed" and m.sim.fund_sources(p.id).size():
+			if big == "" and p.cost >= 8.0:
+				big = p.id
+			elif small == "" and p.cost < 5.0:
+				small = p.id
+	m._fund(big, "you")
+	m._fund(small, "you")
+	var reply: String = m.toast_box.get_child(m.toast_box.get_child_count() - 1).text
+	var fq = load("res://app/capital_queue.gd").forecast(m.sim, "you", "t")
+	m.sim.step()
+	m._after_year()
+	m.render()
+	var card_txt := []
+	var card = m.pane_views._proj_card(m.sim.PI[small])
+	var stack = [card]
+	while stack.size():
+		var n = stack.pop_back()
+		if n is Label:
+			card_txt.append(n.text)
+		stack.append_array(n.get_children())
+	card.free()
+	print("smoke: queue reply '", reply, "' forecast ", fq[small], " spent ", m.sim.st.proj[small].spent, " card ", card_txt)
+	if fq[small].pos != 1 or fq[small].paid_now or m.sim.st.proj[small].spent > 0.0 or not reply.contains("waits behind 1 older project") or not " ".join(card_txt).contains("Waiting for money"):
+		print("SMOKE FAIL capital queue: waiting project not explained")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
