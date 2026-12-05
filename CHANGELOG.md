@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Replies to what you just did (Funded, Undid, Game saved) always show; if the notice stack is full, the oldest notice moves to News instead of your reply.
 - Playtest 5: tutorial step 3 card sits under the Projects tab and tutorial cards stay clear of the milestone banner; the year-2 "cutting service" advisor points to the Plan tab; new-tab unlock notes are one toast; "Capital this year" has a tooltip.
 - Playtest 4: "Capital this year" box in the stats row; funding a project says its cost and opening year; a one-line "Why" under the stats when approval or rush-hour delay gets worse; all seven right-hand tabs fit at 1280 wide ("Your plan" is now "Plan"); the Undo button no longer widens the top bar.
 - Calmer first year for new players; six key stats with More; Projects fund-first; tutorial card beside its target (PR #8).

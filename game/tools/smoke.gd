@@ -207,6 +207,20 @@ func _run() -> void:
 	m.sim.st.pol.fare = 2.0
 	m._undo()
 	print("smoke: undo fare back to ", m.sim.st.pol.fare, " building ", before_n, " -> ", m.sim.st.proj.values().filter(func(x): return x.status == "building").size())
+	# toasts: an action reply always shows, even when the box is full; the pushed-out notice goes to News
+	for c in m.toast_box.get_children():
+		m.toast_box.remove_child(c)
+		c.queue_free()
+	for k in 5:
+		m._toast("filler %d" % k)
+	var oldest = m.toast_box.get_child(0).text.replace("\n", " ")
+	m._toast("ACTION reply", true)
+	var texts = m.toast_box.get_children().map(func(c): return c.text)
+	print("smoke: toasts ", texts, " pushed to News: ", m.toast_backlog[0].txt)
+	if not texts.has("ACTION reply") or m.toast_backlog[0].txt != oldest or texts.size() > 3:
+		print("SMOKE FAIL toast: action reply hidden or box overfull")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
