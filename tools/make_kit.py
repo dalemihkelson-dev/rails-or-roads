@@ -37,8 +37,8 @@ for y in range(500):
 dark = Image.new("RGB", (630, 500), (8, 12, 18))
 cov = Image.composite(dark, cov, shade)
 d = ImageDraw.Draw(cov)
-d.text((28, 392), "Rails or Roads", font=font(52), fill=(245, 247, 250))
-d.text((30, 452), "GTA  ·  a city builder about how we get around", font=font(19, 500), fill=(214, 222, 230))
+d.text((28, 392), "Right of Way", font=font(52), fill=(245, 247, 250))
+d.text((30, 452), "Greater Golden Horseshoe  ·  a city builder about how we get around", font=font(19, 500), fill=(214, 222, 230))
 cov.save("/tmp/cover.png")
 files["cover.png"] = "/tmp/cover.png"
 

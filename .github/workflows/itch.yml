@@ -3,7 +3,7 @@ name: itch.io upload
 # Runs ONLY when started by hand (Actions tab > itch.io upload > Run workflow).
 # Never runs on a push. Needs, in the repo settings:
 #   Secrets: BUTLER_API_KEY  (itch.io > Settings > API keys)
-#   Variables: ITCH_TARGET   (for example  yourname/rails-or-roads-gta)
+#   Variables: ITCH_TARGET   (for example  yourname/right-of-way)
 on:
   workflow_dispatch:
     inputs:
@@ -39,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p 'RailsOrRoads-*.zip'
+          gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p 'RightOfWay-*.zip'
           ls -la
 
       - name: Install butler
@@ -52,5 +52,5 @@ jobs:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           TARGET: ${{ vars.ITCH_TARGET }}
         run: |
-          if [ "${{ inputs.web }}" = true ]; then ./butler/butler push RailsOrRoads-web.zip "$TARGET:html5" --userversion "${{ inputs.release }}"; fi
-          if [ "${{ inputs.windows }}" = true ]; then ./butler/butler push RailsOrRoads-windows.zip "$TARGET:windows" --userversion "${{ inputs.release }}"; fi
+          if [ "${{ inputs.web }}" = true ]; then ./butler/butler push RightOfWay-web.zip "$TARGET:html5" --userversion "${{ inputs.release }}"; fi
+          if [ "${{ inputs.windows }}" = true ]; then ./butler/butler push RightOfWay-windows.zip "$TARGET:windows" --userversion "${{ inputs.release }}"; fi
