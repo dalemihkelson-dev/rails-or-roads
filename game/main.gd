@@ -765,7 +765,7 @@ func _refresh_money() -> void:
 func _fund(id: String, by: String) -> void:
 	_undo_push("Fund " + sim.PI[id].name)
 	sim.startProject(id, by)
-	_toast("Funded %s: %s, opens about %d. Progress is in Projects." % [sim.PI[id].name, UI.money(sim.PI[id].cost), sim.st.year + int(sim.PI[id].yrs)])
+	_toast("Funded %s: %s, opens about %d. Progress is in Projects." % [sim.PI[id].name, UI.money(sim.PI[id].cost), sim.st.year + int(sim.PI[id].yrs)], true)
 	render()
 
 
@@ -870,16 +870,28 @@ func _banner(t: String) -> void:
 	tw.tween_callback(func(): banner.visible = false)
 
 
-## Notices that did not get a toast during the tutorial; the News tab lists them.
+## Notices that did not get a toast (the box was full); the News tab lists them.
 var toast_backlog: Array = []
 
 
-func _toast(t: String) -> void:
-	if toast_box.get_child_count() >= (2 if tutorial != null and tutorial.idx >= 0 else 3):
-		toast_backlog.push_front({"y": int(sim.st.year), "txt": t.replace("\n", " ")})
-		if toast_backlog.size() > 40:
-			toast_backlog.pop_back()
-		return
+func _backlog(t: String) -> void:
+	toast_backlog.push_front({"y": int(sim.st.year), "txt": t.replace("\n", " ")})
+	if toast_backlog.size() > 40:
+		toast_backlog.pop_back()
+
+
+## important: the reply to something the player just did (fund, undo, save). It always shows;
+## if the box is full, the oldest notice moves to News instead.
+func _toast(t: String, important := false) -> void:
+	var cap := 2 if tutorial != null and tutorial.idx >= 0 else 3
+	if toast_box.get_child_count() >= cap:
+		if not important:
+			_backlog(t)
+			return
+		var old = toast_box.get_child(0)
+		_backlog(old.text)
+		toast_box.remove_child(old)
+		old.queue_free()
 	var l = UI.label(t, 14, UI.HEAD_INK, true)
 	var s = StyleBoxFlat.new()
 	s.bg_color = Color(0.09, 0.13, 0.16, .92)
@@ -888,7 +900,7 @@ func _toast(t: String) -> void:
 	l.add_theme_stylebox_override("normal", s)
 	l.custom_minimum_size.x = 320
 	toast_box.add_child(l)
-	var tw = create_tween()
+	var tw = l.create_tween()  # bound to the label, so it stops if the label is pushed out early
 	tw.tween_interval(5.0)
 	tw.tween_property(l, "modulate:a", 0.0, .6)
 	tw.tween_callback(l.queue_free)
@@ -905,7 +917,7 @@ func _menu(id: int) -> void:
 		0: _new_game_dialog()
 		1:
 			_save()
-			_toast("Game saved.")
+			_toast("Game saved.", true)
 		2: _report()
 		3: _welcome()
 		4: get_tree().quit()
@@ -956,7 +968,7 @@ func _undo() -> void:
 	sim.load_data(JSON.parse_string(u.s))
 	_save()
 	render()
-	_toast("↶ Undid: %s" % u.label)
+	_toast("↶ Undid: %s" % u.label, true)
 	_undo_ui()
 
 

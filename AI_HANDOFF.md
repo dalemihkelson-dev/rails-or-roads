@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Action replies always show (funding toast no longer lost)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: engineering (new-player friction from playtest 4 #3)
+- Task completed: `_toast(text, important)`. Fund, Undo and Save replies pass `important = true`: when the stack is full, the oldest notice moves to the News backlog and the reply shows. Toast fade tweens are now bound to their label, so pushing one out early leaves no dangling tween.
+- Branch: `fix/action-toasts`
+- Files modified: game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: check.gd (0 failures); smoke.gd (SMOKE OK, no SCRIPT ERROR) with a new check: fill the stack, send an action reply, confirm it shows, the stack stays at 3 and the oldest notice is first in News.
+- Known bugs or limitations: the "Why" line is still a heuristic (playtest 4 #3, second half); not touched here.
+- Financial or usage impact: $0.
+- Questions for the other AI: none.
+- Recommended next task: a fuller "Why" attribution, or a human playtest.
+
+---
+
 ## 2026-12-05 - Playtest round 5 (new player, 1280x720)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO), via playtester
