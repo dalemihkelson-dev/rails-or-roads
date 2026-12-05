@@ -311,6 +311,7 @@ func _run() -> void:
 		["delay, pop up", mk.call({"tti": 1.34, "pop": 10.15}), "What changed: Rush-hour delay rose 4 pts, while the region gained 0.15M people."],
 		["delay, pop flat", mk.call({"tti": 1.34}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
 		["delay, pop down", mk.call({"tti": 1.34, "pop": 9.9}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
+		["one point", mk.call({"appr": 49.0}), "What changed: Approval fell 1 pt. Review Plan and network conditions; cause not isolated."],
 		["both", mk.call({"appr": 48.0, "avgT": 40.3, "tti": 1.35, "pop": 10.1}), "What changed: Approval fell 2 pts, while commutes got 0.3 min longer. Rush-hour delay rose 5 pts, while the region gained 0.10M people."],
 	]
 	for f in fx:

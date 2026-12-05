@@ -104,13 +104,15 @@ static func why_text(hist: Array) -> String:
 	var parts: Array = []
 	var context := false
 	if h.appr < p.appr - 0.5:
-		var a := "Approval fell %d pts" % maxi(1, roundi(p.appr - h.appr))
+		var ad := maxi(1, roundi(p.appr - h.appr))
+		var a := "Approval fell %d pt%s" % [ad, "" if ad == 1 else "s"]
 		if h.avgT > p.avgT + 0.05:
 			a += ", while commutes got %s min longer" % JS.fixed_str(h.avgT - p.avgT, 1)
 			context = true
 		parts.append(a + ".")
 	if h.tti > p.tti + 0.02:
-		var d := "Rush-hour delay rose %d pts" % maxi(1, roundi((h.tti - p.tti) * 100))
+		var dd := maxi(1, roundi((h.tti - p.tti) * 100))
+		var d := "Rush-hour delay rose %d pt%s" % [dd, "" if dd == 1 else "s"]
 		if h.pop > p.pop:
 			d += ", while the region gained %sM people" % JS.fixed_str(h.pop - p.pop, 2)
 			context = true
