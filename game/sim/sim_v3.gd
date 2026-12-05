@@ -332,7 +332,7 @@ func v3Year(m: Dictionary) -> void:
 			var add = R.jround(300 + r.n() * 200)
 			HOSP.append(["New " + zname(k) + " hospital", ZD[k].lo + .04, ZD[k].la + .02, ZD[k].id, add, y + 8])
 			V.hospOpen.append(y + 8 + R.jround(r.n() * 3))
-			news("Ontario approves a new %d-bed hospital in %s. Expected around %d." % [add, zname(k), y + 8])
+			news(Region.f("{province} approves a new %d-bed hospital in %s. Expected around %d.") % [add, zname(k), y + 8])
 	for i in N:
 		var z: Dictionary = st.z[i]
 		var bedsI: float = (V.beds[i] / V.beds0[i]) / (z.pop / V.pop0[i])
@@ -544,7 +544,7 @@ func _build(V: Dictionary, r: JS.Rng, y: int, o: Array) -> void:
 	V.newGen.append({"name": o[0], "gw": float(o[1]), "on": y + int(o[2]) + d, "off": y + int(o[2]) + d + int(o[4]), "st": "building", "cost": float(o[3]), "gas": "gas" in String(o[0]).to_lower()})
 	V.capex += o[3]
 	var later: String = (", though %d looks more likely" % (y + int(o[2]) + d)) if d else ""
-	news("Ontario starts %s (%s GW, about $%sB), due around %d%s." % [o[0], R.jstr(float(o[1])), R.jstr(float(o[3])), y + int(o[2]), later])
+	news(Region.f("{province} starts %s (%s GW, about $%sB), due around %d%s.") % [o[0], R.jstr(float(o[1])), R.jstr(float(o[3])), y + int(o[2]), later])
 
 
 func v3EdA() -> void:
@@ -679,7 +679,7 @@ func regionYear(_m: Dictionary, r: JS.Rng) -> void:
 		if cands.size():
 			var k: int = cands[int(floor(r.n() * cands.size()))]
 			var opt = "dissolved" if (REG[k].id == "peel" or r.n() < .3) else "single"
-			restructure(k, opt, "Ontario")
+			restructure(k, opt, Region.n("province"))
 	if V.get("prop") and V.prop.y == y:
 		var p: Dictionary = V.prop
 		V.prop = null
@@ -690,7 +690,7 @@ func regionYear(_m: Dictionary, r: JS.Rng) -> void:
 			else:
 				restructure(p.k, p.opt, "your proposal")
 		else:
-			news("Queen's Park turns down the proposal to %s." % p.label)
+			news(Region.f("{state} turns down the proposal to %s.") % p.label)
 			v3log("Proposal rejected: %s" % p.label)
 	if y == 2030 and r.n() < .4:
 		st.z[zix("ba")].green += 12
@@ -743,7 +743,7 @@ func proposeChange(k, opt: String) -> String:
 	var V: Dictionary = st.v3
 	var y: int = st.year
 	if y - V.lastProp < 4:
-		return "Queen's Park only takes one restructuring proposal from you every 4 years."
+		return Region.f("{state} only takes one restructuring proposal from you every 4 years.")
 	V.lastProp = y
 	var pc: bool = st.prov.party == "PC"
 	var p: float
@@ -761,5 +761,5 @@ func proposeChange(k, opt: String) -> String:
 			label = "restore %s as a two-tier region" % g.name
 		p = .3 + (.2 if pc and opt != "two" else 0.0) + (.1 if opt == "single" and regLean(k) > .5 else 0.0)
 	V.prop = {"k": k, "opt": opt, "y": y + 1, "p": p, "label": label}
-	news("The authority asks Queen's Park to %s. A decision is due next year." % label)
+	news(Region.f("The authority asks {state} to %s. A decision is due next year.") % label)
 	return ""

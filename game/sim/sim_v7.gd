@@ -27,7 +27,7 @@ func role_city() -> int:
 
 func role_title() -> String:
 	match role_kind():
-		"premier": return "Premier of Ontario"
+		"premier": return Region.n("premier")
 		"mayor": return "Mayor of %s" % CITIES[role_city()].name.replace("City of ", "")
 	return "Chief of the Transportation Authority"
 
@@ -86,7 +86,7 @@ func fund_sources(id: String) -> Array:
 		"premier":
 			var out = [["you", "Transportation Authority"]]
 			if p.side == "t":
-				out.push_front(["mx", "Metrolinx (provincial transit)"])
+				out.push_front(["mx", Region.f("{agency} (provincial transit)")])
 			else:
 				out.push_front(["prov", "Provincial highways"])
 			return out
@@ -126,7 +126,7 @@ func elections(y: int) -> void:
 		st.prov.split = prov_split
 		st.prov.bans = prov_bans
 		st.prov.leader = "Premier (you)"
-		_result(y, won, "Ontario", st.prov.appr)
+		_result(y, won, Region.n("province"), st.prov.appr)
 	elif k == "mayor" and (y - 2026) % 4 == 0 and y > 2026:
 		var s: Dictionary = st.city[ci]
 		var won2: bool = float(s.appr) >= WIN_APPR
