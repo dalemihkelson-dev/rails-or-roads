@@ -684,6 +684,7 @@ var unlock_seen = {}
 ## Career games open the deeper tabs as you go, with a note when each one appears.
 func _apply_unlocks() -> void:
 	var names = panes.keys()
+	var fresh: Array = []
 	for k in ["players", "trends", "ledger"]:
 		var idx = names.find(k)
 		if idx < 0:
@@ -692,8 +693,11 @@ func _apply_unlocks() -> void:
 		var was = unlock_seen.get(k, open)
 		tabs.set_tab_hidden(idx, not open)
 		if open and not was:
-			_toast({"players": "🔓 New: the Players tab. See what the cities, Queen's Park and Ottawa want, and win them over.", "trends": "🔓 New: the Trends tab. Charts of how the region is changing.", "ledger": "🔓 New: the Ledger. Every promise and deal you've made."}[k])
+			fresh.append({"players": "Players (what the cities, Queen's Park and Ottawa want)", "trends": "Trends (charts of how the region is changing)", "ledger": "Ledger (every promise and deal)"}[k])
 		unlock_seen[k] = open
+	# one toast for everything that opened at once, so the map stays clear
+	if fresh.size():
+		_toast("🔓 New tab%s: %s." % ["s" if fresh.size() > 1 else "", ", ".join(fresh)])
 	if tabs.is_tab_hidden(tabs.current_tab):
 		tabs.current_tab = 0
 

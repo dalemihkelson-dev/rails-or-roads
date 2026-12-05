@@ -33,7 +33,7 @@ static func advise(sim) -> Array:
 		out.append(["roads", "Traffic is moving (+%d%% at rush hour)." % roundi(dly), 0])
 	var rev: float = st.last.fin.get("rev", 1.0) if st.get("last") and st.last.get("fin") else 1.0
 	if st.get("aust", 0.0) > 0:
-		out.append(["money", "We are cutting service to pay the bills. Raise revenue or borrow a little, or riders will keep leaving.", 3])
+		out.append(["money", "We are cutting service to pay the bills. Open the Plan tab: raise fares or taxes, or borrow a little, or riders will keep leaving.", 3])
 	elif st.debt > 4 * maxf(rev, .5):
 		out.append(["money", "Debt is %s, more than four years of revenue. Interest rates go up from here." % sim.B(st.debt), 2])
 	else:
