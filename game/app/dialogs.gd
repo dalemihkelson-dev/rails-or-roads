@@ -71,15 +71,20 @@ func _welcome() -> void:
 	if app.sim.stakes():
 		v.add_child(UI.label("You run transit and roads for the Toronto region, starting in 2026. You have %d years. Every car, bus and person you see is a real resident with a home, a job and a daily routine." % (int(app.sim.st.horizon) - 2026), 15, UI.INK, true))
 		v.add_child(UI.heading("Your first five minutes", 19))
-		v.add_child(UI.label("1. Draw a busway: pick a few stops along a busy street.\n2. Press Build. Your first line is a pilot, so it opens next year.\n3. Press Next year, cut the ribbon, and ride along with the first people to use it.", 15, UI.INK, true))
+		v.add_child(UI.label("1. Fund a project from the Projects tab, or draw your own busway with a few stops along a busy street.\n2. Press Next year. New lines open a year or so later.\n3. Read what the advisors say, then keep going. A short guide will walk you through it.", 15, UI.INK, true))
 		v.add_child(UI.note("Drag to pan, scroll to zoom. Space pauses. Press Live to watch the city in real time."))
 		var hb = HBoxContainer.new()
+		hb.add_child(UI.button("Show me around", func():
+			_seen_welcome()
+			app._close_modal()
+			app.tutorial.start()))
 		hb.add_child(UI.button("✏️ Draw my first line", func():
 			_seen_welcome()
 			app._close_modal()
 			app._first_line()))
-		hb.add_child(UI.button("Just let me play", func():
+		hb.add_child(UI.button("Skip, I'll explore", func():
 			_seen_welcome()
+			app.settings._pref_set(app.tutorial.PREF, true)
 			app._close_modal()))
 		v.add_child(hb)
 		app._modal(v, 600)
