@@ -320,10 +320,15 @@ func _top_bar() -> Control:
 func _map_tools() -> Control:
 	var p = PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .88)))
-	p.position = Vector2(12, 12)
-	var h = HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	p.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	p.offset_left = 12
+	p.offset_right = -12
+	p.offset_top = 12
+	var h = HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 8)
+	h.add_theme_constant_override("v_separation", 6)
 	p.add_child(h)
+	# wrap to a second row instead of running off the map edge (3D and Draw were clipped)
 	h.add_child(UI.label("Map shows", 13, UI.MUT))
 	metric_btn = OptionButton.new()
 	for i in METRICS.size():
@@ -851,7 +856,7 @@ var toast_backlog: Array = []
 
 
 func _toast(t: String) -> void:
-	if tutorial != null and tutorial.idx >= 0 and toast_box.get_child_count() >= 2:
+	if toast_box.get_child_count() >= (2 if tutorial != null and tutorial.idx >= 0 else 3):
 		toast_backlog.push_front({"y": int(sim.st.year), "txt": t.replace("\n", " ")})
 		if toast_backlog.size() > 40:
 			toast_backlog.pop_back()
