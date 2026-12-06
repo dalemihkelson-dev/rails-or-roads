@@ -236,41 +236,135 @@ for name, (x, y, r) in {"Harbour Green": (1, 13, 1.2), "Ash River Park": (-5, 30
     osm["parks"].append(enc([wxy(*p) for p in poly + poly[:1]], 10, (len(osm["parkNames"]),)))
     osm["parkNames"].append(name)
 
-# roads: class 0-1 motorways, 2 arterials, 3 local streets (grids around each zone centre)
-road_names = ["Harbour Street", "Mill Road", "Ash Avenue", "Bay Road", "Larch Road", "Fen Lane", "Pier Street", "King's Road", "Quay Street", "Station Road"]
+# roads and buildings come from their own random stream, so the tables above never change with them
+grng = random.Random(77)
+SEA_POLY = sea  # noisy coastline used for the water mesh
+
+
+def _pip(x, y, poly):
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % n]
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+            inside = not inside
+    return inside
+
+
+def _near_river(x, y, w):
+    for (x0, y0), (x1, y1) in zip(RIVER, RIVER[1:]):
+        dx, dy = x1 - x0, y1 - y0
+        t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+        if math.hypot(x - x0 - t * dx, y - y0 - t * dy) < w:
+            return True
+    return False
+
+
+def on_land(x, y, margin=0.25):
+    if _pip(x, y, SEA_POLY) or _pip(x, y, MARSH):
+        return False
+    for ox, oy in ((margin, 0), (-margin, 0), (0, margin), (0, -margin)):
+        if _pip(x + ox, y + oy, SEA_POLY):
+            return False
+    return not _near_river(x, y, 0.12)
+
+
+DOWNTOWN = (0, 9.5)
+road_names = ["Harbour Street", "Mill Road", "Ash Avenue", "Bay Road", "Larch Road", "Fen Lane", "Pier Street", "King's Road", "Quay Street", "Station Road",
+              "Gull Street", "Ferry Road", "Chapel Street", "Orchard Road", "Beacon Avenue", "Tide Street", "Spruce Lane", "Market Street"]
 classes = [[], [], [], []]
 for h in HW:
     if h["status"] == "open":
         pts = [((lo - LON0) * KX, (LAT1 - la) * K) for lo, la in h["pts"]]
         classes[0].append(enc(pts, 10, (0,)))
-on_land = lambda x, y: not (y < -9 and x < 60) and not (-10 < x < 11 and -9 < y < 5)
+
+
+def _clip_runs(pts):
+    """Split a polyline into the runs that stay on land."""
+    runs, cur = [], []
+    for p in pts:
+        if on_land(*p, 0.05):
+            cur.append(p)
+        else:
+            if len(cur) > 1:
+                runs.append(cur)
+            cur = []
+    if len(cur) > 1:
+        runs.append(cur)
+    return runs
+
+
+# each town: a street grid (blocks of about 200 m), every fifth street a main street,
+# turned a little per town so the region doesn't look stamped out
+BLOCK = 0.2
+towns = []
 for i, (zid, name, zx, zy, pop, jobs, an) in enumerate(ZONES):
-    size = 3 + pop * 6
-    step = 1.6 if zid != "hf" else 0.8
-    k = -size
-    while k <= size:
-        for (a, b) in [((zx - size, zy + k), (zx + size, zy + k)), ((zx + k, zy - size), (zx + k, zy + size))]:
-            pts = [p for p in noisy([a, b], 0.08, 0.8) if on_land(*p)]
-            if len(pts) > 1:
-                cls = 2 if abs(round(k / step)) % 3 == 0 else 3
-                classes[cls].append(enc([wxy(*p) for p in pts], 10, (rng.randrange(len(road_names)),)))
-        k += step
+    R = 2.2 + pop * 5.0
+    ang = math.radians(grng.uniform(-14, 14))
+    towns.append((zx, zy, R, ang, pop))
+    ca, sa = math.cos(ang), math.sin(ang)
+    rot = lambda u, v: (zx + u * ca - v * sa, zy + u * sa + v * ca)
+    n = int(R / BLOCK)
+    for k in range(-n, n + 1):
+        u = k * BLOCK
+        half = math.sqrt(max(0, R * R - u * u))
+        if half < BLOCK:
+            continue
+        main = k % 5 == 0
+        for line_pts in ([rot(u, v) for v in [-half + j * 0.1 for j in range(int(2 * half / 0.1) + 1)]],
+                         [rot(v, u) for v in [-half + j * 0.1 for j in range(int(2 * half / 0.1) + 1)]]):
+            jit = [(x + grng.uniform(-.004, .004), y + grng.uniform(-.004, .004)) for x, y in line_pts]
+            for run in _clip_runs(jit):
+                classes[2 if main else 3].append(enc([wxy(*p) for p in run], 10, (grng.randrange(len(road_names)),)))
 osm["roads"] = {"n": road_names, "r": classes}
 
-# buildings: blocks along the grid, taller near Harbourfront
+# buildings: fill the blocks. Towers downtown, mid-rise near town centres and main streets, houses elsewhere.
 bld = []
-for i, (zid, name, zx, zy, pop, jobs, an) in enumerate(ZONES):
-    n = int(150 + pop * 500)
-    spread = 2 + pop * 5
-    for _ in range(n):
-        x, y = zx + rng.gauss(0, spread / 2), zy + rng.gauss(0, spread / 2)
-        if not on_land(x, y):
-            continue
-        w, h = rng.uniform(.03, .09), rng.uniform(.03, .09)
-        d = math.hypot(x, y - 9)
-        height = max(1, int(rng.expovariate(1) * (30 if d < 2 else 6 if d < 6 else 2)))
-        pts = [wxy(x, y), wxy(x + w, y), wxy(x + w, y + h), wxy(x, y + h), wxy(x, y)]
-        bld.append(enc(pts, 100, (height, -1)))
+for (zx, zy, R, ang, pop) in towns:
+    ca, sa = math.cos(ang), math.sin(ang)
+    n = int(R / BLOCK)
+    for i in range(-n, n):
+        for j in range(-n, n):
+            cu, cv = (i + .5) * BLOCK, (j + .5) * BLOCK
+            dc = math.hypot(cu, cv)
+            if dc > R - BLOCK * .5:
+                continue
+            # fewer buildings toward the edge of town
+            if grng.random() > 0.72 - 0.5 * (dc / R) ** 2:
+                continue
+            x0, y0 = zx + cu * ca - cv * sa, zy + cu * sa + cv * ca
+            if not on_land(x0, y0, 0.12):
+                continue
+            ddt = math.hypot(x0 - DOWNTOWN[0], y0 - DOWNTOWN[1])
+            core = dc / R
+            # lots in a 2x2 or 3x3 split of the block, set back from the streets
+            split = 2
+            cell = (BLOCK - 0.03) / split
+            for a in range(split):
+                for b in range(split):
+                    if split == 3 and a == 1 and b == 1:
+                        continue  # back yards
+                    if grng.random() < 0.12:
+                        continue
+                    lu = cu - BLOCK / 2 + 0.015 + (a + .5) * cell
+                    lv = cv - BLOCK / 2 + 0.015 + (b + .5) * cell
+                    w = cell * grng.uniform(.55, .85)
+                    h = cell * grng.uniform(.55, .85)
+                    if ddt < 1.2 and grng.random() < 0.3 + 0.4 * (1 - ddt / 1.2):
+                        height = int(grng.choice([40, 60, 80, 110, 140, 180, 230]) * grng.uniform(.7, 1.1))
+                    elif ddt < 1.2:
+                        height = int(grng.uniform(14, 45))
+                    elif ddt < 2.5:
+                        height = int(grng.uniform(18, 70))
+                    elif core < .2 and pop > .3:
+                        height = int(grng.uniform(12, 36))
+                    elif core < .45:
+                        height = int(grng.uniform(8, 16))
+                    else:
+                        height = int(grng.uniform(5, 10))
+                    corners = [(lu - w / 2, lv - h / 2), (lu + w / 2, lv - h / 2), (lu + w / 2, lv + h / 2), (lu - w / 2, lv + h / 2)]
+                    pts = [wxy(zx + u * ca - v * sa, zy + u * sa + v * ca) for u, v in corners]
+                    bld.append(enc(pts + pts[:1], 100, (height, -1)))
 osm["bld"] = {"b": bld, "n": []}
 
 # stations and bus routes
@@ -336,7 +430,12 @@ _px = [(z["lo"] + 80.62) * 0.723 * 793.6 for z in ZD]
 _py = [(44.50 - z["la"]) * 793.6 for z in ZD]
 _m = 90
 R["fit"] = [round(min(_px) - _m), round(min(_py) - _m - 80), round(max(_px) - min(_px) + 2 * _m), round(max(_py) - min(_py) + 2 * _m + 80)]
-R["features"] = []   # GTA-only scripted features stay off here (see docs/region-2-design.md)
+# 3D extras: where earned landmarks rise (downtown, by the harbour), marinas, the downtown charge zone
+R["landmarks"] = {"hall": ll(0.3, 9.3), "tower": ll(1.2, 8.6), "wheel": ll(2.2, 7.4), "arena": ll(-1.2, 8.8), "dome": ll(-0.4, 11.4), "spire": ll(0.6, 10.2)}
+R["marinas"] = [["Kestrel Harbour Marina", *ll(0.5, 6.6), [0, 1]], ["Port Ashby Marina", *ll(15, -5.5), [-0.3, 1]], ["Saltmarsh Marina", *ll(-22, -6.5), [0.2, 1]]]
+R["cordon"] = [*ll(-1.6, 7.0), *ll(1.8, 12.0)]
+R["lake_name"] = "the bay"
+R["features"] = ["3d"]   # GTA-only scripted features stay off here (see docs/region-2-design.md)
 loc = {"GO": "Commuter rail: the regional trains (Ash Valley and Bayshore lines).", "Metrolinx": None, "Queen's Park": None, "HST": None, "Greenbelt": None, "400-series": None, "UP Express": None, "Wheel-Trans": None}
 gl = []
 for g in R["glossary"]:

@@ -79,7 +79,8 @@ func setup(c: Node) -> void:
 	_build_places()
 	_build_marinas()
 	_build_bus_routes()
-	_build_harbour()
+	if Region.has("island"):
+		_build_harbour()
 	_make_meshes()
 
 
@@ -239,21 +240,27 @@ func _build_places() -> void:
 
 func _build_marinas() -> void:
 	var route = PackedVector2Array()
-	for q in WW.ROUTE:
+	var ww_on := Region.has("waterway")
+	for q in (WW.ROUTE if ww_on else [[-80.0, 44.0], [-79.99, 44.0]]):
 		route.append(World.P(q[0], q[1]))
 	var cum = _cum(route)
 	var locks = []
-	for l in WW.LOCKS:
+	for l in (WW.LOCKS if ww_on else []):
 		var p = World.P(l[1][0], l[1][1])
 		locks.append([_s_on(route, cum, p), l[2], l[3], l[0]])
 	# marinas along the waterway: boats cruise a stretch of it and come back
-	for l in WW.LOCKS:
+	for l in (WW.LOCKS if ww_on else []):
 		var p = World.P(l[1][0], l[1][1]) + Vector2(.6, .4)
 		var s = _s_on(route, cum, p)
 		marinas.append({"name": "%s Marina" % String(l[0]).split(",")[0].replace("Lock 1 ", "").replace(" Lift Lock", "").replace(" Marine Railway", ""), "p": p, "node": nearest_node(p, 25.0, 2), "ww": true, "s": s})
 	# lake marinas: boats head out into the lake and loop back
 	var lake = [["Toronto Harbourfront Marina", -79.378, 43.637, Vector2(0, 1)], ["Port Credit Marina", -79.584, 43.551, Vector2(.4, 1)], ["Hamilton Harbour Marina", -79.862, 43.277, Vector2(1, -.2)],
 		["Whitby Marina", -78.948, 43.857, Vector2(0, 1)], ["Cobourg Marina", -78.165, 43.957, Vector2(0, 1)], ["Barrie Marina, Kempenfelt Bay", -79.675, 44.386, Vector2(1, 0)], ["Orillia Marina", -79.412, 44.607, Vector2(.5, -.6)], ["Beaverton Harbour", -79.155, 44.43, Vector2(-1, 0)]]
+	# another region lists its own: region.json "marinas" [[name, lon, lat, [out x, out y]], ...]
+	if Region.data().has("marinas"):
+		lake = []
+		for m in Region.data().marinas:
+			lake.append([m[0], m[1], m[2], Vector2(m[3][0], m[3][1])])
 	for m in lake:
 		var p = World.P(m[1], m[2])
 		var out: Vector2 = m[3].normalized()
@@ -880,8 +887,9 @@ func _policy_push(pa: Vector2, pb: Vector2, d: float) -> float:
 
 
 func in_cordon(p: Vector2) -> bool:
-	var a = World.P(CORDON[0], CORDON[3])
-	var b = World.P(CORDON[2], CORDON[1])
+	var c: Array = Region.data().get("cordon", CORDON)  # [west lon, south lat, east lon, north lat]
+	var a = World.P(c[0], c[3])
+	var b = World.P(c[2], c[1])
 	return p.x >= a.x and p.x <= b.x and p.y >= a.y and p.y <= b.y
 
 
@@ -1296,7 +1304,7 @@ func describe(i: int) -> String:
 		if p.goal == "home":
 			to = "home"
 		if p.goal == "marina" and L.type == "boat":
-			now = "%s on %s" % [verb, "the Trent-Severn Waterway" if marinas[p.marina].ww else "the lake"]
+			now = "%s on %s" % [verb, "the Trent-Severn Waterway" if marinas[p.marina].ww else Region.data().get("lake_name", "the lake")]
 		else:
 			now = "%s to %s" % [verb, to]
 		var modes = []

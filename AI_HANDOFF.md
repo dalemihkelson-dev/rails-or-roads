@@ -23,6 +23,20 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Region packs slice 6 (Kestrel Bay 3D)
+- Date: 2026-12-06
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: graphics / architecture
+- Task completed: Kestrel's 3D view. Generator now lays street grids per town and fills blocks with about 17,400 buildings (separate random stream, tables unchanged). Billy Bishop/Island ferries (2D and 3D) gated by `island`, Trent-Severn by `waterway`; region.json gives landmarks, marinas, cordon, lake_name. 3D enabled for Kestrel.
+- Files modified: tools/make_region_kestrel.py, game/data/regions/kestrel/{osm,region}.json, game/map/city3d.gd, game/map/citizens.gd, game/map/world.gd, game/tools/smoke.gd, docs/region-packs.md, CHANGELOG.md
+- Tests actually performed (automated, xvfb/headless): check.gd 0 failures; smoke.gd SMOKE OK; parity seeds 2026/7/11 byte-identical; textdump unchanged vs slice 5; region_smoke kestrel 30 y OK; Kestrel 3D screenshots (region, downtown, Larch Valley; January and July) with 0 SCRIPT ERROR; GTA 3D screenshot unchanged (ferry terminal, island present); perf.gd GTA 345 calls / 4.02M prims (within budget); perf sweep at Kestrel views 330 calls / 4.55M prims, avg frame 755 ms vs GTA 860 ms (software render).
+- Known bugs or limitations: Kestrel prims are about at region 1's budget cap; no Kestrel perf gate in CI; streets are pale in 3D at distance.
+- Financial or usage impact: $0.
+- Recommended next task: Kestrel what-if starting points, or a small tutorial map.
+
+---
+
 ## 2026-12-05 - Region packs slices 4 and 5 (Kestrel Bay + region picker)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
