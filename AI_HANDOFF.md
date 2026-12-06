@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Kestrel playtest fixes (from the Sonnet playtester's automated tutorial run)
+- AI responsible: Claude (CTO); findings by Claude Sonnet playtester (automated, xvfb), report /mnt/project-files/rails-or-roads/playtest-kestrel-tutorial/report.md (project files)
+- Fixed: New game in another region now starts like a fresh game (2D map, tutorial) via a user://new-game-started flag; leftover GO/TTC/905 text in Fares & service and This year's money now uses region names (commuter, commuter_trains, fare_systems); the Barrie challenge is region data (outer_challenge, Kestrel: Larch Valley); NaN safety stats in zones without a hospital (sim_v3 bedsI guard; region 1 unchanged); region_smoke now fails on any NaN/inf yearly stat. Also: Kestrel what-if starting points (4), New game lists the chosen region's own.
+- Tests (automated): check 0 failures; smoke OK; parity seeds 2026/7/11 byte-identical; textdump unchanged vs slice 5; region_smoke kestrel 30 y OK with NaN scan; picker driven in the window: after switching, tutorial step 0 and 2D map.
+- Left for design review (ChatGPT): tutorial step 4 steers to oversized projects; Transit Region milestone fires in year 1; approval slides early with a vague "What changed" line.
+
+---
+
 ## 2026-12-06 - Region packs slice 6 (Kestrel Bay 3D)
 - Date: 2026-12-06
 - AI responsible: Claude (CTO)

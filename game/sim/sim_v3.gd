@@ -335,7 +335,8 @@ func v3Year(m: Dictionary) -> void:
 			news(Region.f("{province} approves a new %d-bed hospital in %s. Expected around %d.") % [add, zname(k), y + 8])
 	for i in N:
 		var z: Dictionary = st.z[i]
-		var bedsI: float = (V.beds[i] / V.beds0[i]) / (z.pop / V.pop0[i])
+		# a zone without a hospital of its own (made-up regions) counts as served as planned
+		var bedsI: float = ((V.beds[i] / V.beds0[i]) if V.beds0[i] > 0 else 1.0) / (z.pop / V.pop0[i])
 		var off = pow(clamp_(bedsI, .5, 1.5), -.5)
 		var g = reg_of(i)
 		var ef: float = V.reg[g].emsF if g >= 0 else (.97 if st.city[CITY_OF[i]].levy > 8 else 1.0)

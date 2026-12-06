@@ -4,6 +4,7 @@ User-visible changes to Right of Way, newest first. Summarised from `git log` on
 
 ## Unreleased
 - A second region: **Kestrel Bay, State of Northmere**, a made-up bay city with five towns, its own lines, projects, parties, festivals and newspaper. Pick it under Game > New game > Region. It has a 3D view too: street grids, a downtown of towers, marinas and its own landmarks. The Greater Golden Horseshoe plays exactly as before.
+- Starting a new game in another region now opens on the 2D map with the tutorial, like any new game. Kestrel Bay has its own starting points ("1990: the Bay Bridge gets built" and more).
 - The year label no longer shows "2026.0" after loading a save.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.

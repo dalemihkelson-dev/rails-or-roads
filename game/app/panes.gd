@@ -230,9 +230,9 @@ func _plan_pane(v: VBoxContainer) -> void:
 	v.add_child(UI.card(bk))
 	var fs = UI.section("Fares & service")
 	_slider(fs, "fare", "Base fare", 0, 6, .1, func(x): return "$" + JS.fixed_str(x, 2), "Lower fares win riders and votes but cost fare revenue. $0 = free transit.")
-	_slider(fs, "go", "GO train frequency", 60, 160, 5, func(x): return "%d%%" % roundi(x), "Of 2026 GO service. Each 10% costs about $0.1B a year to run.")
+	_slider(fs, "go", Region.f("{commuter_trains} frequency"), 60, 160, 5, func(x): return "%d%%" % roundi(x), Region.f("Of 2026 {commuter} service. Each 10% costs about $0.1B a year to run."))
 	var integ = CheckBox.new()
-	integ.text = "Full fare integration (one fare across TTC, GO and 905 systems)"
+	integ.text = Region.f("Full fare integration (one fare across {fare_systems})")
 	integ.button_pressed = JS.truthy(p.integ)
 	integ.toggled.connect(func(on): app._undo_push("Fare integration"); app.sim.st.pol.integ = 1 if on else 0; app.debounce = .1)
 	fs.add_child(integ)
@@ -681,7 +681,7 @@ func _chal_card(v: VBoxContainer) -> void:
 	var sec = UI.section("⭐ Take a challenge")
 	sec.add_child(UI.note("Optional. Pick one now and earn up to three stars. Your best stars are kept on this computer."))
 	var g = HFlowContainer.new()
-	for x in app.sim.CHAL:
+	for x in app.sim.challenges():
 		var best: int = int(stars.get(x[0], 0))
 		var b = UI.button("%s %s%s" % [x[1], x[2], (" " + "★".repeat(best)) if best else ""], func(): app.sim.pickChallenge(x[0]); app._save(); app.render_pane())
 		b.tooltip_text = "%s by %d" % [x[3], x[4]]

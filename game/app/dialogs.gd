@@ -245,6 +245,9 @@ func _new_game_dialog() -> void:
 			var s2 = GameSim.new()
 			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 			s2.save_to(app.SAVE_PATH)
+			var flag = FileAccess.open(app.NEW_GAME_FLAG, FileAccess.WRITE)
+			if flag:
+				flag.store_string("1")
 			app.get_tree().reload_current_scene()
 			return
 		app.sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})

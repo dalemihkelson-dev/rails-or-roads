@@ -25,6 +25,10 @@ func _init():
 			fails.append("%d: %s not finite" % [st.year, bad])
 		if y % 5 == 4 or y == years - 1:
 			print("%s %d pop %.2fM jobs %.2fM appr %d debt %.1fB transit %.1f%% commute %.1f min open %d" % [rid, st.year, float(l.get("pop", 0)), float(l.get("jobs", 0)), roundi(float(st.approval)), float(st.debt), float(l.get("share", 0)) * 100, float(l.get("avgT", 0)), _open(st)])
+	for h in st.hist:  # no NaN or inf in any yearly stat (a zone without a hospital once gave NaN safety stats)
+		for k in h:
+			if typeof(h[k]) == TYPE_FLOAT and (is_nan(h[k]) or is_inf(h[k])):
+				fails.append("%d %s is not a number" % [h.y, k])
 	var a = float(st.approval)
 	if a < 0 or a > 100: fails.append("approval out of range %f" % a)
 	var h0 = st.hist[0]

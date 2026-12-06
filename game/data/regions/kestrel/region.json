@@ -18,6 +18,9 @@
   "sub_noun": "state",
   "leader_title": "Governor",
   "fed_title": "President",
+  "commuter": "regional rail",
+  "commuter_trains": "Regional train",
+  "fare_systems": "Kestrel Transit, regional rail and the town buses",
   "hsr": "Intercity rail",
   "hsr_desc": "No intercity high-speed rail is planned here yet."
  },
@@ -342,6 +345,11 @@
   43.85791
  ],
  "lake_name": "the bay",
+ "outer_challenge": {
+  "zone": "lv",
+  "title": "Larch Valley on board",
+  "goal": "Get Larch Valley to a 10% transit share"
+ },
  "features": [
   "3d"
  ]

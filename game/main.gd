@@ -11,6 +11,7 @@ const SAVES_DIR := "user://saves"
 const ROLLBACK_DIR := "user://autosaves"
 const KEEP_ROLLBACK := 15
 const SAVE_PATH := "user://autosave.json"
+const NEW_GAME_FLAG := "user://new-game-started"
 const RUNS_PATH := "user://runs.json"
 
 const Places := preload("res://ui/places.gd")
@@ -101,6 +102,10 @@ func _ready() -> void:
 	var fresh := not sim.load_from(SAVE_PATH)
 	if fresh:
 		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
+	# New game in another region saves and reloads: treat that start like a fresh game (2D, tutorial)
+	var started_new := FileAccess.file_exists(NEW_GAME_FLAG)
+	if started_new:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(NEW_GAME_FLAG))
 	_build_layout()
 	map.setup(sim)
 	loading.queue_free()
@@ -109,11 +114,11 @@ func _ready() -> void:
 	add_child(tutorial)
 	# a first-time player stays on the 2D map through the tutorial; the view
 	# never flips by itself while they are learning (the 3D button is one click away)
-	if _settings().get("start_3d", true) and not (fresh and tutorial.would_start()):
+	if _settings().get("start_3d", true) and not ((fresh or started_new) and tutorial.would_start()):
 		await _toggle_3d()
 	if not FileAccess.file_exists("user://seen-welcome"):
 		_welcome()
-	if fresh:
+	if fresh or started_new:
 		tutorial.maybe_start()
 
 
@@ -750,7 +755,7 @@ func _refresh_money() -> void:
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 20)
 	var rows = [["City property-tax contributions", f.R.muni], ["Fares", f.R.fares], [Region.f("{sub_adj} and federal operating grants"), f.R.prov + f.R.fed], ["Your revenue tools", JS.dsum(f.tools)], ["Operating revenue", f.own, true],
-		["Bus & streetcar service", -f.X.bus], ["Subway, LRT & GO operations", -f.X.rail], ["Transit repair (always funded)", -f.X.trSOGR], ["Road operations & repair (always funded)", -f.X.rdOps - f.X.rdSOGR], ["Weather damage", -f.X.weather], ["Debt payments", -f.X.debt],
+		["Bus & streetcar service", -f.X.bus], [Region.f("Subway, LRT & {commuter} operations"), -f.X.rail], ["Transit repair (always funded)", -f.X.trSOGR], ["Road operations & repair (always funded)", -f.X.rdOps - f.X.rdSOGR], ["Weather damage", -f.X.weather], ["Debt payments", -f.X.debt],
 		["Left for new building" + ((" (emergency borrowing %s)" % UI.money(f.emergency)) if f.emergency > 0 else ""), f.free - f.borrow, true]]
 	for r in rows:
 		var bold: bool = r.size() > 2
