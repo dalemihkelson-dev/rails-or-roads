@@ -359,6 +359,14 @@ func _run() -> void:
 		print("SMOKE FAIL region folders: region not recorded or region files missing")
 		quit(1)
 		return
+	# tutorial fund step names a project that fits this year's money (Kestrel playtest finding)
+	m.sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
+	var hint: String = m.tutorial._fits_hint()
+	print("smoke: tutorial fund hint '", hint.strip_edges(), "'")
+	if not hint.contains("fits this year's money"):
+		print("SMOKE FAIL tutorial: no affordable project named in the fund step")
+		quit(1)
+		return
 	# second region (slice 4): Kestrel Bay loads and plays, a save remembers it, and region 1 text is untouched
 	if Region.local("Landed at Pearson") != "Landed at Pearson" or not Region.has("island") or Region.n("leader_title") != "Premier":
 		print("SMOKE FAIL region 1: local names, features or terms changed")

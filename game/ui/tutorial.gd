@@ -118,11 +118,30 @@ func _go(i: int) -> void:
 	var who: Array = ADV.CAST[st[0]]
 	lbl_who.text = "%s  %s" % [who[0], who[1]]
 	lbl_step.text = "%d of %d" % [idx + 1, STEPS.size()]
-	lbl_text.text = st[2] + (_next_goal() if idx == STEPS.size() - 1 else "")
+	lbl_text.text = st[2] + (_next_goal() if idx == STEPS.size() - 1 else "") + (_fits_hint() if st[3] == "tabs" else "")
 	btn_next.visible = st[4] != ""
 	btn_next.text = st[4]
 	base = _snapshot()
 	card.reset_size()
+
+
+## The fund step names a proposed project that fits this year's money, so a new player's
+## first fund doesn't overbook the budget (playtest: the first listed were 7-11x too big).
+func _fits_hint() -> String:
+	var CQ = load("res://app/capital_queue.gd")
+	var best = null
+	for p in app.sim.PJ:
+		if app.sim.st.proj[p.id].status != "proposed" or app.sim.fund_sources(p.id).size() == 0:
+			continue
+		var by: String = app.sim.fund_sources(p.id)[0][0]
+		var pot: float = CQ.pot(app.sim, by, p.side)
+		if pot <= 0.0 or CQ.booked(app.sim, by, p.side, {"id": p.id, "cost": float(p.cost), "yrs": int(p.yrs)}) > pot:
+			continue
+		if best == null or float(p.cost) > float(best.cost):
+			best = p  # the biggest one that still fits feels like a real first project
+	if best == null:
+		return " Big projects take many years of money, so start small."
+	return " %s (%s) fits this year's money." % [best.name, UI.money(float(best.cost))]
 
 
 ## The last card ends on one concrete goal, taken from the role's plan (or the
