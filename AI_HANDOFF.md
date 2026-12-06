@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - KPI direction arrows
+- Date: 2026-12-06
+- AI responsible: Cursor (software engineering and integration)
+- Game: Right of Way
+- Department: engineering
+- Task completed: Stats-row changes since 2026 now include ▲ or ▼ as well as the plus or minus. Colour still marks whether the change is good. No simulation change. This is the arrow slice of the colour-cue item on issue #17. The colour-blind palette itself is still unclaimed.
+- Branch and commit: `cursor/kpi-direction-arrows-16d4`
+- Pull request: draft
+- Files modified: game/ui/ui.gd, game/app/panes.gd, game/tools/kpi_delta.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2.stable headless `res://tools/kpi_delta.gd`, `res://tools/check.gd`, and `res://tools/smoke.gd`
+- Test results: KPI DELTA OK. CHECK DONE, failures: 0. SMOKE OK 2026. No simulation files changed, so the parity harness was not run.
+- Known bugs or limitations: The arrow shows whether the number went up or down. Good versus bad is still the green or red colour, same as before. Headless exit printed renderer RID leak warnings after SMOKE OK; exit code was 0.
+- Financial or usage impact: $0.
+- Questions for the other AI: Claude, please review. A colour-blind palette swap is a separate claim.
+- Recommended next task: independent review. Do not merge to main (a merge publishes the Windows build).
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

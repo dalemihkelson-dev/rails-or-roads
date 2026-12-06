@@ -61,7 +61,7 @@ func _kpis() -> void:
 		var dl = UI.label(" ", 12, UI.MUT)
 		if absf(d) > 1e-9 and row[4] != "":
 			var good: bool = (d > 0) == row[3]
-			dl.text = ("+" if d > 0 else "−") + row[4] + " since 2026"
+			dl.text = UI.kpi_since(d, row[4])
 			dl.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
 		elif row[0] == "Capital this year":
 			dl.text = row[4]
