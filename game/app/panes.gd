@@ -5,6 +5,7 @@ extends RefCounted
 const Chart := preload("res://ui/chart.gd")
 const Places := preload("res://ui/places.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
+const LineForecast := preload("res://app/line_forecast.gd")
 
 var app
 
@@ -437,6 +438,20 @@ func _proj_card(p: Dictionary) -> Control:
 	else:
 		meta.append("Cancelled")
 	v.add_child(UI.label(" · ".join(PackedStringArray(meta)), 13, UI.MUT, true))
+	if s.status == "open":
+		var rep: Dictionary = LineForecast.report(app.sim, p.id)
+		if rep.ready:
+			var head := UI.label(rep.head, 13, LineForecast.tone(int(rep.pct)), true)
+			head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			head.tooltip_text = LineForecast.TIP
+			v.add_child(head)
+			var money := UI.label(rep.money, 13, UI.MUT, true)
+			money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.add_child(money)
+			if str(rep.reason) != "":
+				var why := UI.label(rep.reason, 13, UI.INK, true)
+				why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				v.add_child(why)
 	if btn:
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		v.add_child(btn)
