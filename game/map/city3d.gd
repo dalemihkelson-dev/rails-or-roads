@@ -334,6 +334,8 @@ func set_quality(q: int) -> void:
 	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
 	# 3 = Cinematic: opt-in extras on top of High (outlines, grade, AgX, SSIL, light shafts)
 	GfxCinematic.apply(cam, env, sun, q >= 3)
+	for m in night_mats:
+		m.set_shader_parameter("detail", 1.0 if q >= 3 else 0.0)
 
 
 static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> StandardMaterial3D:

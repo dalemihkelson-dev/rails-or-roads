@@ -1,7 +1,7 @@
 extends SceneTree
 ## Graphics tier comparison: renders the same camera views at High (2) and Cinematic (3),
 ## saves side-by-side screenshots and reports frame time and draw calls per tier.
-## xvfb-run godot --path game --rendering-method forward_plus -s res://tools/gfx_compare.gd -- <out dir> [frames]
+## xvfb-run godot --path game --rendering-method forward_plus -s res://tools/gfx_compare.gd -- <out dir> [frames] [view name filter]
 ## CI renders in software (lavapipe), so frame times are only relative; draw calls are exact.
 
 # name, lon, lat, dist, yaw, pitch, time of day
@@ -9,6 +9,8 @@ const VIEWS := [
 	["downtown_day", -79.385, 43.645, 30, -25, 40, 15.0],
 	["downtown_close_dusk", -79.385, 43.648, 6, -40, 30, 18.6],
 	["street_morning", -79.39, 43.652, 1.6, -10, 24, 7.6],
+	["harbour_afternoon", -79.375, 43.638, 7, 160, 32, 16.0],
+	["countryside", -79.75, 43.95, 60, -10, 45, 12.0],
 ]
 
 
@@ -68,6 +70,8 @@ func _run() -> void:
 		var times: Array = []
 		var calls := 0.0
 		for v in VIEWS:
+			if args.size() > 2 and not String(v[0]).contains(args[2]):
+				continue
 			_place(m, v)
 			await _wait(6)
 			for i in frames:
