@@ -8,7 +8,7 @@ extends RefCounted
 const R := preload("res://sim/js.gd")
 
 # ---------------------------------------------------------------- static data
-var T: Dictionary            # raw tables from data/tables.json
+var T: Dictionary            # raw tables from data/regions/<region>/tables.json
 var ZD: Array
 var ZI: Dictionary = {}
 var N: int
@@ -45,7 +45,7 @@ var batch_busy = false
 
 
 func _init() -> void:
-	var f = FileAccess.open("res://data/tables.json", FileAccess.READ)
+	var f = FileAccess.open(Region.file("tables.json"), FileAccess.READ)
 	T = JSON.parse_string(f.get_as_text())
 	ZD = T.ZD
 	N = ZD.size()

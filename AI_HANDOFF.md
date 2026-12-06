@@ -23,6 +23,20 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Region packs slice 3 (region folders)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: architecture
+- Task completed: moved tables.json, osm.json, osm_tris.json and region.json to game/data/regions/gtha/ (git mv). sim_core, world.gd and Region read through Region.file(). Region.available() lists region folders. save_data records "region"; load_data treats a missing field as gtha and warns on a mismatch. Export include_filter adds data/regions/*/*.json.
+- Files modified: game/data/regions/gtha/* (moved), game/ui/region.gd, game/sim/sim_core.gd, game/sim/sim.gd, game/map/world.gd, game/export_presets.cfg, game/tools/smoke.gd, docs/region-packs.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: check.gd 0 failures; smoke.gd SMOKE OK, 0 SCRIPT ERROR, with a region-folder check (files found, save records gtha, a save without the field loads); parity.gd seed 2026 over 100 years byte-identical; textdump.gd 732 lines identical; --export-pack Windows: the pck contains all four region files, and running it headless loads the map with no errors.
+- Known bugs or limitations: only one region exists, so loading a save from another region only warns. Choosing a region at New game is slice 5.
+- Financial or usage impact: $0.
+- Recommended next task: slice 4 (a second region: fictional or real, the owner's call).
+
+---
+
 ## 2026-12-05 - Region packs slice 2a (government names in sim text)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
