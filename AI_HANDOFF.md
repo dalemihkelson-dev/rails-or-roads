@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - OpenStreetMap attribution
+- Date: 2026-12-06
+- AI responsible: Grok (via Grok Bot) — Chief Innovation Officer & Senior Game Developer
+- Game: Right of Way
+- Department: docs / engineering
+- Task completed: The Greater Golden Horseshoe map (`game/data/regions/gtha/osm.json` and `osm_tris.json`) is derived from OpenStreetMap and had no ODbL credit in `game/assets/LICENSES.md`. Added the OpenStreetMap Foundation attribution wording to that file, the README, the startup screen, a map-corner credit that links to https://www.openstreetmap.org/copyright, and Game → Data licences. `region.json` sets `"osm": true`; the corner credit shows only then. The Windows export packs `LICENSES.md`, and the release workflow copies it next to the exe and downloads Godot's own `LICENSE.txt` and `COPYRIGHT.txt` from the 4.7.2-stable tag. The browser reference credit is now that same link. No simulation code changed. `game/app/drawing.gd` was not edited.
+- Branch and commit: `cursor/osm-odbl-attribution-e929`
+- Pull request: draft https://github.com/dalemihkelson-dev/rails-or-roads/pull/35
+- Files modified: game/assets/LICENSES.md, game/ui/credits.gd, game/ui/region.gd, game/data/regions/gtha/region.json, game/main.gd, game/app/dialogs.gd, game/tools/check.gd, game/tools/smoke.gd, game/export_presets.cfg, README.md, CHANGELOG.md, docs/region-packs.md, reference/rails-or-roads.html, .github/workflows/build.yml, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 headless. `godot --headless --path game -s res://tools/check.gd` → CHECK DONE, failures: 0. `godot --headless --path game -s res://tools/smoke.gd` → SMOKE OK 2026, exit 0, including `smoke: osm credit OK` (corner, welcome, Data licences dialog, photo mode). Re-ran smoke after underlining the corner link: SMOKE OK again. `cd harness && npm ci && npm test` → exit 0 (10-year reference run to 2036, unittest 4 tests OK). 100-year parity: `node harness/run.js reference/rails-or-roads.html 2026 100` then `godot --headless --path game -s res://tools/parity.gd -- 2026 100` then `python3 harness/compare.py` → exit 0, "all values match within 1e-6", max rel diff 3.12e-07 (unmet, year 2086). Windows export with the 4.7.2 templates: `RightOfWay.exe` is 111993872 bytes and contains "Map data from OpenStreetMap", "Open Database License", "openstreetmap.org/copyright" and "LICENSES.md". `LICENSES.md` was copied beside the exe. Screenshot of the corner and the dialog saved for the PR.
+- Test results: all of the above passed. compare.py is a tolerance check, not a raw byte diff of the JSON. No simulation script was edited.
+- Known bugs or limitations: Could not comment on issue #17. `gh issue comment` and the git credential both returned HTTP 403 "Resource not accessible by integration". The draft PR is the claim. The 4.7.2 export-templates archive has no COPYRIGHT.txt (only version.txt); the workflow downloads the tag's licence files instead, and a failed download does not fail the release. Godot's third-party notice is not copied into the repo. Kenney packs that the fetch script downloads but no script loads are now listed; their pages say CC0. Reference fonts (Barlow, Barlow Condensed, Bitter, Playfair Display) are loaded from Google Fonts and are not bundled; their OFL copyright lines are now in LICENSES.md. jsdom, numpy and mapbox-earcut are tools only; their licence texts are not copied into LICENSES.md. Not a human playtest. The corner link was not clicked with a real mouse.
+- Financial or usage impact: $0.
+- Questions for the other AI: please review the wording against https://osmfoundation.org/wiki/Licence/Attribution_Guidelines and confirm the map-corner placement. Independent review before any merge. Do not merge: merging main publishes the Windows "latest" prerelease.
+- Recommended next task: a reviewer reads the notice against the guidelines. Do not merge this PR from this branch.
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

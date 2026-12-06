@@ -34,6 +34,7 @@ const Settings := preload("res://app/settings.gd")
 const Dialogs := preload("res://app/dialogs.gd")
 const Panes := preload("res://app/panes.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
+const Credits := preload("res://ui/credits.gd")
 var saves = Saves.new(self)
 var paper = Paper.new(self)
 var drawing = Drawing.new(self)
@@ -206,9 +207,12 @@ func _build_layout() -> void:
 	mapwrap.add_child(person_card)
 	toast_box = VBoxContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	toast_box.position = Vector2(12, -12)
+	# sit above the map-corner credit so notices never cover it
+	toast_box.position = Vector2(12, -40)
 	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	mapwrap.add_child(toast_box)
+	if Credits.uses_osm():
+		mapwrap.add_child(Credits.corner())
 	tabs = TabContainer.new()
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.custom_minimum_size.x = 460
@@ -307,6 +311,7 @@ func _top_bar() -> Control:
 	pm.add_item("Advisors", 8)
 	pm.add_item("Settings…", 7)
 	pm.add_item("Help", 3)
+	pm.add_item("Data licences…", 10)
 	pm.add_item("💬 Send feedback…", 9)
 	pm.add_separator()
 	pm.add_item("Quit", 4)
@@ -988,6 +993,7 @@ func _menu(id: int) -> void:
 		7: _settings_dialog()
 		8: _advisors_dialog()
 		9: _feedback_dialog()
+		10: Credits.show_dialog(self)
 
 
 func _welcome() -> void:
@@ -1065,7 +1071,8 @@ func _photo_mode(on: bool) -> void:
 	if on:
 		photo_hidden = [layout_root.get_child(0), layout_root.get_child(1), tabs, person_card]
 		for c in mapwrap.get_children():
-			if c != city3d and c != map and c is Control and c.visible:
+			# the OpenStreetMap credit stays on screen, including in saved pictures
+			if c != city3d and c != map and c.name != "OsmCredit" and c is Control and c.visible:
 				photo_hidden.append(c)
 		for c in photo_hidden:
 			c.visible = false

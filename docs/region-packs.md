@@ -46,7 +46,7 @@ Code reads names through one helper (`Region.t("gov.state")`) instead of literal
 ## Risks
 - Parity: slices 1 and 3 must not touch sim results. Slice 2 must be byte-identical for the GTA. A new region has no browser reference, so it needs its own regression fixtures (Codex).
 - Real-world politics (party names, elections) are region data, and each new region needs its own believable set.
-- Map data licensing: OpenStreetMap is fine with attribution; record it in `game/assets/LICENSES.md`.
+- Map data licensing: the Greater Golden Horseshoe map is OpenStreetMap. `region.json` sets `"osm": true`, and the game shows the credit only then. The notice is in `game/assets/LICENSES.md`. A region that is not from OpenStreetMap should leave the flag off.
 
 ## Recommendation
 Do slices 1 and 2 now. They are pure refactors and make every later step cheap. Decide on slice 4 (fictional or real) after that.

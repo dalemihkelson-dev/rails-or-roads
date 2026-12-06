@@ -1,5 +1,6 @@
 {
  "id": "gtha",
+ "osm": true,
  "names": {
   "core_city": "Toronto",
   "region_short": "GTHA",
