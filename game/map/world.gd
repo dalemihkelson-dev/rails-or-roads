@@ -656,10 +656,18 @@ func _draw_v6(c: Node2D) -> void:
 		if pts.size() > 1:
 			c.draw_polyline(pts, Color.WHITE, px(9), true)
 			c.draw_polyline(pts, col, px(5), true)
+		var repeat_at: Dictionary = {}
+		var area = draft.get("area")
+		if typeof(area) == TYPE_DICTIONARY:
+			for o in (area as Dictionary).overlaps:
+				repeat_at[int(o.i)] = true
 		for k in pts.size():
 			var r = px(7 if k == 0 or k == pts.size() - 1 else 5.5)
 			c.draw_circle(pts[k], r, Color.WHITE)
 			c.draw_arc(pts[k], r, 0, TAU, 20, col, px(3), true)
+			# Hollow ring: this station repeats a zone an earlier station already serves.
+			if repeat_at.has(k):
+				c.draw_arc(pts[k], r + px(4.5), 0, TAU, 24, Color(0.36, 0.40, 0.45, 0.88), px(1.5), true)
 		if draft.get("fc"):
 			var fc: Dictionary = draft.fc
 			for i in fc.zones.slice(0, 6):

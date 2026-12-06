@@ -53,9 +53,44 @@ func _draw_undo() -> void:
 
 
 func _draw_update() -> void:
+	# Presentation only. The sim is not asked to change; nearest() and forecastLine are read-only.
+	app.draft_line.area = station_areas(app.draft_line.pts)
 	app.draft_line.fc = app.sim.forecastLine(app.draft_line.type, app.draft_line.pts) if app.draft_line.pts.size() >= 2 else null
 	_draw_panel()
 	app._refresh_maps()
+
+
+## Zones for a draft, using the same rule as the sim.
+## forecastLine and registerGen send each station through nearest(), then keep
+## unique zones. A later station in a zone an earlier station already covers
+## adds construction cost and no riders.
+func station_areas(pts: Array) -> Dictionary:
+	var zones: Array = []
+	var first_at: Dictionary = {}
+	var overlaps: Array = []
+	for i in pts.size():
+		var z: int = app.sim.nearest(pts[i])
+		zones.append(z)
+		if first_at.has(z):
+			overlaps.append({"i": i, "first": int(first_at[z]), "zone": z})
+		else:
+			first_at[z] = i
+	return {"zones": zones, "areas": first_at.size(), "overlaps": overlaps}
+
+
+## "X" or "X · Y stations add cost only" for the draw-panel row.
+func area_summary(info: Dictionary) -> String:
+	var areas: int = int(info.areas)
+	var extra: int = (info.overlaps as Array).size()
+	if extra <= 0:
+		return str(areas)
+	if extra == 1:
+		return "%d · 1 station adds cost only" % areas
+	return "%d · %d stations add cost only" % [areas, extra]
+
+
+func overlap_line(o: Dictionary) -> String:
+	return "Station %d: same area as station %d: adds cost, no new riders." % [int(o.i) + 1, int(o.first) + 1]
 
 
 func _auto_name() -> String:
@@ -75,13 +110,25 @@ func _draw_panel() -> void:
 		app.draw_panel.queue_free()
 	app.draw_panel = PanelContainer.new()
 	app.draw_panel.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .95)))
-	app.draw_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	app.draw_panel.position = Vector2(app.mapwrap.size.x - 372, 60)
 	app.draw_panel.custom_minimum_size.x = 360
+	# Parent first, then place from the top-left. A top-right anchor set before
+	# the panel is in the tree is measured from a zero-size parent, so the map
+	# (which clips its children) hid the whole panel past its right edge.
 	app.mapwrap.add_child(app.draw_panel)
+	app.draw_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	app.draw_panel.position = Vector2(maxf(8.0, app.mapwrap.size.x - 372.0), 60)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	app.draw_panel.add_child(outer)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	app.draw_panel.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.custom_minimum_size.x = 336
+	scroll.add_child(v)
 	var hd = HBoxContainer.new()
 	var t = UI.heading("✏️ Draw a line", 17)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -115,6 +162,10 @@ func _draw_panel() -> void:
 		g.add_child(ga)
 		g.add_child(UI.label("%s · %s" % [grade[0], grade[1]], 14, grade[2]))
 		v.add_child(g)
+		var info: Dictionary = app.draft_line.get("area", {})
+		if info.is_empty():
+			info = station_areas(app.draft_line.pts)
+		var extra: int = (info.overlaps as Array).size()
 		var txt = ""
 		if f and f.newTrips:
 			txt += "About %sk of those are new transit trips. " % JS.fixed_str(f.newTrips / 1000.0, 1 if f.newTrips < 10000 else 0)
@@ -129,13 +180,28 @@ func _draw_panel() -> void:
 				tr.append(n)
 		if tr.size():
 			txt += "Transfers at %s." % ", ".join(tr.slice(0, 4))
-		v.add_child(UI.note(txt))
+		# Kept out of the scroller: a short map must still show the warning.
+		var sum_lbl := UI.label("Areas served: %s" % area_summary(info), 14, UI.WARN if extra else UI.INK, true)
+		sum_lbl.custom_minimum_size.x = 336
+		sum_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		outer.add_child(sum_lbl)
+		var served := UI.note(txt)
+		served.custom_minimum_size.x = 336
+		served.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		outer.add_child(served)
+		if extra:
+			for o in info.overlaps:
+				var wl := UI.label(overlap_line(o), 13, UI.WARN, true)
+				wl.custom_minimum_size.x = 336
+				wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				# Outside the scroller, so a short window cannot clip the warning.
+				outer.add_child(wl)
 		var name_box = LineEdit.new()
 		name_box.placeholder_text = _auto_name()
 		name_box.text = app.draft_line.name
 		name_box.max_length = 40
 		name_box.text_changed.connect(func(tx): app.draft_line.name = tx)
-		v.add_child(name_box)
+		outer.add_child(name_box)
 	var cols = HBoxContainer.new()
 	for cl in app.sim.LCOLS:
 		var sw = Button.new()
@@ -150,7 +216,7 @@ func _draw_panel() -> void:
 			sw.add_theme_stylebox_override(st_name, sb)
 		sw.pressed.connect(func(): app.draft_line.color = cl; _draw_panel(); app._refresh_maps())
 		cols.add_child(sw)
-	v.add_child(cols)
+	outer.add_child(cols)
 	var btns = HBoxContainer.new()
 	var u = UI.button("Undo", _draw_undo)
 	u.disabled = app.draft_line.pts.is_empty()
@@ -161,7 +227,11 @@ func _draw_panel() -> void:
 	var bd = UI.button("Start building", func(): _draw_finish(true))
 	bd.disabled = app.draft_line.pts.size() < 2
 	btns.add_child(bd)
-	v.add_child(btns)
+	outer.add_child(btns)
+	# Leave room for the warning under the stats. The stats scroll if the map is short.
+	var body_h: float = v.get_combined_minimum_size().y
+	scroll.custom_minimum_size = Vector2(348, maxf(64.0, body_h))
+	app.draw_panel.reset_size()
 
 
 func _draw_finish(build: bool) -> void:

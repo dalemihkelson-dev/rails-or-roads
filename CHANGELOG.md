@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Drawing a line warns when a new station sits in a demand area an earlier station on that line already serves ("Station 2: same area as station 1: adds cost, no new riders"). The panel shows "Areas served: 1 · 2 stations add cost only" in that case. Stations in different areas get no warning. A grey ring marks a repeat on the map. The Transfers note is unchanged. The draw panel also sits on the map again: it had been clipped off the right edge.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.
 - The line under the stats is now "What changed": it reports what moved since last year (approval, rush-hour delay, commute, population) instead of guessing a cause, and says when the cause is not isolated.
