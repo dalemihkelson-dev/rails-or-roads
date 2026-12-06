@@ -62,7 +62,7 @@ func _settings() -> Dictionary:
 
 	# Keep persisted display/audio values inside the ranges exposed by Settings.
 	s.window = clampi(int(s.window), 0, WINDOW_SIZES.size() - 1)
-	s.quality = clampi(int(s.quality), 0, 2)
+	s.quality = clampi(int(s.quality), 0, 3)
 	s.ui_scale = clampf(float(s.ui_scale), .75, 1.6)
 	for key in ["master", "music", "effects"]:
 		s[key] = clampf(float(s[key]), 0.0, 1.0)
@@ -132,7 +132,7 @@ func _settings_dialog() -> void:
 	var qr = HBoxContainer.new()
 	qr.add_child(UI.label("Graphics", 14))
 	var qo = OptionButton.new()
-	for q in ["Low (fast)", "Medium", "High (best looking)"]:
+	for q in ["Low (fast)", "Medium", "High", "Cinematic (strong graphics card)"]:
 		qo.add_item(q)
 	qo.select(int(s.quality))
 	qo.item_selected.connect(func(i):

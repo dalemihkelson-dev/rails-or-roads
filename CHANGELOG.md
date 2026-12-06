@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- New opt-in graphics level, Settings > Graphics > Cinematic: soft ink outlines on buildings, a gentle colour grade, sky-lit ambient light, indirect light bounce (SSIL), softer sun shadows and light shafts at dawn and dusk. Low, Medium and High look exactly as before.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.
 - The line under the stats is now "What changed": it reports what moved since last year (approval, rush-hour delay, commute, population) instead of guessing a cause, and says when the cause is not isolated.

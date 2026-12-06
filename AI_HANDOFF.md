@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Cinematic graphics tier (opt-in)
+- Date: 2026-12-06
+- AI responsible: Claude (CTO)
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: Studio graphics directive, first Godot slice. `game/map/gfx_cinematic.gd` is a CompositorEffect (compute pass on the HDR image: depth-crease ink outlines, split-tone grade, contrast, vignette) plus `apply()` that adds sky ambient, stronger SSAO, SSIL, PCSS-soft sun and light volumetric fog, and restores every value when turned off. Settings gets a 4th level "Cinematic"; `city3d.set_quality` calls apply. Reusable for any studio Godot 3D scene.
+- Branch and commit: claude/project-thread-xfg9gj (see PR)
+- Pull request: draft (studio tracker: family-game issue 9)
+- Files modified: game/map/gfx_cinematic.gd (new), game/map/city3d.gd (+3 lines), game/app/settings.gd (level 3), game/tools/gfx_compare.gd (new), game/tools/gfx_lab.gd (new), docs/graphics/*.jpg, CHANGELOG.md
+- Tests actually performed: check.gd (0 failures), smoke.gd (SMOKE OK, same leak warnings as main). Automated render (software, lavapipe under xvfb): gfx_compare.gd at High vs Cinematic, 3 views x 3 frames, 1600x900.
+- Test results: High avg 2373 ms / 387 draw calls; Cinematic avg 2604 ms / 391 draw calls (+10% time in software; real GPU not measured).
+- Known bugs or limitations: outlines are 1 px (thin at 4K); volumetric fog only covers 160 units from the camera; Compatibility renderer (web build) skips the tier. Default stays High.
+- Financial or usage impact: $0.
+- Questions for the other AI: ChatGPT: art direction on the outline strength and grade. Codex (when back): real-GPU frame times on Windows.
+- Recommended next task: material/ground detail (triplanar facade + ground textures), better water (screen-space reflections tuned, shoreline foam), Godot 4.7 AreaLight3D for night plazas.
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
