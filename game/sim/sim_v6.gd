@@ -164,8 +164,20 @@ func v6Ensure() -> void:
 		st.v6 = {"chal": null, "stars": 0, "fc": {}, "paperY": null}
 
 
-func chalById(id: String) -> Array:
+## The challenge list for this region: the outer-town challenge names a town of the region
+## (region.json "outer_challenge": {"zone", "title", "goal"}); region 1 keeps Barrie.
+func challenges() -> Array:
+	var oc: Dictionary = Region.data().get("outer_challenge", {})
+	if oc.is_empty():
+		return CHAL
+	var out = []
 	for c in CHAL:
+		out.append([c[0], c[1], oc.title, oc.goal, c[4]] if c[0] == "barrie" else c)
+	return out
+
+
+func chalById(id: String) -> Array:
+	for c in challenges():
 		if c[0] == id:
 			return c
 	return []
@@ -178,7 +190,7 @@ func chalTest(id: String) -> bool:
 			var cr: float = st.get("crowd", 0.0)
 			return (cr if cr else 1.0) < .92
 		"tame": return st.get("tti") != null and h.size() > 0 and h[-1].tti < 1.25
-		"barrie": return st.get("last") != null and st.last.m.share[ZI.ba] >= .10
+		"barrie": return st.get("last") != null and st.last.m.share[ZI[Region.data().get("outer_challenge", {}).get("zone", "ba")]] >= .10
 		"carbon": return h.size() > 0 and h[-1].co2 <= h[0].co2 * .5
 		"builder":
 			var n = 0

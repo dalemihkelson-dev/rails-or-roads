@@ -165,6 +165,14 @@ func _new_game_dialog() -> void:
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
+	var regions: Array = Region.available()
+	var region_btn = OptionButton.new()
+	if regions.size() > 1:
+		g.add_child(UI.label("Region", 14))
+		for rid in regions:
+			region_btn.add_item(Region.title(rid))
+		region_btn.selected = maxi(0, regions.find(Region.id))
+		g.add_child(region_btn)
 	g.add_child(UI.label("Play as", 14, UI.INK, true))
 	var roles = [[{"kind": "chief"}, "🚦 Chief of the Transportation Authority (classic)"], [{"kind": "premier"}, "🏛️ " + Region.n("premier")]]
 	for id in app.sim.MAIN_CITIES:
@@ -188,7 +196,7 @@ func _new_game_dialog() -> void:
 	var scn = OptionButton.new()
 	var scn_keys = app.sim.SCN.keys()
 	for k in scn_keys:
-		scn.add_item(app.sim.SCN[k].label)
+		scn.add_item(app.sim.scn(k).label)
 	g.add_child(scn)
 	g.add_child(UI.label("Starting point", 14))
 	var wi = OptionButton.new()
@@ -196,6 +204,23 @@ func _new_game_dialog() -> void:
 	for k in wi_keys:
 		wi.add_item(app.sim.WHATIF[k].label)
 	g.add_child(wi)
+	if regions.size() > 1:
+		# mayors belong to a region: in another region offer the region-wide roles (its starting points are listed below)
+		region_btn.item_selected.connect(func(i):
+			var other: bool = regions[i] != Region.id
+			role_btn.set_item_text(1, "🏛️ " + str(Region.peek(regions[i]).get("names", {}).get("premier", Region.n("premier"))))
+			for k in range(2, role_btn.item_count):
+				role_btn.set_item_disabled(k, other)
+			if other and role_btn.selected >= 2:
+				role_btn.selected = 0
+			# starting points belong to the region: list the chosen region's own
+			var whatifs: Dictionary = app.sim.WHATIF if not other else _region_whatifs(regions[i])
+			wi_keys.clear()
+			wi.clear()
+			for k in whatifs:
+				wi_keys.append(k)
+				wi.add_item(whatifs[k].label)
+			wi.selected = 0)
 	g.add_child(UI.label("Game length", 14))
 	var yrs = OptionButton.new()
 	var lens = [[24, true, "One career: 24 years, to 2050 (you can lose)"], [50, true, "Long career: 50 years (you can lose)"], [100, false, "Sandbox: 100 years, no goals, can't lose"]]
@@ -203,14 +228,28 @@ func _new_game_dialog() -> void:
 		yrs.add_item(ln[2])
 	g.add_child(yrs)
 	v.add_child(g)
-	var desc = UI.note(app.sim.SCN[scn_keys[0]].desc)
+	var desc = UI.note(app.sim.scn(scn_keys[0]).desc)
 	v.add_child(desc)
-	scn.item_selected.connect(func(i): desc.text = app.sim.SCN[scn_keys[i]].desc)
+	scn.item_selected.connect(func(i): desc.text = app.sim.scn(scn_keys[i]).desc)
 	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = app.sim.st.seed))
 	h.add_child(UI.button("Start", func():
 		var rl: Dictionary = roles[role_btn.selected][0].duplicate()
 		rl.stakes = lens[yrs.selected][1]
+		var rid: String = regions[region_btn.selected] if regions.size() > 1 else Region.id
+		if rid != Region.id:
+			# another region: its tables load with a new sim, so start it, save it and reload the scene
+			if rl.kind == "mayor":
+				rl = {"kind": "chief", "stakes": rl.stakes}  # city numbers belong to the old region
+			Region.use(rid)
+			var s2 = GameSim.new()
+			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
+			s2.save_to(app.SAVE_PATH)
+			var flag = FileAccess.open(app.NEW_GAME_FLAG, FileAccess.WRITE)
+			if flag:
+				flag.store_string("1")
+			app.get_tree().reload_current_scene()
+			return
 		app.sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 		app._clear_rollback()
 		app._undo_clear()
@@ -224,6 +263,14 @@ func _new_game_dialog() -> void:
 	h.add_child(UI.button("Cancel", app._close_modal))
 	v.add_child(h)
 	app._modal(v, 600)
+
+
+## Another region's starting points (tables.json WHATIF), read without switching region.
+static func _region_whatifs(rid: String) -> Dictionary:
+	var f = FileAccess.open("res://data/regions/%s/tables.json" % rid, FileAccess.READ)
+	var j = JSON.parse_string(f.get_as_text()) if f else null
+	var w = j.get("WHATIF") if j is Dictionary else null
+	return w if w is Dictionary and not w.is_empty() else {"today": {"label": "2026, as it is"}}
 
 
 # ================================================================ end of game
@@ -255,7 +302,7 @@ const OUTCOME := [
 	["Equity (household earning $45k)"], ["Car-free: transit passes + bike", "carFreeCost", -1, "usdinc"], ["One cheap used car", "lowCarCost", -1, "usdinc"],
 	["Health"], ["Early deaths from traffic air pollution", "polDeaths", -1, "peryr"], ["Lives saved by more walking and cycling", "actLives", 1, "peryr"], ["People priced out near new stations", "displaced", -1, "kppl"],
 	["Region"], ["Population", "pop", 1, "mppl"], ["Road deaths per year", "deaths", -1, "int"], ["Crash cost per household", "crashHH", -1, "usd"], ["Transport CO₂", "co2", -1, "mt"],
-	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["Pearson passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
+	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["{airport} passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
 	["Freight delay cost", "freightCost", -1, "bn"], ["Authority debt", "debt", -1, "bn"], ["People who moved away", "leavers", -1, "kppl"]]
 
 
@@ -301,7 +348,7 @@ func _report() -> void:
 	v.add_theme_constant_override("separation", 10)
 	if app.sim.stakes() and st.over:
 		var sc = app.sim.score()
-		var why = {"lost": "The voters sent you home in %d." % st.year, "broke": "The books collapsed in %d and the province took over." % st.year, "fired": "The Premier let you go in %d." % st.year}.get(st.get("overWhy", ""), "You served your full term, to %d." % st.year)
+		var why = {"lost": "The voters sent you home in %d." % st.year, "broke": Region.f("The books collapsed in %d and the {sub_noun} took over.") % st.year, "fired": Region.f("The {leader_title} let you go in %d.") % st.year}.get(st.get("overWhy", ""), "You served your full term, to %d." % st.year)
 		var met = app.sim.goals().filter(func(gl): return gl.met).size()
 		v.add_child(UI.heading("⭐ Final score %d / 1000 · %s" % [sc.total, "★".repeat(met) + "☆".repeat(3 - met)], 28))
 		v.add_child(UI.label("%s Goals met: %d of 3." % [why, met], 16, UI.INK, true))
@@ -332,7 +379,7 @@ func _report() -> void:
 				g.add_child(UI.label("", 13))
 			continue
 		var key: String = r[1]
-		var nm = UI.label(r[0], 14, UI.MUT, true)
+		var nm = UI.label(Region.f(r[0]), 14, UI.MUT, true)
 		nm.custom_minimum_size.x = 260
 		g.add_child(nm)
 		g.add_child(UI.label(_fmt(r[3], h0[key]) if h0.has(key) else "", 14))

@@ -156,8 +156,10 @@ func ensure_built() -> void:
 	root.add_child(overlay_root)
 	draft_root = Node3D.new()
 	root.add_child(draft_root)
-	_waterway()
-	_harbour()
+	if Region.has("waterway"):
+		_waterway()
+	if Region.has("island"):
+		_harbour()
 	policy_root = Node3D.new()
 	root.add_child(policy_root)
 	fest_root = Node3D.new()
@@ -1530,7 +1532,12 @@ const LANDMARK_SPOTS := {"hall": Vector2(-79.381, 43.6455), "tower": Vector2(-79
 func add_landmark(kind: String, animate := true) -> void:
 	if not built or landmarks_built.has(kind):
 		return
-	var ll: Vector2 = LANDMARK_SPOTS.get(kind, Vector2(-79.38, 43.65))
+	var spots: Dictionary = LANDMARK_SPOTS
+	if Region.data().has("landmarks"):  # region.json "landmarks": {kind: [lon, lat]}
+		spots = {}
+		for k in Region.data().landmarks:
+			spots[k] = Vector2(Region.data().landmarks[k][0], Region.data().landmarks[k][1])
+	var ll: Vector2 = spots.get(kind, spots.values()[0] if spots.size() else Vector2(-79.38, 43.65))
 	var p = World.P(ll.x, ll.y)
 	var node = Node3D.new()
 	node.position = V(p)

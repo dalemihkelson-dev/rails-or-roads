@@ -136,9 +136,13 @@ static func label(text: String, size := 15, color := INK, wrap := false) -> Labe
 ## mentions one gets a tooltip; short ones also get a small ⓘ so people know to hover.
 ## The list itself is region data (data/region.json "glossary"), since some terms are local.
 static var _gloss_re = []
+static var _gloss_for := ""
 
 
 static func gloss(text: String) -> String:
+	if _gloss_for != Region.id:
+		_gloss_for = Region.id
+		_gloss_re = []
 	if _gloss_re.is_empty():
 		for g in Region.glossary():
 			var r = RegEx.new()
