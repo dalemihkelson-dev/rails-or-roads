@@ -52,6 +52,11 @@ jobs:
           grep -q "SMOKE OK" smoke.log
           ! grep -E "SCRIPT ERROR" smoke.log
 
+      - name: Procedural building mesh checks
+        run: |
+          timeout 60 godot --headless --path game --script res://map/architecture_smoke.gd
+          timeout 60 godot --headless --path game --script res://map/era_architecture_smoke.gd
+
       - name: Screenshots
         continue-on-error: true
         run: |
