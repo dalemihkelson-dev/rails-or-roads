@@ -8,6 +8,119 @@ func _wait(n: int) -> void:
 		await process_frame
 
 
+## Three stations in one demand zone warn on the 2nd and 3rd. Distinct zones do not.
+## Also checks the forecast: a repeat zone does not change riders, and it does cost more.
+func _check_station_overlap(m) -> bool:
+	var same: Array = [[-79.385, 43.665], [-79.370, 43.675], [-79.400, 43.657]]
+	var distinct: Array = [[-79.385, 43.665], [-79.415, 43.765], [-79.650, 43.590]]
+	var mixed: Array = [[-79.385, 43.665], [-79.370, 43.675], [-79.415, 43.765]]
+	var info_s: Dictionary = m.drawing.station_areas(same)
+	var info_d: Dictionary = m.drawing.station_areas(distinct)
+	var info_m: Dictionary = m.drawing.station_areas(mixed)
+	if info_s.areas != 1 or (info_s.overlaps as Array).size() != 2:
+		print("SMOKE FAIL overlap: same-zone structure ", info_s)
+		return false
+	if int(info_s.overlaps[0].i) != 1 or int(info_s.overlaps[0].first) != 0:
+		print("SMOKE FAIL overlap: station 2 should repeat station 1 ", info_s.overlaps[0])
+		return false
+	if int(info_s.overlaps[1].i) != 2 or int(info_s.overlaps[1].first) != 0:
+		print("SMOKE FAIL overlap: station 3 should repeat station 1 ", info_s.overlaps[1])
+		return false
+	if info_d.areas != 3 or (info_d.overlaps as Array).size() != 0:
+		print("SMOKE FAIL overlap: distinct zones warned ", info_d)
+		return false
+	if info_m.areas != 2 or (info_m.overlaps as Array).size() != 1 or int(info_m.overlaps[0].i) != 1:
+		print("SMOKE FAIL overlap: mixed line ", info_m)
+		return false
+	var line2: String = m.drawing.overlap_line(info_s.overlaps[0])
+	var line3: String = m.drawing.overlap_line(info_s.overlaps[1])
+	if line2 != "Station 2: same area as station 1: adds cost, no new riders.":
+		print("SMOKE FAIL overlap sentence 2: ", line2)
+		return false
+	if line3 != "Station 3: same area as station 1: adds cost, no new riders.":
+		print("SMOKE FAIL overlap sentence 3: ", line3)
+		return false
+	if m.drawing.area_summary(info_s) != "1 · 2 stations add cost only":
+		print("SMOKE FAIL overlap summary same: ", m.drawing.area_summary(info_s))
+		return false
+	if m.drawing.area_summary(info_d) != "3":
+		print("SMOKE FAIL overlap summary distinct: ", m.drawing.area_summary(info_d))
+		return false
+	var hist_before: String = JSON.stringify(m.sim.st.hist)
+	var lines_before: int = m.sim.LINES.size()
+	var f2: Dictionary = m.sim.forecastLine("subway", same.slice(0, 2))
+	var f3: Dictionary = m.sim.forecastLine("subway", same)
+	var fd: Dictionary = m.sim.forecastLine("subway", distinct)
+	var c2: Dictionary = m.sim.customCost("subway", same.slice(0, 2))
+	var c3: Dictionary = m.sim.customCost("subway", same)
+	if f2.is_empty() or f3.is_empty() or fd.is_empty():
+		print("SMOKE FAIL overlap: forecast empty ", f2, f3, fd)
+		return false
+	if f2.perDay != f3.perDay or f2.newTrips != f3.newTrips or f2.zones != f3.zones:
+		print("SMOKE FAIL overlap: same-zone riders changed ", f2.perDay, " ", f3.perDay, " zones ", f2.zones, " ", f3.zones)
+		return false
+	if (fd.zones as Array).size() != 3 or fd.perDay == f2.perDay:
+		print("SMOKE FAIL overlap: distinct zones did not add riders ", fd.perDay, " ", fd.zones)
+		return false
+	if float(c3.cost) <= float(c2.cost):
+		print("SMOKE FAIL overlap: third station did not add cost ", c2.cost, " ", c3.cost)
+		return false
+	if JSON.stringify(m.sim.st.hist) != hist_before or m.sim.LINES.size() != lines_before:
+		print("SMOKE FAIL overlap: forecast mutated history or lines")
+		return false
+	var speed_was: int = m.speed
+	# Clicks go to the 3D snap while the city is showing, which pulls a point onto a real station.
+	var was_3d: bool = m.city3d.visible
+	m.city3d.visible = false
+	m._draw_toggle()
+	m.map.world.zl = 0
+	for p in same:
+		m._on_map_click(m.map.world.P(p[0], p[1]), Vector2.ZERO)
+	if m.drawing.station_areas(m.draft_line.pts).zones != info_s.zones:
+		print("SMOKE FAIL overlap: draw tool stored different zones ", m.drawing.station_areas(m.draft_line.pts).zones)
+		return false
+	m.draft_line.names[0] = "Union"
+	m._draw_panel()
+	var panel := _control_text(m.draw_panel)
+	print("smoke: overlap panel ", panel)
+	if not panel.contains(line2) or not panel.contains(line3) or not panel.contains("Areas served") or not panel.contains("1 · 2 stations add cost only") or not panel.contains("Transfers at Union."):
+		print("SMOKE FAIL overlap: draw panel missing warning, summary or transfers")
+		return false
+	m._draw_cancel()
+	m._draw_toggle()
+	m.map.world.zl = 0
+	for p in distinct:
+		m._on_map_click(m.map.world.P(p[0], p[1]), Vector2.ZERO)
+	var plain := _control_text(m.draw_panel)
+	print("smoke: distinct panel ", plain)
+	if plain.contains("adds cost, no new riders") or plain.contains("cost only") or not plain.contains("Areas served"):
+		print("SMOKE FAIL overlap: distinct zones showed a warning")
+		return false
+	m._draw_cancel()
+	m.city3d.visible = was_3d
+	m.set_speed(speed_was)
+	if m.draft_line != null:
+		print("SMOKE FAIL overlap: draft left open")
+		return false
+	print("smoke: station overlap OK riders ", f2.perDay, " unchanged with 3rd station, distinct ", fd.perDay, " cost ", c2.cost, " -> ", c3.cost)
+	return true
+
+
+func _control_text(n: Node) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if n == null:
+		return ""
+	_collect_text(n, parts)
+	return " ".join(parts)
+
+
+func _collect_text(n: Node, parts: PackedStringArray) -> void:
+	if n is Label:
+		parts.append((n as Label).text)
+	for c in n.get_children():
+		_collect_text(c, parts)
+
+
 func _initialize() -> void:
 	_run()
 
@@ -18,6 +131,9 @@ func _run() -> void:
 	await _wait(20)
 	print("smoke: started in ", m.sim.st.year)
 	m._close_modal()
+	if not _check_station_overlap(m):
+		quit(1)
+		return
 	m._advance(3)
 	await _wait(5)
 	print("smoke: year ", m.sim.st.year)
