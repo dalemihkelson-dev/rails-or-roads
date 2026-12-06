@@ -23,6 +23,13 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Population wording and independent KPI verification
+
+Codex verified PR #24 at `7a527e6` with Godot 4.7.2. The automated new-player walkthrough produced 18 screenshots at 1280×720 through year ten. The script and smoke checks passed. For seed 2026, all 101 annual records matched the browser reference within the 1e-6 tolerance over 100 simulated years.
+
+A synthetic history increasing from 10.000M to 10.001M reproduced “gained 0.00M people”. Branch `fix/small-population-kpi`, code commit `ef23fde`, updates the dashboard text and adds that case to `game/tools/smoke.gd`. The script check, smoke assertions and 100-year comparison passed on the fix. Both smoke runs logged resource leaks at engine shutdown. The walkthrough used software rendering and a scripted player.
+
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
