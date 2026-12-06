@@ -82,8 +82,8 @@
    "The share of all trips taken by bus, streetcar or train."
   ],
   [
-   "GO",
-   "commuter rail",
+   "regional rail",
+   "regional rail",
    "Commuter rail: the regional trains (Ash Valley and Bayshore lines)."
   ],
   [
@@ -129,7 +129,7 @@
   [
    "fare integration",
    "fare integration",
-   "One fare across the region: no paying twice when you switch from a local bus to GO or the subway."
+   "One fare across the region: no paying twice when you switch from a town bus to regional rail or the subway."
   ],
   [
    "induced demand",

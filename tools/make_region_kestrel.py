@@ -448,7 +448,9 @@ gl = []
 for g in R["glossary"]:
     if g[0] in loc:
         if loc[g[0]]:
-            gl.append([g[0], "commuter rail", loc[g[0]]])
+            gl.append(["regional rail", "regional rail", loc[g[0]]])
+    elif g[0] == "fare integration":
+        gl.append([g[0], g[1], "One fare across the region: no paying twice when you switch from a town bus to regional rail or the subway."])
     else:
         gl.append(g)
 R["glossary"] = gl
