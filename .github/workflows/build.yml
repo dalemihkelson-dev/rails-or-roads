@@ -67,6 +67,12 @@ jobs:
           grep -q "REGION SMOKE kestrel OK" region.log
           ! grep -E "SCRIPT ERROR" region.log
 
+      - name: Old saves still load (save compatibility)
+        run: |
+          timeout 300 godot --headless --path game -s res://tools/savecompat.gd 2>&1 | tee savecompat.log
+          grep -q "SAVECOMPAT OK" savecompat.log
+          ! grep -E "SCRIPT ERROR" savecompat.log
+
       - name: Screenshots
         continue-on-error: true
         run: |

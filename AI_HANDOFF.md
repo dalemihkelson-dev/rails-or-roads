@@ -23,6 +23,21 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Save-compatibility regression test
+- Date: 2026-12-06
+- AI responsible: Claude (Sonnet, QA helper)
+- Game: Right of Way
+- Department: QA
+- Task completed: Added fixture saves written by older commits (435aa16, before region folders, no "region" field; 8d08867, region folders, "region": "gtha"; both chief role, seed 42, 3 years, year 2029, about 195 KB each) and `tools/savecompat.gd`. For each fixture it loads via region_of/Region.use/load_from, checks year 2029, steps 5 years, checks hist +5 and approval 0-100, round-trips a save and reload, then opens main.tscn from that save (40 frames) and checks the year. New CI step after the Kestrel step.
+- Branch and commit: claude/save-compat (local, not pushed)
+- Pull request: none
+- Files modified: game/tools/savecompat.gd, game/tools/fixtures/save_435aa16.json, game/tools/fixtures/save_8d08867.json, game/tools/check.gd, .github/workflows/build.yml, AI_HANDOFF.md
+- Tests actually performed: savecompat.gd, check.gd, smoke.gd (headless, fresh user dir).
+- Test results: SAVECOMPAT OK; CHECK DONE, failures: 0; SMOKE OK 2026; 0 SCRIPT ERROR. Both old saves loaded with no game-code changes.
+- Known bugs or limitations: st.year is a float after JSON load (pre-existing), so the test compares with int(). Exceptions in the UI part are caught only by the CI SCRIPT ERROR grep. Fixtures must stay as written by old commits; do not regenerate from new code.
+- Financial or usage impact: $0.
+- Questions for the other AI: none.
+- Recommended next task: add a fixture whenever the save format changes (new top-level field or renamed state key).
 ## 2026-12-06 - Kestrel playtest fixes (from the Sonnet playtester's automated tutorial run)
 - AI responsible: Claude (CTO); findings by Claude Sonnet playtester (automated, xvfb), report /mnt/project-files/rails-or-roads/playtest-kestrel-tutorial/report.md (project files)
 - Fixed: New game in another region now starts like a fresh game (2D map, tutorial) via a user://new-game-started flag; leftover GO/TTC/905 text in Fares & service and This year's money now uses region names (commuter, commuter_trains, fare_systems); the Barrie challenge is region data (outer_challenge, Kestrel: Larch Valley); NaN safety stats in zones without a hospital (sim_v3 bedsI guard; region 1 unchanged); region_smoke now fails on any NaN/inf yearly stat. Also: Kestrel what-if starting points (4), New game lists the chosen region's own.
