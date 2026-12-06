@@ -208,6 +208,13 @@ static func swatch(c: Color, size := 12) -> ColorRect:
 	return r
 
 
+## Direction glyph plus the signed amount. The colour of the label is separate;
+## the arrow is the non-colour cue that the number went up or down.
+static func kpi_since(delta: float, amount: String) -> String:
+	var up := delta > 0.0
+	return "%s %s%s since 2026" % ["▲" if up else "▼", "+" if up else "−", amount]
+
+
 static func money(v: float) -> String:
 	return ("−" if v < 0 else "") + "$" + JS.fixed_str(absf(v), 1 if absf(v) >= 10 else 2) + "B"
 
