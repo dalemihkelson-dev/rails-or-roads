@@ -29,8 +29,8 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Game: Right of Way
 - Department: engineering / design
 - Task completed: Verified that a drawn line's rider forecast is saved in `st.v6.fc` at the end of drawing and was never read. After the line has been open for one simulated year, a dismissible map card, an important toast, and the Projects card compare that forecast with current riders and an estimated fare revenue, plus one reason when they differ by more than 10 points. Read-only. No sim, economy, or save-format change. `drawing.gd` was not edited (station-area work is on another branch).
-- Branch and commit: `cursor/forecast-vs-actual-b643` (see git log)
-- Pull request: draft; URL added when the PR is opened
+- Branch and commit: `cursor/forecast-vs-actual-b643` at `6bc0b1d`
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/34 (draft)
 - Files modified: game/app/line_forecast.gd (new), game/app/panes.gd, game/main.gd, game/tools/check.gd, game/tools/smoke.gd, game/tools/forecast_shot.gd (new), CHANGELOG.md, AI_HANDOFF.md
 - Tests actually performed (Godot 4.7.2.stable.official.ed1daf0bf, headless unless noted): check.gd failures 0; smoke.gd SMOKE OK, no SCRIPT ERROR, with 14 reason fixtures and a real BRT line (forecast stored 23690 on gu0_2026, card after one open year, not on the opening year, report does not change `st`, old saves with no `fc` or no `v6` show nothing); parity.gd seed 2026 over 100 years, hist+news byte-identical (`cmp`) to a baseline taken on this main before the UI change; browser reference vs Godot, seed 2026, 10 years and 100 years, `harness/compare.py` exit 0, all values within 1e-6 (100-year max rel diff 3.12e-07 on unmet); `cd harness && npm ci && npm test` OK (4 tests). Screenshot: `xvfb-run` with the compatibility renderer, `game/tools/forecast_shot.gd`, card present.
 - Test results: all pass. The sample line read "Forecast 24k/day → 29k/day now (123%). Fare revenue about $23M/yr → $29M/yr at today's $3.30 fare. Ridership came in higher than the forecast. Cause not isolated."
