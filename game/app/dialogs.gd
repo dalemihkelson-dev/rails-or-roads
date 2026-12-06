@@ -205,7 +205,7 @@ func _new_game_dialog() -> void:
 		wi.add_item(app.sim.WHATIF[k].label)
 	g.add_child(wi)
 	if regions.size() > 1:
-		# mayors and starting points belong to a region: in another region offer the region-wide roles from today
+		# mayors belong to a region: in another region offer the region-wide roles (its starting points are listed below)
 		region_btn.item_selected.connect(func(i):
 			var other: bool = regions[i] != Region.id
 			role_btn.set_item_text(1, "🏛️ " + str(Region.peek(regions[i]).get("names", {}).get("premier", Region.n("premier"))))
@@ -213,9 +213,14 @@ func _new_game_dialog() -> void:
 				role_btn.set_item_disabled(k, other)
 			if other and role_btn.selected >= 2:
 				role_btn.selected = 0
-			if other:
-				wi.selected = 0
-			wi.disabled = other)
+			# starting points belong to the region: list the chosen region's own
+			var whatifs: Dictionary = app.sim.WHATIF if not other else _region_whatifs(regions[i])
+			wi_keys.clear()
+			wi.clear()
+			for k in whatifs:
+				wi_keys.append(k)
+				wi.add_item(whatifs[k].label)
+			wi.selected = 0)
 	g.add_child(UI.label("Game length", 14))
 	var yrs = OptionButton.new()
 	var lens = [[24, true, "One career: 24 years, to 2050 (you can lose)"], [50, true, "Long career: 50 years (you can lose)"], [100, false, "Sandbox: 100 years, no goals, can't lose"]]
@@ -238,7 +243,7 @@ func _new_game_dialog() -> void:
 				rl = {"kind": "chief", "stakes": rl.stakes}  # city numbers belong to the old region
 			Region.use(rid)
 			var s2 = GameSim.new()
-			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": "today", "role": rl})
+			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 			s2.save_to(app.SAVE_PATH)
 			app.get_tree().reload_current_scene()
 			return
@@ -255,6 +260,14 @@ func _new_game_dialog() -> void:
 	h.add_child(UI.button("Cancel", app._close_modal))
 	v.add_child(h)
 	app._modal(v, 600)
+
+
+## Another region's starting points (tables.json WHATIF), read without switching region.
+static func _region_whatifs(rid: String) -> Dictionary:
+	var f = FileAccess.open("res://data/regions/%s/tables.json" % rid, FileAccess.READ)
+	var j = JSON.parse_string(f.get_as_text()) if f else null
+	var w = j.get("WHATIF") if j is Dictionary else null
+	return w if w is Dictionary and not w.is_empty() else {"today": {"label": "2026, as it is"}}
 
 
 # ================================================================ end of game

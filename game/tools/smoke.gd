@@ -370,6 +370,9 @@ func _run() -> void:
 	var kpath := OS.get_user_data_dir() + "/kestrel-smoke.json"
 	ks.save_to(kpath)
 	var k_ok: bool = ks.st.year == 2031 and ks.st.proj.has("k_xb") and float(ks.st.hist[-1].pop) > 2.5 and Region.n("leader_title") == "Governor" and not Region.has("island") and Region.has("3d") and not Region.has("waterway") and Region.data().landmarks.size() >= 6 and Region.data().marinas.size() >= 1
+	var kw = GameSim.new()
+	kw.newGame(5, 2040, {"wi": "bb90"})
+	k_ok = k_ok and kw.st.proj.k_bb.status == "open" and kw.WHATIF.size() >= 4
 	Region.use("gtha")
 	var k_reg := GameSim.region_of(kpath)
 	print("smoke: kestrel year ", ks.st.year, " pop ", snappedf(ks.st.hist[-1].pop, .01), "M, save region ", k_reg, ", titles ", Region.title("kestrel"), " / ", Region.title("gtha"))

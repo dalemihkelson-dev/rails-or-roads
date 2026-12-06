@@ -218,7 +218,13 @@ T.update({
     "GOEX": ["avl", "bsl"],
     "GDP0": round(G["GDP0"] * 3.1 / 10.0),
     "BENCH": [["Transit rides per year", None, "≈180M", "Invented region: no real benchmark."]],
-    "WHATIF": {"today": G["WHATIF"]["today"]},
+    "WHATIF": {
+        "today": {"label": "2026, as it is", "desc": "Today's network."},
+        "bb90": {"label": "1990: the Bay Bridge gets built", "desc": "The Bay Bridge, shelved in a 1990 budget fight, was built after all.", "open": ["k_bb"]},
+        "xb02": {"label": "2002: the Cross-Bay Line is finished", "desc": "The Cross-Bay subway, dug halfway in 2002 and then filled in, was finished.", "open": ["k_xb"]},
+        "mg61": {"label": "1961: Millgate keeps its streetcars", "desc": "Millgate never tore up its streetcar tracks.", "open": ["k_mgl"]},
+        "lrt12": {"label": "2012: the Port Ashby LRT goes ahead", "desc": "The 2012 Port Ashby light rail plan survived the election and is running.", "open": ["k_palrt"]},
+    },
 })
 T["PRESETS"] = {k: dict(v, build=[]) for k, v in G["PRESETS"].items()}
 T["PRESETS"]["roads"]["build"] = ["k_bb", "k_ringw"]
