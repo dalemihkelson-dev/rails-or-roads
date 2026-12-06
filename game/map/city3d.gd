@@ -18,6 +18,7 @@ const World := preload("res://map/world.gd")
 const StreetLife := preload("res://map/street_life.gd")
 const Citizens := preload("res://map/citizens.gd")
 const WW := preload("res://map/waterway.gd")
+const GfxCinematic := preload("res://map/gfx_cinematic.gd")
 const M_PER_UNIT := 140.1
 const H_EXAG := 1.5          # buildings a little taller than life so the skyline reads
 
@@ -59,7 +60,7 @@ var citizens: Node3D
 var follow_p = -1            # citizen being followed, or -1
 var daynight = true
 var night = 0.0
-var quality = 2              # 0 low, 1 medium, 2 high
+var quality = 2              # 0 low, 1 medium, 2 high, 3 cinematic (map/gfx_cinematic.gd)
 
 # vehicles
 var car_mm: MultiMesh
@@ -331,6 +332,10 @@ func set_quality(q: int) -> void:
 	sun.shadow_enabled = q >= 1
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
+	# 3 = Cinematic: opt-in extras on top of High (outlines, grade, AgX, SSIL, light shafts)
+	GfxCinematic.apply(cam, env, sun, q >= 3)
+	for m in night_mats:
+		m.set_shader_parameter("detail", 1.0 if q >= 3 else 0.0)
 
 
 static func _mat(col := Color.WHITE, vertex := true, unshaded := false) -> StandardMaterial3D:
