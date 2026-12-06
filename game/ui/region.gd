@@ -56,3 +56,9 @@ static func views() -> Array:
 
 static func glossary() -> Array:
 	return data().glossary
+
+
+## True when this region's map geometry is derived from OpenStreetMap.
+## A region that does not set "osm": true is not given the OpenStreetMap credit.
+static func uses_osm() -> bool:
+	return bool(data().get("osm", false))

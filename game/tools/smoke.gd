@@ -359,5 +359,57 @@ func _run() -> void:
 		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
+	# OpenStreetMap credit: visible on the map, in the startup screen, in Game → Data licences,
+	# and still visible in photo mode. The licences file carries the same sentences.
+	var Credits = load("res://ui/credits.gd")
+	var credit = m.mapwrap.get_node_or_null("OsmCredit")
+	var rtl = null
+	var shown := ""
+	if credit:
+		rtl = credit.get_node_or_null("Text")
+	if rtl:
+		shown = rtl.text
+		if rtl.get_parsed_text() != "":
+			shown = rtl.get_parsed_text()
+	var lic := FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	var credit_ok: bool = credit != null and credit.visible and rtl != null and Region.uses_osm() \
+			and shown.contains(Credits.SHORT) and rtl.text.contains(Credits.URL) \
+			and lic.contains(Credits.LONG) and lic.contains(Credits.ODBL) and lic.contains(Credits.URL)
+	if not credit_ok:
+		print("SMOKE FAIL osm credit text '", shown, "'")
+		quit(1)
+		return
+	m._welcome()
+	await _wait(2)
+	var hello := _all_text(m.modal_layer)
+	m._close_modal()
+	m._menu(10)
+	await _wait(2)
+	var licence_dlg := _all_text(m.modal_layer)
+	m._close_modal()
+	if not hello.contains(Credits.ODBL) or not hello.contains("OpenStreetMap") \
+			or not licence_dlg.contains(Credits.LONG) or not licence_dlg.contains(Credits.ODBL) or not licence_dlg.contains(Credits.URL):
+		print("SMOKE FAIL osm notice dialog. welcome '", hello, "' dialog '", licence_dlg, "'")
+		quit(1)
+		return
+	await m._photo_mode(true)
+	await _wait(2)
+	if not m.mapwrap.get_node("OsmCredit").visible:
+		print("SMOKE FAIL osm credit hidden in photo mode")
+		quit(1)
+		return
+	await m._photo_mode(false)
+	print("smoke: osm credit OK")
 	print("SMOKE OK ", m.sim.st.year)
 	quit()
+
+
+func _all_text(n: Node) -> String:
+	var s := ""
+	if n is Label:
+		s += n.text + "\n"
+	elif n is RichTextLabel:
+		s += n.get_parsed_text() + "\n"
+	for c in n.get_children():
+		s += _all_text(c)
+	return s

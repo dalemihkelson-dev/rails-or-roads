@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 
 const ADV := preload("res://ui/advisors.gd")
+const Credits := preload("res://ui/credits.gd")
 
 var app
 
@@ -73,6 +74,7 @@ func _welcome() -> void:
 		v.add_child(UI.heading("Your first five minutes", 19))
 		v.add_child(UI.label("1. Fund a project from the Projects tab, or draw your own busway with a few stops along a busy street.\n2. Press Next year. New lines open a year or so later.\n3. Read what the advisors say, then keep going. A short guide will walk you through it.", 15, UI.INK, true))
 		v.add_child(UI.note("Drag to pan, scroll to zoom. Space pauses. Press Live to watch the city in real time."))
+		v.add_child(UI.label(Credits.startup_line(), 14, UI.INK, true))
 		var hb = HBoxContainer.new()
 		hb.add_child(UI.button("Show me around", func():
 			_seen_welcome()
@@ -92,6 +94,7 @@ func _welcome() -> void:
 	v.add_child(UI.label(Region.f("You chair a new {region_short} Transportation Authority in 2026. You set regional taxes, fares, borrowing and the split of capital between roads and transit. Cities, {state}, {nation} and {agency} are run by AI players with their own goals, and projects open late the way they do in {core_city}."), 15, UI.INK, true))
 	v.add_child(UI.label("There's no winning. Play 100 years and see what your choices meant for an average household, then try the same seed with a different plan.", 15, UI.INK, true))
 	v.add_child(UI.note("Controls: drag to pan, scroll to zoom, click a circle for details. Space pauses, N plays the next year, keys 1–7 change what the map shows. The game saves automatically every year."))
+	v.add_child(UI.label(Credits.startup_line(), 14, UI.INK, true))
 	v.add_child(UI.button("Start playing", func():
 		var f = FileAccess.open("user://seen-welcome", FileAccess.WRITE)
 		f.store_string("1")

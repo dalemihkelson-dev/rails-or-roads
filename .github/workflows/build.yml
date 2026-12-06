@@ -110,6 +110,12 @@ jobs:
         run: |
           mkdir -p build/windows
           godot --headless --path game --export-release "Windows" ../build/windows/RightOfWay.exe
+          cp game/assets/LICENSES.md build/windows/LICENSES.md
+          # The export templates archive has no COPYRIGHT.txt (checked for 4.7.2).
+          # These are the licence files from the same Godot tag the build already downloads.
+          base=https://raw.githubusercontent.com/godotengine/godot/${GODOT_VERSION}-stable
+          curl -fsSL -o build/windows/GODOT-LICENSE.txt "$base/LICENSE.txt" || echo "GODOT LICENSE.txt download failed"
+          curl -fsSL -o build/windows/GODOT-COPYRIGHT.txt "$base/COPYRIGHT.txt" || echo "GODOT COPYRIGHT.txt download failed"
           ls -la build/windows
 
       - uses: actions/upload-artifact@v4
@@ -122,6 +128,7 @@ jobs:
         run: |
           mkdir -p build/web
           timeout 600 godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | tail -20
+          cp game/assets/LICENSES.md build/web/LICENSES.md
           ls -la build/web
           cd build/web && zip -q ../RightOfWay-web.zip * && cd ../..
           ls -la build/RightOfWay-web.zip
