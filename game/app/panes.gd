@@ -260,7 +260,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	ap.button_pressed = JS.truthy(st.autoPause)
 	ap.toggled.connect(func(on): app.sim.st.autoPause = on)
 	gs.add_child(ap)
-	gs.add_child(UI.note("Seed %d · scenario: %s · ends in %d" % [st.seed, app.sim.SCN[st.get("scn", "free")].label, st.horizon]))
+	gs.add_child(UI.note("Seed %d · scenario: %s · ends in %d" % [st.seed, app.sim.scn(st.get("scn", "free")).label, st.horizon]))
 	v.add_child(UI.card(gs))
 
 

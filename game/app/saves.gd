@@ -64,7 +64,7 @@ func _save_as_dialog() -> void:
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Save game as", 22))
 	var box = LineEdit.new()
-	box.text = "%s %d" % [app.sim.SCN[app.sim.st.scn].label if app.sim.st.get("scn") and app.sim.SCN.has(app.sim.st.scn) else "Game", app.sim.st.year]
+	box.text = "%s %d" % [app.sim.scn(app.sim.st.scn).label if app.sim.st.get("scn") and app.sim.SCN.has(app.sim.st.scn) else "Game", app.sim.st.year]
 	box.max_length = 48
 	v.add_child(box)
 	var have = _slot_files()

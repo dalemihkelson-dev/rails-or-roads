@@ -1675,7 +1675,7 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 		"rides": m.rides / st.base.rides * 720, "delayCost": m.delay / st.base.delay * 11 * (1 + (st.life.road if st.get("life") else 0.0)), "unmet": st.unmet, "crowd": st.crowd, "cityT": cityT, "own": fin.own, "free": fin.free, "act": popAvg(m.act), "ev": ev,
 		"hhCost": hh.avg.total, "hhCar": hh.avg.car + hh.avg.fuel + hh.avg.park, "hhTransit": hh.avg.transit, "hhTax": hh.avg.tax, "hhHours": hh.avg.hours, "cars": hh.avg.cars, "deaths": dth, "injuries": dth * 65, "crashHH": crash, "homePrice": hp,
 		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "tripRate": st.tripRate,
-		"pearson": 46 * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
+		"pearson": float(Region.data().get("airport_pax", 46)) * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
 		"wetland": st.farmland * .08 + (4.0 if pstatus("c_413") == "open" else 0.0), "bikeKm": bikeKm, "leavers": st.get("leavers", 0.0), "reform": st.reform,
 		"road": st.life.road if st.get("life") else 0.0, "transit": st.life.transit if st.get("life") else 0.0})
 
@@ -2309,6 +2309,13 @@ const SCN := {
 }
 
 
+## A scenario with this region's own wording and targets (region.json "scenarios"
+## overrides label/desc and the numbers "pop" for boom and "debt" for frugal).
+func scn(k: String) -> Dictionary:
+	var o = Region.data().get("scenarios", {}).get(k)
+	return SCN[k].merged(o, true) if o is Dictionary else SCN[k]
+
+
 func torontoGreen() -> float:
 	var m: Dictionary = st.last.m
 	var p = 0.0
@@ -2324,7 +2331,7 @@ func scnTest(k: String, h: Dictionary) -> bool:
 		"netzero": return h.co2 < 4
 		"afford": return h.hhCost < 13000
 		"carfree": return torontoGreen() >= .55
-		"boom": return h.pop >= 17 and h.homePrice < 1.3
+		"boom": return h.pop >= float(scn("boom").get("pop", 17)) and h.homePrice < 1.3
 		"frugal": return not st.get("scnFail") and h.avgT <= st.hist[0].avgT
 	return false
 
@@ -2335,18 +2342,18 @@ func scnProg(k: String, h: Dictionary) -> float:
 		"netzero": return clamp_((h0.co2 - h.co2) / (h0.co2 - 4), 0, 1)
 		"afford": return clamp_((h0.hhCost - h.hhCost) / (h0.hhCost - 13000), 0, 1)
 		"carfree": return clamp_((torontoGreen() - .3) / .25, 0, 1)
-		"boom": return clamp_((h.pop - h0.pop) / (17 - h0.pop), 0, 1) * (1.0 if h.homePrice < 1.3 else .5)
+		"boom": return clamp_((h.pop - h0.pop) / (float(scn("boom").get("pop", 17)) - h0.pop), 0, 1) * (1.0 if h.homePrice < 1.3 else .5)
 		"frugal": return 0.0 if st.get("scnFail") else clamp_(1 - (h.avgT - h0.avgT) / 5.0, 0, 1)
 	return 0.0
 
 
 func checkScn() -> void:
 	var k: String = st.get("scn", "free")
-	var S: Dictionary = SCN[k]
+	var S: Dictionary = scn(k)
 	if k == "free" or st.get("scnDone"):
 		return
 	var h: Dictionary = st.hist[-1]
-	if k == "frugal" and h.debt > 25:
+	if k == "frugal" and h.debt > float(S.get("debt", 25)):
 		st.scnFail = true
 	if scnTest(k, h) and not st.get("scnFail") and h.y <= S.by:
 		st.scnDone = "won"

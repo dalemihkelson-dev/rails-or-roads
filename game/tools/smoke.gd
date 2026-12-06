@@ -373,8 +373,14 @@ func _run() -> void:
 	var kw = GameSim.new()
 	kw.newGame(5, 2040, {"wi": "bb90"})
 	k_ok = k_ok and kw.st.proj.k_bb.status == "open" and kw.WHATIF.size() >= 4
+	# scenario list and report rows use Kestrel's own names and targets (QA on PR 29 found Toronto/Pearson here)
+	var k_scn := ""
+	for sk in ks.SCN:
+		k_scn += ks.scn(sk).label + " " + ks.scn(sk).desc + " "
+	k_ok = k_ok and not ("Toronto" in k_scn or "Golden Horseshoe" in k_scn or "17 million" in k_scn) and float(ks.scn("boom").pop) < 10 and Region.f("{airport} passengers") == "Kestrel Airport passengers" and float(ks.st.hist[-1].pearson) < 20
 	Region.use("gtha")
 	var k_reg := GameSim.region_of(kpath)
+	k_ok = k_ok and Region.f("{airport} passengers") == "Pearson passengers" and m.sim.scn("boom").label == "Golden Horseshoe boom" and not m.sim.scn("boom").has("pop")
 	print("smoke: kestrel year ", ks.st.year, " pop ", snappedf(ks.st.hist[-1].pop, .01), "M, save region ", k_reg, ", titles ", Region.title("kestrel"), " / ", Region.title("gtha"))
 	if not k_ok or k_reg != "kestrel" or GameSim.region_of("user://no-such-save.json") != "gtha" or Region.title("kestrel") == "kestrel":
 		print("SMOKE FAIL second region: Kestrel didn't play 5 years, or its save region or title is wrong")

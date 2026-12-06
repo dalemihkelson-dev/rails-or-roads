@@ -404,7 +404,7 @@ osm["labels"] = [[int(wxy(-3, 0)[0]), int(wxy(-3, 0)[1]), "Kestrel Bay"], [int(w
 R = json.load(open(os.path.join(SRC, "region.json")))
 R["id"] = "kestrel"
 R["title"] = "Kestrel Bay, State of Northmere (made-up region)"
-R["names"] = {"core_city": "Kestrel", "region_short": "Kestrel Bay", "region_long": "Kestrel Bay region", "province": "Northmere", "state": "the Northmere statehouse", "state_gov": "State of Northmere", "premier": "Governor of Northmere", "nation": "the federal government", "nation_long": "the federal government", "nation_gov": "Federal Government", "agency": "Northmere Transit", "sub_adj": "State", "sub_adj_lc": "state", "sub_noun": "state", "leader_title": "Governor", "fed_title": "President", "commuter": "regional rail", "commuter_trains": "Regional train", "fare_systems": "Kestrel Transit, regional rail and the town buses", "hsr": "Intercity rail", "hsr_desc": "No intercity high-speed rail is planned here yet."}
+R["names"] = {"core_city": "Kestrel", "region_short": "Kestrel Bay", "region_long": "Kestrel Bay region", "province": "Northmere", "state": "the Northmere statehouse", "state_gov": "State of Northmere", "premier": "Governor of Northmere", "nation": "the federal government", "nation_long": "the federal government", "nation_gov": "Federal Government", "agency": "Northmere Transit", "sub_adj": "State", "sub_adj_lc": "state", "sub_noun": "state", "leader_title": "Governor", "fed_title": "President", "commuter": "regional rail", "commuter_trains": "Regional train", "fare_systems": "Kestrel Transit, regional rail and the town buses", "hsr": "Intercity rail", "hsr_desc": "No intercity high-speed rail is planned here yet.", "airport": "Kestrel Airport"}
 # Region-1 names that shared sim news still uses; region 1 itself has no "local" map.
 R["local"] = {
     "Pickering units 5-8": "Ashby Point's old units", "Refurbished Pickering units": "Refurbished Ashby Point units",
@@ -442,6 +442,12 @@ R["marinas"] = [["Kestrel Harbour Marina", *ll(0.5, 6.6), [0, 1]], ["Port Ashby 
 R["cordon"] = [*ll(-1.6, 7.0), *ll(1.8, 12.0)]
 R["lake_name"] = "the bay"
 R["outer_challenge"] = {"zone": "lv", "title": "Larch Valley on board", "goal": "Get Larch Valley to a 10% transit share"}
+R["airport_pax"] = 14   # millions a year in 2026; the sim default (46) is Pearson's
+R["scenarios"] = {
+    "carfree": {"label": "Car-light Kestrel", "desc": "Over 55% of trips in the City of Kestrel by transit, foot or bike by 2076."},
+    "boom": {"label": "Kestrel Bay boom", "desc": "5.3 million people by 2076 with average homes under $1.3M.", "pop": 5.3},
+    "frugal": {"desc": "Keep debt under $8B every year, and by 2076 commutes no longer than today.", "debt": 8},
+}
 R["features"] = ["3d"]   # GTA-only scripted features stay off here (see docs/region-2-design.md)
 loc = {"GO": "Commuter rail: the regional trains (Ash Valley and Bayshore lines).", "Metrolinx": None, "Queen's Park": None, "HST": None, "Greenbelt": None, "400-series": None, "UP Express": None, "Wheel-Trans": None}
 gl = []

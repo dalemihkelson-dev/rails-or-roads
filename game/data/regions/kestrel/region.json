@@ -22,7 +22,8 @@
   "commuter_trains": "Regional train",
   "fare_systems": "Kestrel Transit, regional rail and the town buses",
   "hsr": "Intercity rail",
-  "hsr_desc": "No intercity high-speed rail is planned here yet."
+  "hsr_desc": "No intercity high-speed rail is planned here yet.",
+  "airport": "Kestrel Airport"
  },
  "start": {
   "prov_party": "COM",
@@ -349,6 +350,22 @@
   "zone": "lv",
   "title": "Larch Valley on board",
   "goal": "Get Larch Valley to a 10% transit share"
+ },
+ "airport_pax": 14,
+ "scenarios": {
+  "carfree": {
+   "label": "Car-light Kestrel",
+   "desc": "Over 55% of trips in the City of Kestrel by transit, foot or bike by 2076."
+  },
+  "boom": {
+   "label": "Kestrel Bay boom",
+   "desc": "5.3 million people by 2076 with average homes under $1.3M.",
+   "pop": 5.3
+  },
+  "frugal": {
+   "desc": "Keep debt under $8B every year, and by 2076 commutes no longer than today.",
+   "debt": 8
+  }
  },
  "features": [
   "3d"

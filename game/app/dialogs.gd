@@ -196,7 +196,7 @@ func _new_game_dialog() -> void:
 	var scn = OptionButton.new()
 	var scn_keys = app.sim.SCN.keys()
 	for k in scn_keys:
-		scn.add_item(app.sim.SCN[k].label)
+		scn.add_item(app.sim.scn(k).label)
 	g.add_child(scn)
 	g.add_child(UI.label("Starting point", 14))
 	var wi = OptionButton.new()
@@ -228,9 +228,9 @@ func _new_game_dialog() -> void:
 		yrs.add_item(ln[2])
 	g.add_child(yrs)
 	v.add_child(g)
-	var desc = UI.note(app.sim.SCN[scn_keys[0]].desc)
+	var desc = UI.note(app.sim.scn(scn_keys[0]).desc)
 	v.add_child(desc)
-	scn.item_selected.connect(func(i): desc.text = app.sim.SCN[scn_keys[i]].desc)
+	scn.item_selected.connect(func(i): desc.text = app.sim.scn(scn_keys[i]).desc)
 	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = app.sim.st.seed))
 	h.add_child(UI.button("Start", func():
@@ -302,7 +302,7 @@ const OUTCOME := [
 	["Equity (household earning $45k)"], ["Car-free: transit passes + bike", "carFreeCost", -1, "usdinc"], ["One cheap used car", "lowCarCost", -1, "usdinc"],
 	["Health"], ["Early deaths from traffic air pollution", "polDeaths", -1, "peryr"], ["Lives saved by more walking and cycling", "actLives", 1, "peryr"], ["People priced out near new stations", "displaced", -1, "kppl"],
 	["Region"], ["Population", "pop", 1, "mppl"], ["Road deaths per year", "deaths", -1, "int"], ["Crash cost per household", "crashHH", -1, "usd"], ["Transport CO₂", "co2", -1, "mt"],
-	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["Pearson passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
+	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["{airport} passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
 	["Freight delay cost", "freightCost", -1, "bn"], ["Authority debt", "debt", -1, "bn"], ["People who moved away", "leavers", -1, "kppl"]]
 
 
@@ -379,7 +379,7 @@ func _report() -> void:
 				g.add_child(UI.label("", 13))
 			continue
 		var key: String = r[1]
-		var nm = UI.label(r[0], 14, UI.MUT, true)
+		var nm = UI.label(Region.f(r[0]), 14, UI.MUT, true)
 		nm.custom_minimum_size.x = 260
 		g.add_child(nm)
 		g.add_child(UI.label(_fmt(r[3], h0[key]) if h0.has(key) else "", 14))

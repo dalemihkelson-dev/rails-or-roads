@@ -22,7 +22,8 @@
   "commuter_trains": "GO train",
   "fare_systems": "TTC, GO and 905 systems",
   "hsr": "Alto high-speed rail",
-  "hsr_desc": "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal."
+  "hsr_desc": "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.",
+  "airport": "Pearson"
  },
  "start": {
   "prov_party": "PC",
