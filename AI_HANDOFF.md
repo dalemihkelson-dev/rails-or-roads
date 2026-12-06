@@ -30,7 +30,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Department: engineering
 - Task completed: While a line is being drawn, a station whose nearest demand zone an earlier station on that line already covers is called out in the draw panel ("Station 2: same area as station 1: adds cost, no new riders") and summarised as "Areas served: X · Y stations add cost only". Distinct zones get no warning. The Transfers note is unchanged. A grey ring marks the repeat on the 2D draft. The draw panel is parented before it is placed, so the map no longer clips it off the right edge.
 - Branch and commit: `cursor/station-area-overlap-f086` at `9549c19b30bc77a9f25a876c744003d58a3a5f87`
-- Pull request: draft, linked from issue #17
+- Pull request: draft https://github.com/dalemihkelson-dev/rails-or-roads/pull/36
 - Files modified: game/app/drawing.gd, game/map/world.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
 - Tests actually performed: Godot 4.7.2 headless `check.gd`; `smoke.gd` (new overlap check); `parity.gd` seed 2026 for 100 years compared with the same run on `origin/main` (`8d08867`); `cd harness && npm ci && npm test`.
 - Test results: check.gd `CHECK DONE, failures: 0`. smoke.gd exit 0, `SMOKE OK 2026`, 0 SCRIPT ERROR. Same-zone panel included both station warnings, `Areas served: 1 · 2 stations add cost only`, and `Transfers at Union.`. Distinct zones (Toronto, North York, Mississauga) had `Areas served: 3` and no warning. Forecast riders stayed 19397 when a third station was added in Toronto & East York, and rose to 208970 when the three stations were in three zones. Construction cost went from 2.04 to 5.61. Parity JSON byte-identical to main (245536 bytes, `cmp` equal). harness `npm test` OK (4 unittest tests).
