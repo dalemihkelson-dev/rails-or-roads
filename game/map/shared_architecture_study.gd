@@ -60,7 +60,7 @@ static func _gable(st: SurfaceTool, pos: Vector3, size: Vector3, colour: Color) 
 static func from_scene(scene: Dictionary, units_per_metre: float) -> ArrayMesh:
 	if not is_finite(units_per_metre) or units_per_metre <= 0.0 or units_per_metre > 1.0:
 		return null
-	if scene.get("version") not in [1, 2] or scene.get("units") != "metres" or scene.get("up") != "Y":
+	if (scene.get("version") != 1 and scene.get("version") != 2) or scene.get("units") != "metres" or scene.get("up") != "Y":
 		return null
 	var parts: Variant = scene.get("parts")
 	if not parts is Array or parts.size() < 2 or parts.size() > 180:
