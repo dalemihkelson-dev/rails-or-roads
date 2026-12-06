@@ -34,6 +34,7 @@ const Settings := preload("res://app/settings.gd")
 const Dialogs := preload("res://app/dialogs.gd")
 const Panes := preload("res://app/panes.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
+const LineForecast := preload("res://app/line_forecast.gd")
 var saves = Saves.new(self)
 var paper = Paper.new(self)
 var drawing = Drawing.new(self)
@@ -78,6 +79,8 @@ var last_urgent = {}
 var tabs_wrap: Control
 var draft_line = null            # draft line: {type, pts, names, name, color, fc}
 var draw_panel: PanelContainer
+var forecast_card: PanelContainer
+var forecast_told := {}          # line id -> already toasted this session
 var draw_btn: Button
 const PREFS_PATH := "user://prefs.json"
 
@@ -1272,6 +1275,80 @@ func _after_year() -> void:
 			tw.tween_callback(_meet_rider.bind(l.name))
 	_check_milestones()
 	_advisor_alerts()
+	_forecast_notices()
+
+
+## Once a drawn line has been open for one year, toast and show a small card.
+## Only the year it becomes ready, so it does not repeat. The Projects card keeps the record.
+func _forecast_notices() -> void:
+	var v6 = sim.st.get("v6", {})
+	var fc = v6.get("fc", {}) if v6 is Dictionary else {}
+	if not (fc is Dictionary):
+		return
+	var fresh: Array = []
+	for id in fc.keys():
+		var proj: Dictionary = sim.st.proj.get(id, {})
+		var opened := 0
+		var op = proj.get("opened", 0)
+		if op != null:
+			opened = int(op)
+		if opened <= 0 or int(sim.st.year) != opened + 1 or forecast_told.has(id):
+			continue
+		var rep: Dictionary = LineForecast.report(sim, str(id))
+		if not rep.ready:
+			continue
+		forecast_told[id] = true
+		fresh.append(rep)
+		_toast(str(rep.toast), true)
+	if fresh.size():
+		_show_forecast_card(fresh)
+
+
+func _show_forecast_card(reps: Array) -> void:
+	if forecast_card and is_instance_valid(forecast_card):
+		forecast_card.queue_free()
+	forecast_card = PanelContainer.new()
+	forecast_card.name = "ForecastCheck"
+	forecast_card.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .95), UI.BLUE))
+	forecast_card.position = Vector2(12, 176)
+	forecast_card.custom_minimum_size.x = 400
+	forecast_card.z_index = 5
+	mapwrap.add_child(forecast_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	forecast_card.add_child(v)
+	var hd := HBoxContainer.new()
+	var title := UI.label("Forecast check", 16, UI.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.tooltip_text = LineForecast.TIP
+	hd.add_child(title)
+	hd.add_child(UI.button("✕", _dismiss_forecast_card))
+	v.add_child(hd)
+	v.add_child(UI.note("First full year open. It also stays on the Projects card."))
+	for rep in reps:
+		var nm := UI.label(str(rep.name), 14, UI.INK, true)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.custom_minimum_size.x = 376
+		v.add_child(nm)
+		var head := UI.label(str(rep.head), 14, LineForecast.tone(int(rep.pct)), true)
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.custom_minimum_size.x = 376
+		v.add_child(head)
+		var money := UI.label(str(rep.money), 13, UI.MUT, true)
+		money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		money.custom_minimum_size.x = 376
+		v.add_child(money)
+		if str(rep.reason) != "":
+			var why := UI.label(str(rep.reason), 13, UI.INK, true)
+			why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			why.custom_minimum_size.x = 376
+			v.add_child(why)
+
+
+func _dismiss_forecast_card() -> void:
+	if forecast_card and is_instance_valid(forecast_card):
+		forecast_card.queue_free()
+	forecast_card = null
 
 
 func _meet_rider(line_name: String) -> void:

@@ -357,6 +357,113 @@ func _run() -> void:
 		print("SMOKE FAIL region folders: region not recorded or region files missing")
 		quit(1)
 		return
+	# forecast vs actual: the draw-time forecast in st.v6.fc is unread until a line
+	# has been open for one year. Reason lines are pure; the card uses a real line.
+	var LF = load("res://app/line_forecast.gd")
+	var cases = [
+		["close", 100000, 90000, {}, ""],
+		["close high", 100000, 110000, {}, ""],
+		["rival", 100000, 70000, {"rival": "Ontario Line"}, "Competing line: Ontario Line opened in the same area, so riders are split."],
+		["crowd edge", 100000, 70000, {"crowd": 1.05}, "Ridership came in lower than the forecast. Cause not isolated."],
+		["crowd", 100000, 70000, {"crowd": 1.2}, "Trains are crowded (120% of a comfortable load), so some trips stay in cars."],
+		["rival before crowd", 100000, 70000, {"rival": "Ontario Line", "crowd": 1.4}, "Competing line: Ontario Line opened in the same area, so riders are split."],
+		["shared", 100000, 70000, {"same_area": "shared"}, "The same area was already served, so this line splits the riders."],
+		["dup", 100000, 70000, {"same_area": "dup"}, "Several stations sit in the same area, so extra stations do not add riders."],
+		["low unknown", 100000, 70000, {}, "Ridership came in lower than the forecast. Cause not isolated."],
+		["grew", 100000, 130000, {"pop_growth": 0.08}, "The region grew 8% since the forecast, so more people are riding."],
+		["grew edge", 100000, 130000, {"pop_growth": 0.03}, "The region grew 3% since the forecast, so more people are riding."],
+		["grew under", 100000, 130000, {"pop_growth": 0.029}, "Ridership came in higher than the forecast. Cause not isolated."],
+		["high unknown", 100000, 130000, {}, "Ridership came in higher than the forecast. Cause not isolated."],
+		["high ignores crowd", 100000, 130000, {"crowd": 1.5, "same_area": "shared"}, "Ridership came in higher than the forecast. Cause not isolated."],
+	]
+	for f in cases:
+		var got_r: String = LF.reason_text(f[1], f[2], f[3])
+		if got_r != f[4]:
+			print("SMOKE FAIL forecast reason '", f[0], "': got '", got_r, "' want '", f[4], "'")
+			quit(1)
+			return
+	print("smoke: forecast reasons ", cases.size(), " OK")
+	m.sim.newGame(2026, 2120, {})
+	m.render()
+	m._draw_toggle()
+	m.draft_line.type = "brt"
+	m._on_map_click(m.map.world.P(-79.40, 43.70), Vector2.ZERO)
+	m._on_map_click(m.map.world.P(-79.30, 43.75), Vector2.ZERO)
+	m._on_map_click(m.map.world.P(-79.20, 43.78), Vector2.ZERO)
+	m._draw_finish(true)
+	var lid := ""
+	for g in m.sim.st.gen:
+		if g.p.get("custom"):
+			lid = g.p.id
+	var stored := int(m.sim.st.v6.fc.get(lid, 0))
+	print("smoke: forecast stored ", lid, " ", stored, " drawn year ", LF.drawn_year(lid))
+	if lid == "" or stored <= 0 or LF.report(m.sim, lid).ready or LF.drawn_year(lid) != int(m.sim.st.year):
+		print("SMOKE FAIL forecast: not saved, or shown before the line opens")
+		quit(1)
+		return
+	m.sim.openProject(m.sim.PI[lid], m.sim.st.year)
+	if LF.report(m.sim, lid).ready:
+		print("SMOKE FAIL forecast: shown on the opening year, before a full year of riders")
+		quit(1)
+		return
+	var year_before := int(m.sim.st.year)
+	m.sim.step()
+	m._after_year()
+	if int(m.sim.st.year) != year_before + 1:
+		print("SMOKE FAIL forecast: year did not advance")
+		quit(1)
+		return
+	# reading the report must not change the sim
+	var fc_snap := JSON.stringify(m.sim.st)
+	var rep: Dictionary = LF.report(m.sim, lid)
+	var again: Dictionary = LF.report(m.sim, lid)
+	if JSON.stringify(m.sim.st) != fc_snap or again.text != rep.text:
+		print("SMOKE FAIL forecast: reading the report changed the sim or the text")
+		quit(1)
+		return
+	var fc_card = m.pane_views._proj_card(m.sim.PI[lid])
+	var bits := []
+	var stack2 := [fc_card]
+	while stack2.size():
+		var node = stack2.pop_back()
+		if node is Label:
+			bits.append(node.text)
+		stack2.append_array(node.get_children())
+	fc_card.free()
+	var joined := " ".join(bits)
+	var toast_hit := false
+	for c in m.toast_box.get_children():
+		if str(c.text).contains("forecast"):
+			toast_hit = true
+	var card_hit := m.forecast_card != null and is_instance_valid(m.forecast_card)
+	print("smoke: forecast card '", rep.text, "' toast ", toast_hit, " map card ", card_hit, " project ", joined.contains("Forecast"))
+	if not rep.ready or int(rep.forecast) != stored or not str(rep.text).contains(LF.riders_text(stored)) or not str(rep.text).contains("Fare revenue") or not joined.contains("Forecast") or not joined.contains("Fare revenue") or not toast_hit or not card_hit:
+		print("SMOKE FAIL forecast: card missing forecast, actual, or fare revenue")
+		quit(1)
+		return
+	var known := ["Competing line", "Trains are crowded", "already served", "same area", "grew", "Cause not isolated"]
+	if str(rep.reason) != "" and known.filter(func(w): return str(rep.reason).contains(w)).is_empty():
+		print("SMOKE FAIL forecast: unexpected reason '", rep.reason, "'")
+		quit(1)
+		return
+	# an old save with no forecast map simply has no card
+	var blob: Dictionary = m.sim.save_data()
+	if int(blob.st.v6.fc.get(lid, 0)) != stored:
+		print("SMOKE FAIL forecast: save dropped st.v6.fc")
+		quit(1)
+		return
+	var old: Dictionary = JSON.parse_string(JSON.stringify(blob))
+	old.st.v6.erase("fc")
+	var sim2 = GameSim.new()
+	sim2.load_data(old)
+	var bare: Dictionary = JSON.parse_string(JSON.stringify(blob))
+	bare.st.erase("v6")
+	var sim3 = GameSim.new()
+	sim3.load_data(bare)
+	if LF.report(sim2, lid).ready or LF.report(sim3, lid).ready:
+		print("SMOKE FAIL forecast: card shown for a save with no forecast")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
