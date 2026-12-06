@@ -114,7 +114,11 @@ static func why_text(hist: Array) -> String:
 		var dd := maxi(1, roundi((h.tti - p.tti) * 100))
 		var d := "Rush-hour delay rose %d pt%s" % [dd, "" if dd == 1 else "s"]
 		if h.pop > p.pop:
-			d += ", while the region gained %sM people" % JS.fixed_str(h.pop - p.pop, 2)
+			var gain := JS.fixed_str(h.pop - p.pop, 2)
+			if gain == "0.00":
+				d += ", while the population rose slightly"
+			else:
+				d += ", while the region gained %sM people" % gain
 			context = true
 		parts.append(d + ".")
 	if parts.is_empty():

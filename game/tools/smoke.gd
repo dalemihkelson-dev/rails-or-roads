@@ -309,6 +309,7 @@ func _run() -> void:
 		["commute 0.04", mk.call({"appr": 47.0, "avgT": 40.04}), "What changed: Approval fell 3 pts. Review Plan and network conditions; cause not isolated."],
 		["commute 0.06", mk.call({"appr": 47.0, "avgT": 40.06}), "What changed: Approval fell 3 pts, while commutes got 0.1 min longer."],
 		["delay, pop up", mk.call({"tti": 1.34, "pop": 10.15}), "What changed: Rush-hour delay rose 4 pts, while the region gained 0.15M people."],
+		["small population gain", mk.call({"tti": 1.34, "pop": 10.001}), "What changed: Rush-hour delay rose 4 pts, while the population rose slightly."],
 		["delay, pop flat", mk.call({"tti": 1.34}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
 		["delay, pop down", mk.call({"tti": 1.34, "pop": 9.9}), "What changed: Rush-hour delay rose 4 pts. Review Plan and network conditions; cause not isolated."],
 		["one point", mk.call({"appr": 49.0}), "What changed: Approval fell 1 pt. Review Plan and network conditions; cause not isolated."],
