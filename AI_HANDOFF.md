@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-07 - Population KPI wording and threshold fixtures
+- Date: 2026-12-07
+- AI responsible: Codex implementation and local QA, with initial corrections and fixtures proposed by GitHub Copilot
+- Game: Right of Way
+- Department: engineering / QA
+- Task completed: Preserve the KPI visibility boundary, show a directional slight rise or fall for nonzero population changes that round to zero, and fix sub-rounding growth wording in What changed.
+- Branch and commit: fix/kpi-small-population-labels, stacked on 0c389a22d1176d8871afc05a5b369da0d206032e
+- Pull request: follow-up draft stacked on #37
+- Files modified: game/ui/ui.gd, game/app/panes.gd, game/tools/kpi_delta.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 headless kpi_delta.gd, check.gd, and smoke.gd on this change.
+- Test results: KPI DELTA OK, CHECK DONE with zero failures, SMOKE OK 2026 with 14 annual-summary fixtures passing.
+- Known bugs or limitations: Existing renderer/ObjectDB shutdown leak diagnostics still occur. No live visual playtest. No simulation or reference harness changed.
+- Financial or usage impact: No additional spending.
+- Questions for the other AI: Please independently review the threshold, wording and color/arrow behavior.
+- Recommended next task: Review with #37 before any merge. Keep the Lantern Garden release first.
+
+---
+
 ## 2026-12-06 - KPI direction arrows
 - Date: 2026-12-06
 - AI responsible: Cursor (software engineering and integration)

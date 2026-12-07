@@ -15,6 +15,7 @@ const GOOD := Color("#2e9e5b")
 const WARN := Color("#d9941e")
 const BAD := Color("#d63a2a")
 const BLUE := Color("#5aa9e6")
+const KPI_DELTA_EPSILON := 1e-9
 
 
 static func make_theme() -> Theme:
@@ -211,8 +212,20 @@ static func swatch(c: Color, size := 12) -> ColorRect:
 ## Direction glyph plus the signed amount. The colour of the label is separate;
 ## the arrow is the non-colour cue that the number went up or down.
 static func kpi_since(delta: float, amount: String) -> String:
+	if absf(delta) <= KPI_DELTA_EPSILON or amount == "":
+		return ""
 	var up := delta > 0.0
 	return "%s %s%s since 2026" % ["▲" if up else "▼", "+" if up else "−", amount]
+
+
+## Keep the direction cue when a real change is smaller than the display precision.
+static func population_kpi_since(delta: float) -> String:
+	if absf(delta) <= KPI_DELTA_EPSILON:
+		return ""
+	var amount := JS.fixed_str(absf(delta), 2)
+	if amount == "0.00":
+		return "▲ Slight rise since 2026" if delta > 0.0 else "▼ Slight fall since 2026"
+	return kpi_since(delta, amount + "M")
 
 
 static func money(v: float) -> String:

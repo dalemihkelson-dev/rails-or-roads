@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Small population changes now say slight rise or fall in the stats row instead of displaying signed zero. The annual summary calls sub-rounding gains a slight rise.
 - The stats row now puts ▲ or ▼ in front of each change since 2026, so the direction is visible without relying on green or red. The numbers are unchanged.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.

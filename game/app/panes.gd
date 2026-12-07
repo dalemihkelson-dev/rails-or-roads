@@ -18,7 +18,7 @@ func _kpis() -> void:
 	var h: Dictionary = app.sim.st.hist[-1]
 	var h0: Dictionary = app.sim.st.hist[0]
 	var it = [
-		["Population", "%sM" % JS.fixed_str(h.pop, 2), h.pop - h0.pop, true, "%sM" % JS.fixed_str(absf(h.pop - h0.pop), 2)],
+		["Population", "%sM" % JS.fixed_str(h.pop, 2), h.pop - h0.pop, true, ""],
 		["Avg commute", "%s min" % JS.fixed_str(h.avgT, 1), h.avgT - h0.avgT, false, JS.fixed_str(absf(h.avgT - h0.avgT), 1)],
 		["Transit share", "%s%%" % JS.fixed_str(h.share * 100, 1), h.share - h0.share, true, "%s pts" % JS.fixed_str(absf(h.share - h0.share) * 100, 1)],
 		["Rush-hour delay", "+%d%%" % roundi((h.tti - 1) * 100), h.tti - h0.tti, false, "%d pts" % roundi(absf(h.tti - h0.tti) * 100)],
@@ -59,9 +59,10 @@ func _kpis() -> void:
 		v.add_child(UI.label(row[1], 21, UI.INK))
 		var d: float = row[2]
 		var dl = UI.label(" ", 12, UI.MUT)
-		if absf(d) > 1e-9 and row[4] != "":
+		var since := UI.population_kpi_since(d) if row[0] == "Population" else UI.kpi_since(d, row[4])
+		if since != "":
 			var good: bool = (d > 0) == row[3]
-			dl.text = UI.kpi_since(d, row[4])
+			dl.text = since
 			dl.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
 		elif row[0] == "Capital this year":
 			dl.text = row[4]
@@ -114,7 +115,12 @@ static func why_text(hist: Array) -> String:
 		var dd := maxi(1, roundi((h.tti - p.tti) * 100))
 		var d := "Rush-hour delay rose %d pt%s" % [dd, "" if dd == 1 else "s"]
 		if h.pop > p.pop:
-			d += ", while the region gained %sM people" % JS.fixed_str(h.pop - p.pop, 2)
+			var gain: float = h.pop - p.pop
+			var rounded_gain := JS.fixed_str(gain, 2)
+			if rounded_gain == "0.00":
+				d += ", while the population rose slightly"
+			else:
+				d += ", while the region gained %sM people" % rounded_gain
 			context = true
 		parts.append(d + ".")
 	if parts.is_empty():
