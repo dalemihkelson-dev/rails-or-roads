@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "compare.py")
@@ -48,6 +49,24 @@ class CompareHarnessTests(unittest.TestCase):
         result = self.run_compare({"hist": []}, {"hist": []})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("non-empty 'hist' array", result.stderr)
+
+
+class FreightReliabilityTests(unittest.TestCase):
+    def test_zero_investment_is_baseline(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "game" / "sim" / "freight_model.gd").read_text(encoding="utf-8")
+        self.assertIn("rail_target(base_target", source)
+        self.assertIn("if invest <= 0.0", source)
+        self.assertIn("return base_port", source)
+
+    def test_freight_lever_and_kpi_are_player_visible(self):
+        root = Path(__file__).resolve().parents[1]
+        panes = (root / "game" / "app" / "panes.gd").read_text(encoding="utf-8")
+        advisors = (root / "game" / "ui" / "advisors.gd").read_text(encoding="utf-8")
+        self.assertIn('"freight"', panes)
+        self.assertIn("Rail freight reliability investment", panes)
+        self.assertIn("Freight reliability", panes)
+        self.assertIn("Freight rail reliability", advisors)
 
 
 if __name__ == "__main__":

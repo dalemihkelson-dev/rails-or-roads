@@ -23,6 +23,23 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-07 - Freight rail reliability slice
+- Date: 2026-12-07
+- AI responsible: Copilot
+- Game: Right of Way
+- Department: engineering
+- Task completed: added a deterministic freight reliability model, Authority Plan investment lever, freight reliability KPI/report field, and advisor warnings. 0% investment preserves baseline freight behavior; higher investment improves rail/port reliability and industrial productivity gradually.
+- Branch and commit: feat/freight-reliability / pending
+- Pull request: pending
+- Files modified: game/sim/freight_model.gd, sim_v3.gd, sim_core.gd, sim.gd, app/panes.gd, app/dialogs.gd, ui/advisors.gd, tools/smoke.gd, harness/test_compare.py, CHANGELOG.md, AI_HANDOFF.md
+- Tests: pending compile, smoke, parity and focused model fixtures
+- Known bugs or limitations: first slice uses deterministic aggregate reliability, not route-level freight scheduling or 3D freight traffic.
+- Financial or usage impact: $0.
+- Questions for the other AI: DeepSeek/AI Studio should integrate through a documented model interface; no external/R&D model is imported by this slice.
+- Recommended next task: route-level freight scheduling and 3D cargo movements after independent KPI/model review.
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

@@ -16,6 +16,8 @@ func load_data(d: Dictionary) -> void:
 		push_warning("Save is from region '%s' but '%s' is loaded; loading it anyway." % [reg, Region.id])
 	_reset_tables()
 	st = d.st
+	if st.get("pol") and not st.pol.has("freight"):
+		st.pol.freight = 0.0
 	HOSP = d.get("hosp", HOSP)
 	for g in st.get("gen", []):
 		registerGen(g)

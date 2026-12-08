@@ -1,4 +1,5 @@
 extends "res://sim/sim_core.gd"
+const FreightModel := preload("res://sim/freight_model.gd")
 ## v3 layer: education, hospitals and paramedics, the power grid, water and
 ## sewer, broadband, parking, freight, big job sites, Island ferries and Billy
 ## Bishop, and upper-tier regions.
@@ -101,7 +102,7 @@ func v3Init() -> void:
 	V.outages = 0
 	V.outTot = 0
 	V.margin = .18
-	V.fr = {"rail": .30, "port": 12.0, "idx": 1.0, "ind0": st.secT[1] if st.get("secT") else 1.0}
+	V.fr = {"rail": .30, "port": 12.0, "idx": 1.0, "ind0": st.secT[1] if st.get("secT") else 1.0, "reliability": .70, "investYears": 0}
 	V.ems = []
 	for z in ZD:
 		V.ems.append(EMS0[z.id])
@@ -474,9 +475,18 @@ func v3Year(m: Dictionary) -> void:
 	# ---- freight and ports ----
 	var ind: float = st.secT[1] / V.fr.ind0 if st.get("secT") else 1.0
 	var railT: float = .30 + (.06 if V.pl.frInc else 0.0) + (.03 if pstatus("p_mil") == "open" else 0.0) + st.pol.toll * .05 + (.02 * tanh((y - 2026) / 20.0) if V.pl.frInc else 0.0)
+	var investment: float = float(st.pol.get("freight", 0.0))
+	if investment > 0:
+		V.fr.investYears = int(V.fr.get("investYears", 0)) + 1
+	else:
+		V.fr.investYears = 0
+	railT = FreightModel.rail_target(railT, investment, int(V.fr.investYears))
 	V.fr.rail += (railT - V.fr.rail) * .1
 	V.fr.port = 12 * pow(ind, .8) * (1 + .3 * (st.glob.us - 1)) * (1 + (.15 if V.pl.frInc else 0.0))
 	V.fr.idx = pow(ind, .5) * (1 - (V.fr.rail - .30) * 1.4) * (1 - (V.fr.port / 12.0 - 1) * .05)
+	V.fr.port = FreightModel.port_capacity(V.fr.port, ind, investment)
+	V.fr.reliability = FreightModel.reliability(V.fr.rail, V.fr.port, ind)
+	V.fr.idx = FreightModel.industrial_index(V.fr.idx, float(V.fr.reliability), investment)
 	# ---- big job sites ----
 	var g: Dictionary = st.glob
 	if V.jobs.stellantis == "idle" and y >= 2027 and r.n() < .12:
