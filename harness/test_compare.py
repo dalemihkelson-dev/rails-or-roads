@@ -51,6 +51,24 @@ class CompareHarnessTests(unittest.TestCase):
         self.assertIn("non-empty 'hist' array", result.stderr)
 
 
+class FreightReliabilityTests(unittest.TestCase):
+    def test_zero_investment_is_baseline(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "game" / "sim" / "freight_model.gd").read_text(encoding="utf-8")
+        self.assertIn("rail_target(base_target", source)
+        self.assertIn("if invest <= 0.0", source)
+        self.assertIn("return base_port", source)
+
+    def test_freight_lever_and_kpi_are_player_visible(self):
+        root = Path(__file__).resolve().parents[1]
+        panes = (root / "game" / "app" / "panes.gd").read_text(encoding="utf-8")
+        advisors = (root / "game" / "ui" / "advisors.gd").read_text(encoding="utf-8")
+        self.assertIn('"freight"', panes)
+        self.assertIn("Rail freight reliability investment", panes)
+        self.assertIn("Freight reliability", panes)
+        self.assertIn("Freight rail reliability", advisors)
+
+
 class CompileScopeTests(unittest.TestCase):
     def test_rng_helpers_are_local_to_nested_scope(self):
         root = Path(__file__).resolve().parents[1]

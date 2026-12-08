@@ -188,7 +188,7 @@ func v4Record() -> void: pass
 
 # ---------------------------------------------------------------- state
 func defaultPol() -> Dictionary:
-	return {"split": 50.0, "fare": 3.3, "fuel": 0.0, "toll": 0.0, "cordon": 0.0, "park": 0.0, "hst": 0.0, "reg": 0.0, "dc": 0.0, "lvc": 0.0, "borrow": 0.0, "bike": 5.0, "ev": 0.0, "go": 100.0, "integ": 0.0}
+	return {"split": 50.0, "fare": 3.3, "fuel": 0.0, "toll": 0.0, "cordon": 0.0, "park": 0.0, "hst": 0.0, "reg": 0.0, "dc": 0.0, "lvc": 0.0, "borrow": 0.0, "bike": 5.0, "ev": 0.0, "go": 100.0, "integ": 0.0, "freight": 0.0}
 
 
 func evShare(y: float) -> float:
@@ -1657,6 +1657,7 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 	hp /= t.pop
 	var crash: float = (dth * 10 + dth * 65 * .15) / (t.pop / 2.6) * 1e3
 	var freight: float = m.delay / st.base.delay * 3.2
+	var freight_reliability: float = float(st.get("v3", {}).get("fr", {}).get("reliability", 0.70))
 	var gdp: float = st.get("gdp", GDP0)
 	if gdp == 0: gdp = GDP0
 	var cityT = []
@@ -1674,7 +1675,7 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 	st.hist.append({"y": st.year, "gdp": gdp, "gdpPC": gdp / t.pop * 1000, "imm": imm * 1000, "pop": t.pop, "jobs": t.jobs, "avgT": popAvg(m.avgT), "share": popAvg(m.share), "tti": popAvg(st.tti), "co2": co2, "farm": st.farmland, "debt": st.debt, "appr": st.approval,
 		"rides": m.rides / st.base.rides * 720, "delayCost": m.delay / st.base.delay * 11 * (1 + (st.life.road if st.get("life") else 0.0)), "unmet": st.unmet, "crowd": st.crowd, "cityT": cityT, "own": fin.own, "free": fin.free, "act": popAvg(m.act), "ev": ev,
 		"hhCost": hh.avg.total, "hhCar": hh.avg.car + hh.avg.fuel + hh.avg.park, "hhTransit": hh.avg.transit, "hhTax": hh.avg.tax, "hhHours": hh.avg.hours, "cars": hh.avg.cars, "deaths": dth, "injuries": dth * 65, "crashHH": crash, "homePrice": hp,
-		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "tripRate": st.tripRate,
+		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "freightReliability": freight_reliability, "tripRate": st.tripRate,
 		"pearson": 46 * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
 		"wetland": st.farmland * .08 + (4.0 if st.proj.c_413.status == "open" else 0.0), "bikeKm": bikeKm, "leavers": st.get("leavers", 0.0), "reform": st.reform,
 		"road": st.life.road if st.get("life") else 0.0, "transit": st.life.transit if st.get("life") else 0.0})

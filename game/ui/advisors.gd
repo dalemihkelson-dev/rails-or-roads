@@ -1,4 +1,5 @@
 class_name Advisors
+const FreightModel := preload("res://sim/freight_model.gd")
 const JS := preload("res://sim/js.gd")
 ## Your advisors' yearly advice, and the region's milestones and rewards
 ## (in the spirit of classic city builders).
@@ -32,6 +33,12 @@ static func advise(sim) -> Array:
 		out.append(["roads", "Traffic delays are up to +%d%%. New lanes fill up within a few years; better alternatives last longer." % roundi(dly), 2])
 	else:
 		out.append(["roads", "Traffic is moving (+%d%% at rush hour)." % roundi(dly), 0])
+	if st.get("v3") and st.v3.get("fr"):
+		var reliability: float = float(st.v3.fr.get("reliability", 0.70))
+		if reliability < .62:
+			out.append(["money", "Freight rail reliability is low (%d%%). Industrial delivery suffers; raise the Freight rail investment in Plan." % roundi(reliability * 100), 2])
+		elif reliability >= .80:
+			out.append(["money", "Freight rail reliability is strong (%d%%). Ports and rail yards are supporting industrial growth." % roundi(reliability * 100), 0])
 	var rev: float = st.last.fin.get("rev", 1.0) if st.get("last") and st.last.get("fin") else 1.0
 	if st.get("aust", 0.0) > 0:
 		out.append(["money", "We are cutting service to pay the bills. Open the Plan tab: raise fares or taxes, or borrow a little, or riders will keep leaving.", 3])

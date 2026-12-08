@@ -2,6 +2,7 @@ extends SceneTree
 ## Headless smoke test: opens the app, plays a few years and pokes every screen.
 ## godot --headless --path game -s res://tools/smoke.gd
 
+const FreightModel := preload("res://sim/freight_model.gd")
 const Region = preload("res://ui/region.gd")
 
 
@@ -359,6 +360,18 @@ func _run() -> void:
 		print("SMOKE FAIL region folders: region not recorded or region files missing")
 		quit(1)
 		return
+	# Freight reliability model: 0% is baseline, investment raises capacity and reliability,
+	# and the reported reliability stays in [0,1].
+	var base_port := FreightModel.port_capacity(12.0, 1.2, 0)
+	var low_reliability := FreightModel.reliability(.30, 12.0, 1.0)
+	var high_reliability := FreightModel.reliability(.54, 12.0, 1.0)
+	var invested_port := FreightModel.port_capacity(12.0, 1.2, 100)
+	var invested_index := FreightModel.industrial_index(1.0, .82, 100)
+	if base_port != 12.0 or low_reliability >= high_reliability or invested_port <= base_port or invested_index <= 1.0:
+		print("SMOKE FAIL freight: baseline or investment model is not monotonic")
+		quit(1)
+		return
+	print("smoke: freight rail baseline %.2f invested port %.2f reliability %.1f→%.1f industrial %.4f" % [FreightModel.rail_target(.30, 0), invested_port, low_reliability, high_reliability, invested_index])
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

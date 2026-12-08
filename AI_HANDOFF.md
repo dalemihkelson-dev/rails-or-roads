@@ -23,21 +23,21 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
-## 2026-12-07 - Right of Way GDScript compile blocker fix
+## 2026-12-07 - Freight rail reliability slice
 - Date: 2026-12-07
 - AI responsible: Copilot
 - Game: Right of Way
 - Department: engineering
-- Task completed: resolved standalone Godot script dependency failures by making nested RNG helpers local and preloading JS, Region, UI, GameSim, map, and 3D dependencies in the scripts that need them. No simulation rule or save format changed.
-- Branch and commit: fix/gdscript-compile-blockers / pending
+- Task completed: added a deterministic freight reliability model, Authority Plan investment lever, freight reliability KPI/report field, and advisor warnings. 0% investment preserves baseline freight behavior; higher investment improves rail/port reliability and industrial productivity gradually.
+- Branch and commit: feat/freight-reliability / pending
 - Pull request: pending
-- Files modified: game/sim/js.gd, game/sim/sim_core.gd, game/sim/sim.gd, game/sim/sim_v3.gd, game/sim/sim_v4.gd, game/sim/sim_v7.gd, game/ui/ui.gd, game/ui/advisors.gd, game/ui/chart.gd, game/ui/tutorial.gd, game/map/city3d.gd, game/map/citizens.gd, game/map/world.gd, game/map/map_view.gd, game/map/street_life.gd, game/app/*.gd, game/tools/*.gd, harness/test_compare.py, CHANGELOG.md, AI_HANDOFF.md
-- Tests actually performed: portable Python unittest suite and portable Godot 4.7.2 check/smoke.
-- Test results: 6/6 Python checks passed. Godot check: 0 failures. Godot smoke: SMOKE OK 2026.
-- Known bugs or limitations: software-rendered smoke emitted headless RID/ObjectDB cleanup warnings after completion.
+- Files modified: game/sim/freight_model.gd, sim_v3.gd, sim_core.gd, sim.gd, app/panes.gd, app/dialogs.gd, ui/advisors.gd, tools/smoke.gd, harness/test_compare.py, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 check.gd, smoke.gd, Python unittest suite, and the Node/Python reference parity run.
+- Test results: check 0 failures; smoke reached SMOKE OK 2026 and printed freight fixture results; Python 8/8 passed; Node/Python 10-year reference run passed.
+- Known bugs or limitations: first slice uses deterministic aggregate reliability, not route-level freight scheduling or 3D freight traffic. The stacked branch includes PR #39's compile-fix commit because origin/main did not yet contain it.
 - Financial or usage impact: $0.
-- Questions for the other AI: independently review dependency changes and run parity/performance CI.
-- Recommended next task: run the full Node/Python parity suite and inspect for unintended script dependency cycles.
+- Questions for the other AI: DeepSeek/AI Studio should integrate through a documented model interface; no external/R&D model is imported by this slice.
+- Recommended next task: route-level freight scheduling and 3D cargo movements after independent KPI/model review.
 
 ---
 

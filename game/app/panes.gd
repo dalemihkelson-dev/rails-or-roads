@@ -34,6 +34,7 @@ func _kpis() -> void:
 		["Road deaths", "%d/yr" % roundi(h.deaths), h.deaths - h0.deaths, false, str(roundi(absf(h.deaths - h0.deaths)))],
 		["Authority debt", UI.money(h.debt), 0.0, true, ""],
 		["Approval", "%d%%" % roundi(h.appr), h.appr - h0.appr, true, str(roundi(absf(h.appr - h0.appr)))],
+		["Freight reliability", "%d%%" % roundi(float(h.get("freightReliability", 0.70)) * 100), float(h.get("freightReliability", 0.70)) - float(h0.get("freightReliability", 0.70)), true, "%d pts" % roundi(absf(float(h.get("freightReliability", 0.70)) - float(h0.get("freightReliability", 0.70))) * 100)],
 	]
 	var fin: Dictionary = app.sim.st.last.get("fin", {}) if app.sim.st.get("last") else {}
 	var building := 0
@@ -232,6 +233,9 @@ func _plan_pane(v: VBoxContainer) -> void:
 		bikeKm += z.bike
 	_slider(bk, "bike", "Share of transit capital for bike lanes & sidewalks", 0, 30, 1, func(x): return "%d%%" % roundi(x), "Region now has %d km of bike lanes." % roundi(bikeKm))
 	v.add_child(UI.card(bk))
+	var freight = UI.section("Freight rail")
+	_slider(freight, "freight", "Rail freight reliability investment", 0, 100, 1, func(x): return "%d%%" % roundi(x), "Invest in sidings, intermodal capacity and yard reliability. 0% preserves baseline operations; higher investment improves industrial productivity over several years.")
+	v.add_child(UI.card(freight))
 	var fs = UI.section("Fares & service")
 	_slider(fs, "fare", "Base fare", 0, 6, .1, func(x): return "$" + JS.fixed_str(x, 2), "Lower fares win riders and votes but cost fare revenue. $0 = free transit.")
 	_slider(fs, "go", "GO train frequency", 60, 160, 5, func(x): return "%d%%" % roundi(x), "Of 2026 GO service. Each 10% costs about $0.1B a year to run.")
