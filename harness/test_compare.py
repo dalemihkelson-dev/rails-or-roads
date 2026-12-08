@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "compare.py")
@@ -48,6 +49,21 @@ class CompareHarnessTests(unittest.TestCase):
         result = self.run_compare({"hist": []}, {"hist": []})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("non-empty 'hist' array", result.stderr)
+
+
+class WelcomeControlsTests(unittest.TestCase):
+    def test_welcome_hint_matches_all_eight_metric_keys(self):
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "game" / "main.gd").read_text(encoding="utf-8")
+        dialogs_source = (root / "game" / "app" / "dialogs.gd").read_text(encoding="utf-8")
+
+        metrics_line = next(
+            line for line in main_source.splitlines()
+            if "const METRICS :=" in line
+        )
+        metric_count = metrics_line.count('["')
+        self.assertEqual(metric_count, 8)
+        self.assertIn("keys 1–8 change what the map shows", dialogs_source)
 
 
 if __name__ == "__main__":

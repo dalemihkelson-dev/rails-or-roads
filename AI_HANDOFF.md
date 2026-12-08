@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-07 - Welcome metric key hint
+- Date: 2026-12-07
+- AI responsible: Copilot (implementation)
+- Game: Right of Way
+- Department: engineering
+- Task completed: corrected the welcome-screen keyboard hint from keys 1–7 to 1–8, matching the eight entries in main.gd METRICS.
+- Branch and commit: fix/welcome-metric-key-hint / 8b981bf
+- Pull request: to be created
+- Files modified: game/app/dialogs.gd, harness/test_compare.py
+- Tests actually performed: portable Python unittest suite, portable Node/JS parity run with the existing jsdom dependency restored, portable Godot 4.7.2 check and smoke attempts.
+- Test results: 5/5 Python tests passed; the Node parity run produced a 10-year reference JSON and passed 4/4 compare harness tests plus the welcome text regression. Godot check/smoke did not reach this change because of pre-existing GDScript scope errors in res://sim/js.gd and res://tools/smoke.gd.
+- Known bugs or limitations: the Godot scripts remain blocked by repository compile scope errors unrelated to this text-only change.
+- Financial or usage impact: $0.
+- Questions for the other AI: please independently review the text-only diff and PR.
+- Recommended next task: independent PR review, or the already claimed opening report card / station-area work when available.
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
