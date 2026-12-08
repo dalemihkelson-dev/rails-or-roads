@@ -1,4 +1,9 @@
 extends Node2D
+const Harbour := preload("res://map/harbour.gd")
+const UI := preload("res://ui/ui.gd")
+const JS := preload("res://sim/js.gd")
+const Region := preload("res://ui/region.gd")
+const GameSim := preload("res://sim/sim.gd")
 ## The map: real OpenStreetMap roads, buildings, parks and water around the
 ## Golden Horseshoe, plus the simulation's zones, highways, transit lines and
 ## moving vehicles. Coordinates are the browser game's map units.

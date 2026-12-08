@@ -191,14 +191,30 @@ class Rng:
 	var a: int
 
 	func _init(seed_u32: int) -> void:
-		a = JS.i32(seed_u32)
+		a = i32(seed_u32)
+
+	static func u32(x: int) -> int:
+		return x & 0xFFFFFFFF
+
+	static func i32(x: int) -> int:
+		x &= 0xFFFFFFFF
+		return x - 0x100000000 if x >= 0x80000000 else x
+
+	static func imul(a: int, b: int) -> int:
+		a &= 0xFFFFFFFF
+		b &= 0xFFFFFFFF
+		var ah = (a >> 16) & 0xFFFF
+		var al = a & 0xFFFF
+		var bh = (b >> 16) & 0xFFFF
+		var bl = b & 0xFFFF
+		return i32(al * bl + (((ah * bl + al * bh) & 0xFFFF) << 16))
 
 	## Next number in [0, 1), identical to the browser game's mulberry32.
 	func n() -> float:
-		a = JS.i32(a + 0x6D2B79F5)
-		var t = JS.imul(a ^ (JS.u32(a) >> 15), 1 | a)
-		t = JS.i32(JS.i32(t + JS.imul(t ^ (JS.u32(t) >> 7), 61 | t)) ^ t)
-		return float(JS.u32(t ^ (JS.u32(t) >> 14))) / 4294967296.0
+		a = i32(a + 0x6D2B79F5)
+		var t = imul(a ^ (u32(a) >> 15), 1 | a)
+		t = i32(i32(t + imul(t ^ (u32(t) >> 7), 61 | t)) ^ t)
+		return float(u32(t ^ (u32(t) >> 14))) / 4294967296.0
 
 
 ## JavaScript truthiness (null, false, 0, NaN and "" are false).

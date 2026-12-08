@@ -1,4 +1,5 @@
 extends RefCounted
+const UI := preload("res://ui/ui.gd")
 ## Preferences file and the settings dialog.
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 

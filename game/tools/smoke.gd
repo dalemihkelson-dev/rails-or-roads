@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path game -s res://tools/smoke.gd
 
 const FreightModel := preload("res://sim/freight_model.gd")
+const Region = preload("res://ui/region.gd")
 
 
 func _wait(n: int) -> void:
