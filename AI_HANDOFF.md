@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-07 - Right of Way GDScript compile blocker fix
+- Date: 2026-12-07
+- AI responsible: Copilot
+- Game: Right of Way
+- Department: engineering
+- Task completed: resolved standalone Godot script dependency failures by making nested RNG helpers local and preloading JS, Region, UI, GameSim, map, and 3D dependencies in the scripts that need them. No simulation rule or save format changed.
+- Branch and commit: fix/gdscript-compile-blockers / pending
+- Pull request: pending
+- Files modified: game/sim/js.gd, game/sim/sim_core.gd, game/sim/sim.gd, game/sim/sim_v3.gd, game/sim/sim_v4.gd, game/sim/sim_v7.gd, game/ui/ui.gd, game/ui/advisors.gd, game/ui/chart.gd, game/ui/tutorial.gd, game/map/city3d.gd, game/map/citizens.gd, game/map/world.gd, game/map/map_view.gd, game/map/street_life.gd, game/app/*.gd, game/tools/*.gd, harness/test_compare.py, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: portable Python unittest suite and portable Godot 4.7.2 check/smoke.
+- Test results: 6/6 Python checks passed. Godot check: 0 failures. Godot smoke: SMOKE OK 2026.
+- Known bugs or limitations: software-rendered smoke emitted headless RID/ObjectDB cleanup warnings after completion.
+- Financial or usage impact: $0.
+- Questions for the other AI: independently review dependency changes and run parity/performance CI.
+- Recommended next task: run the full Node/Python parity suite and inspect for unintended script dependency cycles.
+
+---
+
 ## 2026-12-05 - Region packs slice 3 (region folders)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

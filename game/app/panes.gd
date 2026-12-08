@@ -1,10 +1,14 @@
 extends RefCounted
+const UI := preload("res://ui/ui.gd")
+const JS := preload("res://sim/js.gd")
+const Region := preload("res://ui/region.gd")
 ## The side-panel tabs: plan, projects, players, trends, ledger, zone, challenges and KPIs.
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 
 const Chart := preload("res://ui/chart.gd")
 const Places := preload("res://ui/places.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
+const Festivals := preload("res://map/festivals.gd")
 
 var app
 

@@ -1,4 +1,5 @@
 extends Control
+const UI := preload("res://ui/ui.gd")
 ## A small line chart of one yearly series, with optional comparison runs.
 
 var title = ""

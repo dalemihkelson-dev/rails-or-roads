@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Right of Way standalone GDScript tools now resolve simulation, UI, region, and map dependencies explicitly, fixing `check.gd` and `smoke.gd` compilation with Godot 4.7.2.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.
 - The line under the stats is now "What changed": it reports what moved since last year (approval, rush-hour delay, commute, population) instead of guessing a cause, and says when the cause is not isolated.

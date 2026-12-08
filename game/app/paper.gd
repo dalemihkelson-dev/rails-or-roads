@@ -1,4 +1,7 @@
 extends RefCounted
+const UI := preload("res://ui/ui.gd")
+const JS := preload("res://sim/js.gd")
+const Region := preload("res://ui/region.gd")
 ## The city newspaper, street news and ambient chatter.
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 
