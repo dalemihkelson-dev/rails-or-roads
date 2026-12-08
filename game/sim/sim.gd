@@ -18,6 +18,26 @@ func load_data(d: Dictionary) -> void:
 	st = d.st
 	if st.get("pol") and not st.pol.has("freight"):
 		st.pol.freight = 0.0
+	if st.get("v3") and st.v3.get("fr"):
+		if not st.v3.fr.has("corridor"):
+			st.v3.fr.corridor = {
+				"production": 18.0,
+				"demand": 16.0,
+				"source_inventory": 2.0,
+				"destination_inventory": 1.0,
+				"loaded": 0.0,
+				"in_transit": 0.0,
+				"unloaded": 0.0,
+				"delivered": 0.0,
+				"capacity": 14.0,
+				"congestion": 0.0,
+				"revenue": 0.0,
+				"opex": 0.0,
+				"profit": 0.0,
+				"industrial_growth": 0.0,
+				"trains": 2,
+				"year_delivered": []
+			}
 	HOSP = d.get("hosp", HOSP)
 	for g in st.get("gen", []):
 		registerGen(g)

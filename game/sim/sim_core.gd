@@ -6,6 +6,7 @@ extends RefCounted
 ## wrapped these functions.
 
 const R := preload("res://sim/js.gd")
+const FreightModel := preload("res://sim/freight_model.gd")
 const JS := preload("res://sim/js.gd")
 const Region := preload("res://ui/region.gd")
 
@@ -648,6 +649,8 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	Rv.fares = 2.45 * (m.fareFlow / b.fareFlow) + life.eventRiders * pol.fare * 1e-9 * 0.7
 	Rv.prov = 2.9 * sqrt(g) * eI
 	Rv.fed = .4 * sqrt(g) * eI
+	var freight_corridor: Dictionary = st.get("v3", {}).get("fr", {}).get("corridor", {})
+	Rv.freight = float(freight_corridor.get("revenue", 0.0))
 	tools.fuel = 0.0 if bans.get("fuel") else pol.fuel * .075 * (m.vkt / b.vkt) * (1 - ev) / (1 - ev0) * rec
 	tools.toll = 0.0 if bans.get("toll") else pol.toll * 22 * (m.interVKT / b.interVKT)
 	tools.cordon = 0.0 if bans.get("cordon") else pol.cordon * .075 * (m.carTEY / b.carTEY)
@@ -665,6 +668,12 @@ func finance(m: Dictionary, net: Dictionary, life: Dictionary, preview := false)
 	var aus: float = st.get("aust", 0.0)
 	X.bus = busBase * wage * (1 - aus)
 	X.rail = (1.9 + newOpex() + 1.0 * (pol.go - 100) / 100.0) * wage * (1 - aus * .5)
+	var freight_investment: float = float(pol.get("freight", 0.0))
+	var freight_years: int = int(st.get("v3", {}).get("fr", {}).get("investYears", 0))
+	var freight_opex: float = float(freight_corridor.get("opex", 0.0))
+	var freight_cost: Dictionary = FreightModel.annual_cost(freight_investment, freight_years, freight_opex)
+	X.freightConstruction = float(freight_cost.construction)
+	X.freightOperating = float(freight_cost.operating)
 	var assetT: float = b.assetT
 	for p in PJ:
 		if p.side == "t" and p.get("status") != "open" and st.proj[p.id].status == "open" and p.by != "fed":
@@ -1658,6 +1667,7 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 	var crash: float = (dth * 10 + dth * 65 * .15) / (t.pop / 2.6) * 1e3
 	var freight: float = m.delay / st.base.delay * 3.2
 	var freight_reliability: float = float(st.get("v3", {}).get("fr", {}).get("reliability", 0.70))
+	var freight_corridor: Dictionary = st.get("v3", {}).get("fr", {}).get("corridor", {})
 	var gdp: float = st.get("gdp", GDP0)
 	if gdp == 0: gdp = GDP0
 	var cityT = []
@@ -1675,7 +1685,13 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 	st.hist.append({"y": st.year, "gdp": gdp, "gdpPC": gdp / t.pop * 1000, "imm": imm * 1000, "pop": t.pop, "jobs": t.jobs, "avgT": popAvg(m.avgT), "share": popAvg(m.share), "tti": popAvg(st.tti), "co2": co2, "farm": st.farmland, "debt": st.debt, "appr": st.approval,
 		"rides": m.rides / st.base.rides * 720, "delayCost": m.delay / st.base.delay * 11 * (1 + (st.life.road if st.get("life") else 0.0)), "unmet": st.unmet, "crowd": st.crowd, "cityT": cityT, "own": fin.own, "free": fin.free, "act": popAvg(m.act), "ev": ev,
 		"hhCost": hh.avg.total, "hhCar": hh.avg.car + hh.avg.fuel + hh.avg.park, "hhTransit": hh.avg.transit, "hhTax": hh.avg.tax, "hhHours": hh.avg.hours, "cars": hh.avg.cars, "deaths": dth, "injuries": dth * 65, "crashHH": crash, "homePrice": hp,
-		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "freightReliability": freight_reliability, "tripRate": st.tripRate,
+		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "freightReliability": freight_reliability,
+		"cargoDelivered": float(freight_corridor.get("delivered", 0.0)), "cargoDemand": float(freight_corridor.get("demand", 0.0)),
+		"cargoSource": float(freight_corridor.get("source_inventory", 0.0)), "cargoDestination": float(freight_corridor.get("destination_inventory", 0.0)),
+		"cargoCapacity": float(freight_corridor.get("capacity", 0.0)), "cargoCongestion": float(freight_corridor.get("congestion", 0.0)),
+		"cargoRevenue": float(freight_corridor.get("revenue", 0.0)), "cargoOpex": float(freight_corridor.get("opex", 0.0)),
+		"cargoProfit": float(freight_corridor.get("profit", 0.0)), "cargoIndustrialGrowth": float(freight_corridor.get("industrial_growth", 0.0)),
+		"cargoTrains": int(freight_corridor.get("trains", 0)), "tripRate": st.tripRate,
 		"pearson": 46 * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
 		"wetland": st.farmland * .08 + (4.0 if st.proj.c_413.status == "open" else 0.0), "bikeKm": bikeKm, "leavers": st.get("leavers", 0.0), "reform": st.reform,
 		"road": st.life.road if st.get("life") else 0.0, "transit": st.life.transit if st.get("life") else 0.0})

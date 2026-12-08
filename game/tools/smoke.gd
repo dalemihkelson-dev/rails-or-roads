@@ -371,7 +371,24 @@ func _run() -> void:
 		print("SMOKE FAIL freight: baseline or investment model is not monotonic")
 		quit(1)
 		return
-	print("smoke: freight rail baseline %.2f invested port %.2f reliability %.1f→%.1f industrial %.4f" % [FreightModel.rail_target(.30, 0), invested_port, low_reliability, high_reliability, invested_index])
+	var corridor := FreightModel.corridor_initial()
+	var corridor_out := FreightModel.corridor_step(corridor, 1.0, 100, .82)
+	var before_total := float(corridor.source_inventory) + float(corridor.destination_inventory)
+	var after_total := float(corridor_out.source_inventory) + float(corridor_out.destination_inventory) + float(corridor_out.delivered)
+	if absf(after_total - (before_total + float(corridor_out.production))) > .0001:
+		print("SMOKE FAIL freight: cargo conservation violated")
+		quit(1)
+		return
+	if corridor_out.capacity <= 14.0 or corridor_out.congestion != 0.0 or corridor_out.revenue <= 0.0 or corridor_out.opex <= 0.0:
+		print("SMOKE FAIL freight: corridor capacity, congestion or economics invalid")
+		quit(1)
+		return
+	var cost := FreightModel.annual_cost(100, 1, float(corridor_out.opex))
+	if cost.construction <= 0.0 or cost.operating <= 0.0 or cost.annual <= 0.0:
+		print("SMOKE FAIL freight: construction or operating cost missing")
+		quit(1)
+		return
+	print("smoke: freight rail baseline %.2f invested port %.2f reliability %.1f→%.1f industrial %.4f corridor %.1f kt/%.1f kt profit $%.3fB" % [FreightModel.rail_target(.30, 0), invested_port, low_reliability, high_reliability, invested_index, corridor_out.delivered, corridor_out.demand, corridor_out.profit])
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)

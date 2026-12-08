@@ -236,7 +236,7 @@ func _save_run() -> void:
 	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
 	var kind = "Transit-heavy" if avg >= 65 else ("Roads-heavy" if avg <= 35 else "Mixed")
 	var label = "%s (%d%% transit) · seed %d · %d–%d" % [kind, roundi(avg), st.seed, st.hist[0].y, st.year]
-	var keep = ["y", "gdp", "gdpPC", "pop", "avgT", "share", "tti", "co2", "farm", "debt", "appr", "rides", "delayCost", "act", "ev", "hhCost", "homePrice", "deaths", "carFreeT", "freightCost", "freightReliability", "bikeKm", "hhCar", "hhTransit", "hhTax", "hhHours", "cars", "carFreeCost", "lowCarCost", "crashHH", "unmet", "leavers", "wetland", "pearson", "polDeaths", "actLives", "displaced", "imm"]
+	var keep = ["y", "gdp", "gdpPC", "pop", "avgT", "share", "tti", "co2", "farm", "debt", "appr", "rides", "delayCost", "act", "ev", "hhCost", "homePrice", "deaths", "carFreeT", "freightCost", "freightReliability", "cargoDelivered", "cargoDemand", "cargoCapacity", "cargoCongestion", "cargoRevenue", "cargoOpex", "cargoProfit", "bikeKm", "hhCar", "hhTransit", "hhTax", "hhHours", "cars", "carFreeCost", "lowCarCost", "crashHH", "unmet", "leavers", "wetland", "pearson", "polDeaths", "actLives", "displaced", "imm"]
 	var hist = []
 	for h in st.hist:
 		var o = {}
@@ -259,7 +259,7 @@ const OUTCOME := [
 	["Health"], ["Early deaths from traffic air pollution", "polDeaths", -1, "peryr"], ["Lives saved by more walking and cycling", "actLives", 1, "peryr"], ["People priced out near new stations", "displaced", -1, "kppl"],
 	["Region"], ["Population", "pop", 1, "mppl"], ["Road deaths per year", "deaths", -1, "int"], ["Crash cost per household", "crashHH", -1, "usd"], ["Transport CO₂", "co2", -1, "mt"],
 	["Farmland paved", "farm", -1, "km2"], ["Wetlands lost", "wetland", -1, "km2"], ["Pearson passengers", "pearson", 1, "pax"], ["Congestion cost (people)", "delayCost", -1, "bn"],
-	["Freight delay cost", "freightCost", -1, "bn"], ["Freight rail reliability", "freightReliability", 1, "pct"], ["Authority debt", "debt", -1, "bn"], ["People who moved away", "leavers", -1, "kppl"]]
+	["Freight delay cost", "freightCost", -1, "bn"], ["Freight rail reliability", "freightReliability", 1, "pct1"], ["Freight delivered", "cargoDelivered", 1, "kt"], ["Freight capacity", "cargoCapacity", 1, "kt"], ["Freight congestion", "cargoCongestion", -1, "pct1"], ["Freight revenue", "cargoRevenue", 1, "bn"], ["Freight operating cost", "cargoOpex", -1, "bn"], ["Freight corridor profit", "cargoProfit", 1, "bn"], ["Authority debt", "debt", -1, "bn"], ["People who moved away", "leavers", -1, "kppl"]]
 
 
 func _fmt(kind: String, v: float) -> String:
@@ -279,6 +279,7 @@ func _fmt(kind: String, v: float) -> String:
 		"km2": return "%d km²" % roundi(v)
 		"pax": return "%dM/yr" % roundi(v)
 		"bn": return "$%sB" % JS.fixed_str(v, 1)
+		"kt": return "%s kt/yr" % JS.fixed_str(v, 1)
 	return str(v)
 
 
