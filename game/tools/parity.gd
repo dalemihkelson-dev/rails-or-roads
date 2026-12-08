@@ -1,4 +1,5 @@
 extends SceneTree
+const GameSim := preload("res://sim/sim.gd")
 ## Headless reference run, for comparing with the browser game.
 ## godot --headless --path game -s res://tools/parity.gd -- <seed> <years> <out.json>
 

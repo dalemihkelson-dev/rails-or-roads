@@ -1,4 +1,5 @@
 extends RefCounted
+const UI := preload("res://ui/ui.gd")
 ## Autosave, rollback copies and named save slots (save/load dialogs).
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 

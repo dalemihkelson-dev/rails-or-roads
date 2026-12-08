@@ -1,4 +1,6 @@
 extends RefCounted
+const UI := preload("res://ui/ui.gd")
+const JS := preload("res://sim/js.gd")
 ## The line-drawing tool: draft line, map clicks and the draw panel.
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 

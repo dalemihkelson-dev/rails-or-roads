@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "compare.py")
@@ -48,6 +49,23 @@ class CompareHarnessTests(unittest.TestCase):
         result = self.run_compare({"hist": []}, {"hist": []})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("non-empty 'hist' array", result.stderr)
+
+
+class CompileScopeTests(unittest.TestCase):
+    def test_rng_helpers_are_local_to_nested_scope(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "game" / "sim" / "js.gd").read_text(encoding="utf-8")
+        rng = source[source.index("class Rng:"):source.index("## JavaScript truthiness")]
+        self.assertIn("static func u32", rng)
+        self.assertIn("static func i32", rng)
+        self.assertIn("static func imul", rng)
+        self.assertNotIn("JS.i32", rng)
+        self.assertNotIn("JS.imul", rng)
+
+    def test_smoke_preloads_region_instead_of_relying_on_global_scope(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "game" / "tools" / "smoke.gd").read_text(encoding="utf-8")
+        self.assertIn('const Region = preload("res://ui/region.gd")', source)
 
 
 if __name__ == "__main__":
