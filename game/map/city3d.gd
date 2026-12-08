@@ -67,6 +67,7 @@ var follow_p = -1            # citizen being followed, or -1
 var daynight = true
 var night = 0.0
 var quality = 2              # 0 low, 1 medium, 2 high
+var freight_label: Label3D
 
 # vehicles
 var car_mm: MultiMesh
@@ -804,6 +805,10 @@ func refresh() -> void:
 	_mesh(ghost, ghost_mat, false, transit_root)
 	_mesh(props, _mat(), true, transit_root)
 	_set_trains(new_trains)
+	if freight_label == null or not is_instance_valid(freight_label):
+		freight_label = _sign_label("", Color(1.0, .82, .35))
+		freight_label.font_size = 22
+		transit_root.add_child(freight_label)
 	follow = -1
 	if followed_name != "":
 		for k in trains.size():
@@ -964,6 +969,21 @@ func _update_trains() -> void:
 			var dir: Vector3 = r[1]
 			var b = Basis.looking_at(dir, Vector3.UP) if dir.length() > .1 else Basis()
 			train_mm.set_instance_transform(int(t.first) + j, Transform3D(b, r[0]))
+
+
+func _update_freight_label() -> void:
+	if freight_label == null:
+		return
+	var corridor: Dictionary = sim.st.get("v3", {}).get("fr", {}).get("corridor", {})
+	if corridor.is_empty():
+		freight_label.visible = false
+		return
+	freight_label.visible = true
+	var phase: int = int(fposmod(ct, 12.0) / 4.0)
+	var action: String = ["LOADING", "IN TRANSIT", "UNLOADING"][phase]
+	freight_label.text = "🚚 %s · %s kt loaded · %s kt delivered" % [action, JS.fixed_str(float(corridor.get("loaded", 0.0)), 1), JS.fixed_str(float(corridor.get("delivered", 0.0)), 1)]
+	var p = World.P(-79.65, 43.59)
+	freight_label.position = V(Vector2(p.x, p.y), 1.4)
 
 
 # ---------------------------------------------------------------- traffic
@@ -1293,6 +1313,7 @@ func _process(delta: float) -> void:
 		tod0 = fposmod(tod - ct * 24.0 / DAY_SECONDS, 24.0)
 	_apply_daylight()
 	_update_trains()
+	_update_freight_label()
 	_update_plane()
 	citizens.update(delta, target, dist)
 	_rider_t -= delta

@@ -68,6 +68,22 @@ class FreightReliabilityTests(unittest.TestCase):
         self.assertIn("Freight reliability", panes)
         self.assertIn("Freight rail reliability", advisors)
 
+    def test_cargo_model_and_report_conservation_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        model = (root / "game" / "sim" / "freight_model.gd").read_text(encoding="utf-8")
+        smoke = (root / "game" / "tools" / "smoke.gd").read_text(encoding="utf-8")
+        dialogs = (root / "game" / "app" / "dialogs.gd").read_text(encoding="utf-8")
+        city3d = (root / "game" / "map" / "city3d.gd").read_text(encoding="utf-8")
+        self.assertIn("source_inventory", model)
+        self.assertIn("destination_inventory", model)
+        self.assertIn("annual_cost", model)
+        self.assertIn("congestion", model)
+        self.assertIn("cargo conservation violated", smoke)
+        self.assertIn('"pct1"', dialogs)
+        self.assertIn("LOADING", city3d)
+        self.assertIn("IN TRANSIT", city3d)
+        self.assertIn("UNLOADING", city3d)
+
 
 class CompileScopeTests(unittest.TestCase):
     def test_rng_helpers_are_local_to_nested_scope(self):

@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-07 - Physical freight corridor Phase 2
+- Date: 2026-12-07
+- AI responsible: Copilot
+- Game: Right of Way
+- Department: engineering
+- Task completed: extended the freight system into a deterministic production-to-consumption corridor with persistent producer/consumer inventories, loading, in-transit and unloading states, capacity-dependent congestion, construction/operating costs, freight revenue, industrial-growth effects and a 3D loading/transit/unloading label. Corrected PR #40 defects: investment is budgeted, reliability uses actual flow/utilization, and final-report freight reliability uses pct1.
+- Branch and commit: feat/freight-corridor / pending
+- Pull request: pending
+- Files modified: freight_model.gd, sim.gd, sim_core.gd, sim_v3.gd, app/panes.gd, app/dialogs.gd, map/city3d.gd, tools/smoke.gd, harness/test_compare.py, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Python unittest, portable Godot check.gd and smoke.gd, browser/reference parity.
+- Test results: portable Godot check.gd 0 failures; smoke.gd SMOKE OK 2026 with freight conservation/cost/congestion fixtures; Python 9/9; Node/Python browser-reference parity passed.
+- Known bugs or limitations: aggregate corridor inventory and display are implemented, not route-capacity scheduling or 3D cargo wagons.
+- Financial or usage impact: $0.
+- Questions for the other AI: DeepSeek/AI Studio can consume this native deterministic contract; no external runtime was added.
+- Recommended next task: independent review and route-level train scheduling.
+
+---
+
 ## 2026-12-07 - Freight rail reliability slice
 - Date: 2026-12-07
 - AI responsible: Copilot

@@ -1,5 +1,4 @@
 extends "res://sim/sim_core.gd"
-const FreightModel := preload("res://sim/freight_model.gd")
 ## v3 layer: education, hospitals and paramedics, the power grid, water and
 ## sewer, broadband, parking, freight, big job sites, Island ferries and Billy
 ## Bishop, and upper-tier regions.
@@ -102,7 +101,7 @@ func v3Init() -> void:
 	V.outages = 0
 	V.outTot = 0
 	V.margin = .18
-	V.fr = {"rail": .30, "port": 12.0, "idx": 1.0, "ind0": st.secT[1] if st.get("secT") else 1.0, "reliability": .70, "investYears": 0}
+	V.fr = {"rail": .30, "port": 12.0, "idx": 1.0, "ind0": st.secT[1] if st.get("secT") else 1.0, "reliability": .70, "investYears": 0, "corridor": FreightModel.corridor_initial()}
 	V.ems = []
 	for z in ZD:
 		V.ems.append(EMS0[z.id])
@@ -485,8 +484,15 @@ func v3Year(m: Dictionary) -> void:
 	V.fr.port = 12 * pow(ind, .8) * (1 + .3 * (st.glob.us - 1)) * (1 + (.15 if V.pl.frInc else 0.0))
 	V.fr.idx = pow(ind, .5) * (1 - (V.fr.rail - .30) * 1.4) * (1 - (V.fr.port / 12.0 - 1) * .05)
 	V.fr.port = FreightModel.port_capacity(V.fr.port, ind, investment)
-	V.fr.reliability = FreightModel.reliability(V.fr.rail, V.fr.port, ind)
+	var corridor_state: Dictionary = FreightModel.corridor_initial()
+	if V.fr.get("corridor") is Dictionary:
+		corridor_state = V.fr.corridor
+	var preliminary_reliability: float = FreightModel.reliability(V.fr.rail, V.fr.port, ind, 0.0)
+	corridor_state = FreightModel.corridor_step(corridor_state, ind, investment, preliminary_reliability)
+	V.fr.corridor = corridor_state
+	V.fr.reliability = FreightModel.reliability(V.fr.rail, V.fr.port, ind, float(corridor_state.loaded))
 	V.fr.idx = FreightModel.industrial_index(V.fr.idx, float(V.fr.reliability), investment)
+	V.fr.idx *= (1.0 + float(corridor_state.industrial_growth) * .10)
 	# ---- big job sites ----
 	var g: Dictionary = st.glob
 	if V.jobs.stellantis == "idle" and y >= 2027 and r.n() < .12:
@@ -596,6 +602,17 @@ func v3Record() -> void:
 		stu += c.k
 	h.students = stu
 	h.trucks = V.fr.idx
+	h.cargoDelivered = V.fr.corridor.delivered
+	h.cargoDemand = V.fr.corridor.demand
+	h.cargoSource = V.fr.corridor.source_inventory
+	h.cargoDestination = V.fr.corridor.destination_inventory
+	h.cargoCapacity = V.fr.corridor.capacity
+	h.cargoCongestion = V.fr.corridor.congestion
+	h.cargoRevenue = V.fr.corridor.revenue
+	h.cargoOpex = V.fr.corridor.opex
+	h.cargoProfit = V.fr.corridor.profit
+	h.cargoIndustrialGrowth = V.fr.corridor.industrial_growth
+	h.cargoTrains = V.fr.corridor.trains
 	h.ferry = V.ferry.lineDays
 	var wsLow = 0
 	for i in N:

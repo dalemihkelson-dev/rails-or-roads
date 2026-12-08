@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Physical industrial freight corridor: producers and factories exchange commodities through persistent inventories, trains load, carry and unload cargo, congestion responds to capacity, and successful deliveries improve industrial production. The Plan shows inventories, demand, capacity, congestion, revenue and profit; the 3D view shows loading, transit and unloading states.
 - Freight rail reliability investment: the Plan now includes a rail reliability lever, the HUD tracks freight reliability, and advisors warn when industrial delivery is weak. Investment ramps in over three years and has no effect at 0%.
 - Right of Way standalone GDScript tools now resolve simulation, UI, region, and map dependencies explicitly, fixing `check.gd` and `smoke.gd` compilation with Godot 4.7.2.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
