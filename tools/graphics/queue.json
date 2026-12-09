@@ -1,6 +1,3 @@
 [
-  {"id": "brick-station", "model": "station", "paint": [0.48, 0.19, 0.10]},
-  {"id": "steel-rail-bridge", "model": "bridge", "paint": [0.12, 0.25, 0.22]},
-  {"id": "commuter-car", "model": "train", "paint": [0.75, 0.81, 0.74]},
-  {"id": "trackside-pines", "model": "pines", "paint": [0.08, 0.31, 0.19]}
+  {"id": "cream-station", "model": "station", "paint": [0.65, 0.53, 0.36]}
 ]
