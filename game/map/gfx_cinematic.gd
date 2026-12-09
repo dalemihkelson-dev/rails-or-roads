@@ -25,8 +25,14 @@ float lin_z(ivec2 px) {
 	px = clamp(px, ivec2(0), ivec2(p.a.xy) - 1);
 	vec2 uv = (vec2(px) + 0.5) / p.a.xy;
 	float d = texelFetch(depth_tex, px, 0).r;
+	// reverse-Z: 0 is the far plane / sky. Treat it (and any degenerate w) as "very far" so no
+	// NaN or Inf reaches the outline or the colour.
+	const float FAR = 1e6;
+	if (d <= 0.0) return FAR;
 	vec4 v = p.inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
-	return abs(v.z / v.w);
+	if (abs(v.w) < 1e-6) return FAR;
+	float z = abs(v.z / v.w);
+	return (isnan(z) || isinf(z)) ? FAR : min(z, FAR);
 }
 
 void main() {
@@ -39,6 +45,7 @@ void main() {
 	float zu = lin_z(px + ivec2(0, -1)), zd = lin_z(px + ivec2(0, 1));
 	float e = (abs(zl + zr - 2.0 * z) + abs(zu + zd - 2.0 * z)) / max(z, 1e-3);
 	float edge = smoothstep(0.015, 0.06, e) * (1.0 - smoothstep(p.b.z, p.b.w, z));
+	edge = (isnan(edge) || isinf(edge)) ? 0.0 : edge;
 	c.rgb = mix(c.rgb, p.oc.rgb * c.rgb, edge * p.a.z);
 	// grade: cool shadows, warm highlights, contrast around mid-grey (scene is linear HDR here)
 	float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -141,71 +148,99 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		rd.compute_list_end()
 
 
-## Environment values the tier changes, so turning it off restores them exactly.
-const _ENV_KEYS := ["tonemap_mode", "tonemap_exposure", "tonemap_white", "ambient_light_source",
+## Environment and sun values the tier changes. Turning it off restores the value that was there
+## before, but only where the value is still the one the tier set: anything the game changed in the
+## meantime (quality level, weather, season) is left alone, so nothing stale comes back.
+const _ENV_KEYS := ["tonemap_exposure", "tonemap_white", "ambient_light_source",
 	"ambient_light_sky_contribution", "ssil_enabled", "ssil_intensity", "ssao_intensity",
 	"volumetric_fog_enabled", "volumetric_fog_density", "volumetric_fog_length",
 	"volumetric_fog_anisotropy", "volumetric_fog_albedo", "volumetric_fog_sky_affect",
 	"volumetric_fog_detail_spread", "adjustment_saturation"]
-const _SUN_KEYS := ["shadow_blur", "light_angular_distance", "light_volumetric_fog_energy"]
+const _META := "gfx_cinematic_saved"
+
+
+static func _env_values() -> Dictionary:
+	# ACES stays (the game's tuned look); a touch more exposure and a later white point for HDR glints
+	return {
+		"tonemap_exposure": 1.08, "tonemap_white": 8.0,
+		"ambient_light_source": Environment.AMBIENT_SOURCE_SKY, "ambient_light_sky_contribution": 0.55,
+		"ssao_intensity": 2.0, "ssil_enabled": true, "ssil_intensity": 1.0,
+		"adjustment_saturation": 1.12, "volumetric_fog_enabled": true,
+		"volumetric_fog_density": 0.0015, "volumetric_fog_length": 160.0,
+		"volumetric_fog_detail_spread": 2.0, "volumetric_fog_anisotropy": 0.7,
+		"volumetric_fog_albedo": Color(0.92, 0.94, 1.0), "volumetric_fog_sky_affect": 0.0,
+	}
+
+
+static func _sun_values() -> Dictionary:
+	return {"shadow_blur": 1.0, "light_angular_distance": 0.6,  # soft PCSS penumbrae
+		"light_volumetric_fog_energy": 1.4}
+
+
+## True only on the Forward+ renderer (Mobile also has a RenderingDevice but no volumetric fog,
+## and Compatibility has neither).
+static func supported() -> bool:
+	return RenderingServer.get_rendering_device() != null \
+		and RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) == TYPE_FLOAT or typeof(b) == TYPE_FLOAT:
+		return is_equal_approx(float(a), float(b))
+	if a is Color and b is Color:
+		return (a as Color).is_equal_approx(b)
+	return a == b
+
+
+## Each object (environment, sun) keeps its own saved values, so a sun added after the tier was
+## turned on is still saved and restored correctly.
+static func _push(obj: Object, values: Dictionary) -> void:
+	if not obj.has_meta(_META):
+		var saved := {}
+		for k in values:
+			saved[k] = obj.get(k)
+		obj.set_meta(_META, saved)
+	for k in values:
+		obj.set(k, values[k])
+
+
+static func _pop(obj: Object, values: Dictionary) -> void:
+	if obj == null or not obj.has_meta(_META):
+		return
+	var saved: Dictionary = obj.get_meta(_META)
+	for k in values:
+		if saved.has(k) and _same(obj.get(k), values[k]):
+			obj.set(k, saved[k])
+	obj.remove_meta(_META)
 
 
 ## Turn the tier on or off for a camera, its environment and the sun.
 static func apply(cam: Camera3D, env: Environment, sun: DirectionalLight3D, on: bool) -> void:
 	if not cam or not env:
 		return
-	var saved: Dictionary = env.get_meta("gfx_cinematic_saved", {})
+	var script := load("res://map/gfx_cinematic.gd")
 	if on:
-		if RenderingServer.get_rendering_device() == null:
-			return  # Compatibility renderer: compositor effects and volumetric fog need Forward+
-		if saved.is_empty():
-			for k in _ENV_KEYS:
-				saved[k] = env.get(k)
-			if sun:
-				for k in _SUN_KEYS:
-					saved["sun_" + k] = sun.get(k)
-			env.set_meta("gfx_cinematic_saved", saved)
-		# ACES stays (the game's tuned look); a touch more exposure and a later white point for HDR glints
-		env.tonemap_exposure = 1.08
-		env.tonemap_white = 8.0
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_sky_contribution = 0.55
-		env.ssao_intensity = 2.0
-		env.ssil_enabled = true
-		env.ssil_intensity = 1.0
-		env.adjustment_saturation = 1.12
-		env.volumetric_fog_enabled = true
-		env.volumetric_fog_density = 0.0015
-		env.volumetric_fog_length = 160.0
-		env.volumetric_fog_detail_spread = 2.0
-		env.volumetric_fog_anisotropy = 0.7
-		env.volumetric_fog_albedo = Color(0.92, 0.94, 1.0)
-		env.volumetric_fog_sky_affect = 0.0
+		if not supported():
+			return  # compositor effects and volumetric fog need Forward+
+		_push(env, _env_values())
 		if sun:
-			sun.shadow_blur = 1.0
-			sun.light_angular_distance = 0.6  # soft PCSS penumbrae
-			sun.light_volumetric_fog_energy = 1.4
+			_push(sun, _sun_values())
 		if cam.compositor == null:
 			cam.compositor = Compositor.new()
 		var has := false
 		for e in cam.compositor.compositor_effects:
-			if e != null and e.get_script() == load("res://map/gfx_cinematic.gd"):
+			if e != null and e.get_script() == script:
 				has = true
 		if not has:
 			var effects: Array[CompositorEffect] = cam.compositor.compositor_effects
-			effects.append(load("res://map/gfx_cinematic.gd").new())
+			effects.append(script.new())
 			cam.compositor.compositor_effects = effects
 	else:
-		if not saved.is_empty():
-			for k in _ENV_KEYS:
-				env.set(k, saved[k])
-			if sun:
-				for k in _SUN_KEYS:
-					sun.set(k, saved["sun_" + k])
-			env.remove_meta("gfx_cinematic_saved")
+		_pop(env, _env_values())
+		_pop(sun, _sun_values())
 		if cam.compositor:
 			var keep: Array[CompositorEffect] = []
 			for e in cam.compositor.compositor_effects:
-				if e != null and e.get_script() != load("res://map/gfx_cinematic.gd"):
+				if e != null and e.get_script() != script:
 					keep.append(e)
 			cam.compositor.compositor_effects = keep

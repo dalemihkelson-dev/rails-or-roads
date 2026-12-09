@@ -23,6 +23,13 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-09 - Cinematic tier: review fixes (ChatGPT review of 620d9c0)
+- AI: Claude (CTO). Game: Right of Way. Dept: graphics. Branch: claude/project-thread-xfg9gj (PR 31, draft).
+- Fixes: (1) compositor `lin_z` treats reverse-Z depth 0 (sky) and near-zero w as "far" and filters NaN/Inf, so no NaN reaches the outline or colour. (2) `GfxCinematic.supported()` requires `get_current_rendering_method() == "forward_plus"`, not just a RenderingDevice (Mobile has one). (3) Restore is per object (env and sun each keep their own saved values, so a sun added later is handled) and only restores a value that still equals what the tier set; values the game changed meanwhile (quality level, weather, season) are kept. This also fixes a real bug: Cinematic -> Low restored SSIL on.
+- Files: game/map/gfx_cinematic.gd, game/tools/cinematic_test.gd (new), game/tools/check.gd, .github/workflows/build.yml (new CI step), game/map/city3d.gd (comment).
+- Tests (automated, software lavapipe): cinematic_test.gd 11/11, check.gd 0 failures, smoke.gd SMOKE OK, gfx_lab Cinematic render pixel-identical to 620d9c0 (no visual change from the guards).
+- Limits: real-GPU p95 still not measured. Review: ChatGPT re-review requested.
+
 ## 2026-12-06 - Cinematic graphics tier (opt-in)
 - Date: 2026-12-06
 - AI responsible: Claude (CTO)

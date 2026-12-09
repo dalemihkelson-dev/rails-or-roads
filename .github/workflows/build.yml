@@ -45,6 +45,8 @@ jobs:
 
       - name: Check scripts
         run: timeout 300 godot --headless --path game -s res://tools/check.gd 2>&1 | tee check.log; ! grep -q FAILED check.log
+      - name: Cinematic tier restore test
+        run: timeout 120 godot --headless --path game -s res://tools/cinematic_test.gd 2>&1 | tee cin.log; grep -q "failures: 0" cin.log
 
       - name: Smoke test (open the app and play a few years)
         run: |
