@@ -31,7 +31,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Workflow guard (pinned actions, least privilege, publishing only where allowed)
+      - name: Workflow lint (pinned actions, least privilege, publishing only where allowed)
         run: node tools/ci-guard.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install Godot and export templates
@@ -146,7 +146,7 @@ jobs:
           python3 -m json.tool build/BUILD_INFO.json
           { echo "### Right of Way build"; echo; echo "- Commit: \`$sha\`"
             for f in build/*.zip; do echo "- \`$(basename $f)\`: $(stat -c%s $f) B, sha256 \`$(sha256sum $f | cut -d' ' -f1)\`"; done
-            echo "- Artifact: \`RightOfWay-packages-$sha\` (private download, 14 days). Not published."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "- Artifact: \`RightOfWay-packages-$sha\` (14 days; public repo, so any signed-in GitHub user can download it). Not a release."; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
