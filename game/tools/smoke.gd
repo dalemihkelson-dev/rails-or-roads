@@ -53,6 +53,11 @@ func _run() -> void:
 		print("SMOKE FAIL opening-date wording or tutorial text (playtest 7)")
 		quit(1)
 		return
+	var PP = load("res://app/paper.gd")
+	if PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan") != "“Landed in March.…” · Ana, 30, Vaughan" or PP._also_line("A strike ends. Trains run.") != "A strike ends.":
+		print("SMOKE FAIL paper ALSO THIS YEAR quote line (playtest 7): ", PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan"))
+		quit(1)
+		return
 	m._on_map_click(m.map.world.P(-79.40, 43.70), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.30, 43.75), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.20, 43.78), Vector2.ZERO)

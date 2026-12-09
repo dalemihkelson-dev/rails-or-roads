@@ -3,7 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
-- Playtest 7: the Draw a line panel is on screen again at 1280x720 (it sat off the right edge); proposals no longer say "opens no opening date"; tutorial steps 4 and 5 match the screen (no "Proposed" label to find; pick a cheaper line type than Subway; the button is Start building).
+- Playtest 7: the Draw a line panel is on screen again at 1280x720 (it sat off the right edge); proposals no longer say "opens no opening date"; tutorial steps 4 and 5 match the screen (no "Proposed" label to find; pick a cheaper line type than Subway; the button is Start building); resident quotes in the newspaper's ALSO THIS YEAR keep who said them.
 - Tutorial: the "Fund a project" step now names a project that fits this year's money, so your first project doesn't stall the budget.
 - A second region: **Kestrel Bay, State of Northmere**, a made-up bay city with five towns, its own lines, projects, parties, festivals and newspaper. Pick it under Game > New game > Region. It has a 3D view too: street grids, a downtown of towers, marinas and its own landmarks. The Greater Golden Horseshoe plays exactly as before.
 - Starting a new game in another region now opens on the 2D map with the tutorial, like any new game. Kestrel Bay has its own starting points ("1990: the Bay Bridge gets built" and more).
