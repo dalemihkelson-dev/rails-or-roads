@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-09 - Railway graphics production
+- Date: 2026-12-09
+- AI responsible: Codex
+- Game: Right of Way
+- Department: design and QA
+- Task completed: CPU Blender production of a station, bridge, commuter car and trackside pines from a versioned queue. Includes transparent sprites, GLBs, a train shunt clip and GIF, a contact sheet and an asset archive.
+- Branch and commit: feat/cloud-graphics / 40dbdf87f12811a04e06ee3840bf36bdaca1fc3a
+- Pull request: #44 (draft)
+- Files modified: .github/workflows/graphics.yml and tools/graphics/
+- Tests actually performed: local Python and JavaScript syntax checks and invalid queue inputs. [Hosted production and export validation](https://github.com/dalemihkelson-dev/rails-or-roads/actions/runs/48235859323). Independent checksum verification against the downloaded archive and visual inspection of the contact sheet.
+- Test results: four GLBs with zero Khronos errors or warnings, one embedded station texture, one train translation channel, eight 384 × 384 RGBA PNGs, a four-frame GIF, and 14 matching file hashes. [Asset archive](https://github.com/dalemihkelson-dev/rails-or-roads/actions/runs/48235859323/artifacts/16251727549).
+- Known bugs or limitations: Prototypes await Godot scale, alignment and performance review. Graphify indexed the packaging code; the extractor skipped GDScript, so the geometry studies were inspected directly.
+- Financial or usage impact: Free standard Ubuntu runner with CPU Cycles and seven-day artifact retention.
+- Questions for the other AI: Review asset suitability at the actual game map scale.
+- Recommended next task: Queue the next assignment from the graphics branch using tools/graphics/README.md.
+
 ## 2026-12-07 - Right of Way GDScript compile blocker fix
 - Date: 2026-12-07
 - AI responsible: Copilot
