@@ -6,6 +6,8 @@ extends RefCounted
 ## wrapped these functions.
 
 const R := preload("res://sim/js.gd")
+const JS := preload("res://sim/js.gd")
+const Region := preload("res://ui/region.gd")
 
 # ---------------------------------------------------------------- static data
 var T: Dictionary            # raw tables from data/regions/<region>/tables.json
@@ -114,7 +116,7 @@ func clamp_(v: float, a: float, b: float) -> float:
 	return maxf(a, minf(b, v))
 
 
-func Rg(parts: Array) -> JS.Rng:
+func Rg(parts: Array):
 	return R.R(parts)
 
 

@@ -1,4 +1,8 @@
 extends Node3D
+const Harbour := preload("res://map/harbour.gd")
+const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
+const JS := preload("res://sim/js.gd")
+const GameSim := preload("res://sim/sim.gd")
 ## Every car, boat and walker you see is a person with a home, a job or school,
 ## and a plan for the day. They leave home, walk, cycle, drive, catch a bus or a
 ## train, go to work, shops, schools, clinics, parks and marinas, take boats out

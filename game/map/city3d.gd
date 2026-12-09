@@ -1,4 +1,11 @@
 extends SubViewportContainer
+const Shaders := preload("res://map/shaders.gd")
+const Festivals := preload("res://map/festivals.gd")
+const Harbour := preload("res://map/harbour.gd")
+const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
+const UI := preload("res://ui/ui.gd")
+const JS := preload("res://sim/js.gd")
+const GameSim := preload("res://sim/sim.gd")
 ## The 3D city: real buildings with windows that light up at night, roads with
 ## traffic that slows when they jam, the simulation's transit lines glowing above
 ## the streets, trains you can ride along with, towers that rise as the region

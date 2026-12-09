@@ -1,12 +1,20 @@
 extends Control
 ## Right of Way, desktop edition: window layout, clock, panels and dialogs.
 
+const JS := preload("res://sim/js.gd")
+const UI := preload("res://ui/ui.gd")
+const Region := preload("res://ui/region.gd")
+const GameSim := preload("res://sim/sim.gd")
 const MapView := preload("res://map/map_view.gd")
 const Chart := preload("res://ui/chart.gd")
 const City3D := preload("res://map/city3d.gd")
 const Audio := preload("res://ui/audio.gd")
 const ADV := preload("res://ui/advisors.gd")
 const Tutorial := preload("res://ui/tutorial.gd")
+const Festivals := preload("res://map/festivals.gd")
+const Harbour := preload("res://map/harbour.gd")
+const Shaders := preload("res://map/shaders.gd")
+const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
 const SAVES_DIR := "user://saves"
 const ROLLBACK_DIR := "user://autosaves"
 const KEEP_ROLLBACK := 15

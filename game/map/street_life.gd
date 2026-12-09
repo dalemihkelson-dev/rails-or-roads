@@ -1,4 +1,6 @@
 extends Node3D
+const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
+const GameSim := preload("res://sim/sim.gd")
 ## Street-level life around the camera: people walking the sidewalks between
 ## shops, cafés, schools, gyms and cinemas (going inside for a while, then
 ## heading somewhere else), plus cars parked along side streets (moving traffic is all real

@@ -1,4 +1,5 @@
 extends Control
+const UI := preload("res://ui/ui.gd")
 ## A short, guided first year for new players. UI only: it reads the game
 ## state and never changes the simulation. Each step is a small advisor card
 ## that points at one control and moves on when the player does the thing.

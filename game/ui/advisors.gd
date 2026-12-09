@@ -1,4 +1,5 @@
 class_name Advisors
+const JS := preload("res://sim/js.gd")
 ## Your advisors' yearly advice, and the region's milestones and rewards
 ## (in the spirit of classic city builders).
 

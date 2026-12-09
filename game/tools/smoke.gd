@@ -2,6 +2,8 @@ extends SceneTree
 ## Headless smoke test: opens the app, plays a few years and pokes every screen.
 ## godot --headless --path game -s res://tools/smoke.gd
 
+const Region = preload("res://ui/region.gd")
+
 
 func _wait(n: int) -> void:
 	for i in n:

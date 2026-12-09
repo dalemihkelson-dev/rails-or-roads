@@ -1,4 +1,6 @@
 class_name UI
+const Region := preload("res://ui/region.gd")
+const JS := preload("res://sim/js.gd")
 ## Colours and small builders for the interface (same palette as the browser game:
 ## cream land, lake blue, TTC red accent, charcoal sign-band header).
 

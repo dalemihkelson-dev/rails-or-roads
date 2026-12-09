@@ -1,4 +1,6 @@
 extends SubViewportContainer
+const UI := preload("res://ui/ui.gd")
+const GameSim := preload("res://sim/sim.gd")
 ## Hosts the map world in its own viewport and handles pan, zoom, hover and click.
 
 signal zone_hovered(i: int)
