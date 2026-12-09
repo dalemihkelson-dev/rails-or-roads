@@ -123,6 +123,14 @@ static func when_text(sim, open: int) -> String:
 	return "about %d" % open
 
 
+## when_text with its verb ("opens about 2034"), or the no-date phrase alone, so callers never
+## print "opens no opening date" (playtest 7).
+static func opens_text(sim, open: int, verb := "opens") -> String:
+	if open <= 0:
+		return "no opening date at this year's capital"
+	return verb + " " + when_text(sim, open)
+
+
 ## Yearly money your projects on one side would ask for (optionally with one more project).
 static func booked(sim, by: String, side: String, extra := {}) -> float:
 	var st: Dictionary = sim.st

@@ -410,7 +410,7 @@ func _proj_card(p: Dictionary) -> Control:
 				wl.text += " Nothing is spent yet, so cancelling costs nothing."
 			v.add_child(wl)
 		elif fc.get("share", 1.0) < 1.0:
-			v.add_child(UI.label("⚠ Your capital is overbooked: this project gets %d%% of what it needs this year, so it runs slower and costs a bit more. Expected %s." % [roundi(fc.share * 100), CapitalQueue.when_text(app.sim, fc.open)], 13, UI.WARN, true))
+			v.add_child(UI.label("⚠ Your capital is overbooked: this project gets %d%% of what it needs this year, so it runs slower and costs a bit more. %s." % [roundi(fc.share * 100), CapitalQueue.opens_text(app.sim, fc.open, "Expected") if fc.open > 0 else "No opening date at this year's capital"], 13, UI.WARN, true))
 		elif fc.get("open", -1) > 0 and fc.open != exp_y + (int(s.extra) if s.get("lateNews") else 0):
 			meta.append("Expected " + CapitalQueue.when_text(app.sim, fc.open))
 		if s.by == "you":
@@ -426,9 +426,9 @@ func _proj_card(p: Dictionary) -> Control:
 			for src in srcs:
 				var hy: Dictionary = CapitalQueue.forecast(app.sim, src[0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
 				if hy.size() and hy.paid_now and hy.share < 1.0:
-					meta.append("If funded %snow: overbooks your capital (every project gets %d%%), opens %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", roundi(hy.share * 100), CapitalQueue.when_text(app.sim, hy.open)])
+					meta.append("If funded %snow: overbooks your capital (every project gets %d%%), %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", roundi(hy.share * 100), CapitalQueue.opens_text(app.sim, hy.open)])
 				elif hy.size() and not hy.paid_now:
-					meta.append("If funded %snow: waits (%s), opens %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", CapitalQueue.wait_reason(hy), CapitalQueue.when_text(app.sim, hy.open)])
+					meta.append("If funded %snow: waits (%s), %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", CapitalQueue.wait_reason(hy), CapitalQueue.opens_text(app.sim, hy.open)])
 			var hb = HBoxContainer.new()
 			for src in srcs:
 				hb.add_child(UI.button("Fund it" if srcs.size() == 1 else "Fund from " + src[1], func(): app._fund_click(p.id, src[0])))

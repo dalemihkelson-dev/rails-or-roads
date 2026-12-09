@@ -39,6 +39,20 @@ func _run() -> void:
 		m.tabs.current_tab = t
 		await _wait(2)
 	m._draw_toggle()
+	await _wait(3)
+	# playtest 7: the draw panel sat off-screen; it must lie inside the map area
+	var dp: Rect2 = m.draw_panel.get_global_rect()
+	var mw: Rect2 = m.mapwrap.get_global_rect()
+	print("smoke: draw panel ", dp, " map ", mw)
+	if dp.position.x < mw.position.x or dp.end.x > mw.end.x:  # headless windows are short, so check width only
+		print("SMOKE FAIL draw panel is outside the map area")
+		quit(1)
+		return
+	var CQ7 = load("res://app/capital_queue.gd")
+	if CQ7.opens_text(m.sim, -1).begins_with("opens") or not CQ7.opens_text(m.sim, 2030).begins_with("opens about") or "marked Proposed" in str(m.tutorial.STEPS):
+		print("SMOKE FAIL opening-date wording or tutorial text (playtest 7)")
+		quit(1)
+		return
 	m._on_map_click(m.map.world.P(-79.40, 43.70), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.30, 43.75), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.20, 43.78), Vector2.ZERO)

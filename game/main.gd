@@ -823,7 +823,7 @@ func _fund_click(id: String, by: String) -> void:
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Your capital is fully booked", 22))
 	v.add_child(UI.label("Your %s projects get %s a year (your capital after the Plan split and bike lanes). With %s they would ask for %s a year. Every project would get %d%% of what it needs, so each runs slower and costs a bit more." % ["transit" if p.side == "t" else "road", UI.money(have), p.name, UI.money(want), roundi(share * 100)], 15, UI.INK, true))
-	v.add_child(UI.note("If you fund it anyway: it opens %s%s." % [CapitalQueue.when_text(sim, after[id].open), (", and your other projects slip about %.1f years on average" % (slip / n)) if n and slip > 0 else ""]))
+	v.add_child(UI.note("If you fund it anyway: it %s%s." % [CapitalQueue.opens_text(sim, after[id].open, "opens").replace("no opening date", "has no opening date"), (", and your other projects slip about %.1f years on average" % (slip / n)) if n and slip > 0 else ""]))
 	var sp: float = sim.st.pol.split / 100.0
 	var part: float = sp if p.side == "t" else 1.0 - sp
 	var f: Dictionary = sim.st.last.get("fin", {}) if sim.st.get("last") else {}

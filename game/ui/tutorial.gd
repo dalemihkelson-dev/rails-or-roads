@@ -13,8 +13,8 @@ const STEPS := [
 	["people", "Your goal", "Welcome! Your job is to grow transit use and keep people happy by 2050. You win by leaving the region better off. You lose if approval or money runs out.", "year", "Got it"],
 	["money", "Read the budget", "These boxes track how the region is doing. Transit share is the share of trips made by bus or train. Rush-hour delay is extra time stuck in traffic. Debt is what the authority owes. Approval is how much people like you. Hover over any box to learn more.", "kpi", "Got it"],
 	["transit", "Open Projects", "Ideas for new lines and roads live in the Projects tab. Click it to see what you could build.", "projtab", ""],
-	["money", "Fund a project", "Find a project marked Proposed and press Fund it. Money is spent a little each year as it gets built.", "tabs", ""],
-	["transit", "Draw a line", "Press Draw a line. Click the map to place stops for a bus or LRT line, then press Build. Or skip this step.", "draw", "Skip step"],
+	["money", "Fund a project", "Pick a project in the list and press Fund it. Money is spent a little each year as it gets built.", "tabs", ""],
+	["transit", "Draw a line", "Press Draw a line. Pick a cheaper type such as LRT or BRT busway (Subway costs the most), click the map to place stops, then press Start building. Or skip this step.", "draw", "Skip step"],
 	["roads", "Next year", "Ready? Press Next year. The city moves forward one year.", "next", ""],
 	["planet", "Read the report", "That was your first year. Press Advisors to hear how it went. Come back to the advisors every year. Good luck!", "advisors", "Finish"],
 ]
