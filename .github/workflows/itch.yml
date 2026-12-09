@@ -8,8 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Release tag to upload (latest = the newest build of main)"
-        default: latest
+        description: "Release tag to upload (a v* tag; main builds are no longer released)"
         required: true
       web:
         description: "Upload the browser version"
@@ -38,8 +37,9 @@ jobs:
       - name: Download the builds from the release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
         run: |
-          gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p 'RightOfWay-*.zip'
+          gh release download "$RELEASE" -R "$GITHUB_REPOSITORY" -p 'RightOfWay-*.zip'
           ls -la
 
       - name: Install butler
@@ -51,6 +51,9 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           TARGET: ${{ vars.ITCH_TARGET }}
+          RELEASE: ${{ inputs.release }}
+          WEB: ${{ inputs.web }}
+          WINDOWS: ${{ inputs.windows }}
         run: |
-          if [ "${{ inputs.web }}" = true ]; then ./butler/butler push RightOfWay-web.zip "$TARGET:html5" --userversion "${{ inputs.release }}"; fi
-          if [ "${{ inputs.windows }}" = true ]; then ./butler/butler push RightOfWay-windows.zip "$TARGET:windows" --userversion "${{ inputs.release }}"; fi
+          if [ "$WEB" = true ]; then ./butler/butler push RightOfWay-web.zip "$TARGET:html5" --userversion "$RELEASE"; fi
+          if [ "$WINDOWS" = true ]; then ./butler/butler push RightOfWay-windows.zip "$TARGET:windows" --userversion "$RELEASE"; fi

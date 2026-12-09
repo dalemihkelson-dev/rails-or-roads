@@ -1,0 +1,3 @@
+# Workflows allowed to publish. Each must only publish on a manual action by a person.
+build.yml   # release job: only for a v* tag pushed by a person
+itch.yml    # workflow_dispatch only, needs BUTLER_API_KEY secret
