@@ -1,0 +1,46 @@
+name: Railway graphics
+on:
+  push:
+    branches:
+      - feat/cloud-graphics
+      - 'feat/cloud-graphics-*'
+    paths:
+      - '.github/workflows/graphics.yml'
+      - 'tools/graphics/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graphics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install CPU Blender and validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-numpy python3-pil
+          npm install --prefix "$RUNNER_TEMP/graphics" --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Generate sprites, meshes and animation
+        run: blender --background --factory-startup --threads 3 --python-exit-code 1 --python tools/graphics/render.py -- "$RUNNER_TEMP/railway"
+      - name: Independently validate and package exports
+        env:
+          NODE_PATH: ${{ runner.temp }}/graphics/node_modules
+        run: |
+          node tools/graphics/validate-glb.cjs "$RUNNER_TEMP/railway"
+          /usr/bin/python3 tools/graphics/package.py "$RUNNER_TEMP/railway" "$RUNNER_TEMP/delivery"
+          cat "$RUNNER_TEMP/delivery/validation.json"
+          { echo '```json'; cat "$RUNNER_TEMP/delivery/validation.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: railway-graphics-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/delivery/
+          retention-days: 7
+          if-no-files-found: error
