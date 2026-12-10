@@ -61,6 +61,31 @@ jobs:
           grep -q "SMOKE OK" smoke.log
           ! grep -E "SCRIPT ERROR" smoke.log
 
+      - name: Second region (Kestrel Bay, 30 years)
+        run: |
+          timeout 300 godot --headless --path game -s res://tools/region_smoke.gd -- kestrel 30 2>&1 | tee region.log
+          grep -q "REGION SMOKE kestrel OK" region.log
+          ! grep -E "SCRIPT ERROR" region.log
+
+      - name: Old saves still load (save compatibility)
+        run: |
+          # refusal: with a player's own autosave in the real profile it must write nothing
+          UD="${XDG_DATA_HOME:-$HOME/.local/share}/Rails or Roads GTA"
+          mkdir -p "$UD" && echo '{"player": "own save"}' > "$UD/autosave.json"
+          before=$(sha256sum "$UD/autosave.json")
+          set +e
+          RR_TEST_PROFILE=1 timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse1.log 2>&1; r1=$?
+          timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse2.log 2>&1; r2=$?
+          set -e
+          cat refuse1.log refuse2.log | grep REFUSED
+          [ "$r1" = 2 ] && [ "$r2" = 2 ] || { echo "savecompat did not refuse ($r1, $r2)"; exit 1; }
+          [ "$(sha256sum "$UD/autosave.json")" = "$before" ] || { echo "savecompat changed the player's autosave"; exit 1; }
+          rm "$UD/autosave.json"
+          # the real run, in a throwaway profile
+          XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 timeout 300 godot --headless --path game -s res://tools/savecompat.gd 2>&1 | tee savecompat.log
+          grep -q "SAVECOMPAT OK" savecompat.log
+          ! grep -E "SCRIPT ERROR" savecompat.log
+
       - name: Screenshots
         continue-on-error: true
         run: |

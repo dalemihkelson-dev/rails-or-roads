@@ -219,9 +219,9 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 		"fx": {"rec": 0, "oil": 0, "imm": 0, "immSign": 0, "grantT": 0.0, "grantR": 0.0, "storm": 0.0},
 		"farmland": 0.0, "unmet": 0.0, "lastDP": .13, "buzz": 0.0, "reform": 0.0, "flags": {"goex": [], "sc": 1.0, "u407": .55, "hsr": []},
 		"city": city,
-		"prov": {"party": "PC", "leader": "Premier Doug Ford", "split": .45, "cap": 1.1, "bans": PROV_PARTIES.PC.bans.duplicate(), "statement": "", "src": "personality", "next": 2029 + (0 if r.n() < .4 else 1), "due": false},
-		"fed": {"party": "LIB", "leader": "Prime Minister Mark Carney", "transit": 1.0, "road": .35, "alto": 1, "statement": "", "src": "personality", "next": 2029, "due": false},
-		"mx": {"priorities": PROV_PARTIES.PC.mx.duplicate(), "reformInvest": 1, "statement": "", "src": "personality", "due": false},
+		"prov": {"party": Region.start("prov_party", "PC"), "leader": Region.start("prov_leader", "Premier Doug Ford"), "split": .45, "cap": 1.1, "bans": PROV_PARTIES[Region.start("prov_party", "PC")].bans.duplicate(), "statement": "", "src": "personality", "next": 2029 + (0 if r.n() < .4 else 1), "due": false},
+		"fed": {"party": Region.start("fed_party", "LIB"), "leader": Region.start("fed_leader", "Prime Minister Mark Carney"), "transit": 1.0, "road": .35, "alto": 1, "statement": "", "src": "personality", "next": 2029, "due": false},
+		"mx": {"priorities": PROV_PARTIES[Region.start("prov_party", "PC")].mx.duplicate(), "reformInvest": 1, "statement": "", "src": "personality", "due": false},
 		"pots": {}, "life": null, "events": [], "aust": 0.0, "alert": null, "justOpened": [], "toasts": []}
 	for p in PJ:
 		var s = {"status": p.get("status", "proposed"), "spent": 0.0, "by": null}
@@ -324,7 +324,7 @@ func network() -> Dictionary:
 		if not hwOpen(h):
 			continue
 		var lanes: float = h.lanes
-		if h.id == "hgard" and st.proj.c_gard.status != "open":
+		if h.id == "hgard" and pstatus("c_gard") != "open":
 			lanes -= 2
 		var util: float = st.flags.u407 if h.get("toll") else 1.0
 		for sg in h.seg:
@@ -781,7 +781,7 @@ func deaths(m: Dictionary) -> float:
 
 # ---------------------------------------------------------------- politics
 func news(txt: String, y = null) -> void:
-	st.news.push_front({"y": y if y else st.year, "txt": txt})
+	st.news.push_front({"y": y if y else st.year, "txt": Region.local(txt)})
 	if st.news.size() > 400:
 		st.news.resize(400)
 
@@ -846,14 +846,14 @@ func elections(y: int) -> void:
 			var w = {"PC": .48, "LIB": .34, "NDP": .26, "GRN": .06}
 			var tot = 0.0
 			for p in pool:
-				tot += w[p]
+				tot += PROV_PARTIES[p].get("w", w.get(p, .2))
 			var x = r.n() * tot
 			for p in pool:
-				x -= w[p]
+				x -= PROV_PARTIES[p].get("w", w.get(p, .2))
 				if x <= 0:
 					party = p
 					break
-		var leader: String = "Premier Doug Ford" if party == "PC" and inc == "PC" and y < 2031 else "%s Premier" % PROV_PARTIES[party].name
+		var leader: String = Region.start("prov_leader", "Premier Doug Ford") if party == Region.start("prov_party", "PC") and inc == party and y < 2031 else ("%s " % PROV_PARTIES[party].name) + Region.n("leader_title")
 		if party != inc:
 			provApply(party, leader)
 			news(Region.f("{province} election: a %s government takes power. %s") % [PROV_PARTIES[party].name, PROV_PARTIES[party].blurb])
@@ -888,10 +888,12 @@ func elections(y: int) -> void:
 		fedApply(party)
 		if debate:
 			st.fed.imm *= .9
-		st.fed.leader = "Prime Minister Mark Carney" if party == "LIB" and inc == "LIB" and y < 2031 else "%s Prime Minister" % F.name
+		st.fed.leader = Region.start("fed_leader", "Prime Minister Mark Carney") if party == Region.start("fed_party", "LIB") and inc == party and y < 2031 else ("%s " % F.name) + Region.n("fed_title")
 		news(("Federal election: a %s government wins. %s" % [F.name, F.blurb]) if party != inc else ("Federal election: the %s government is re-elected." % F.name))
 		if not F.alto:
 			for id in ["f_alto1", "f_alto2", "f_altow"]:
+				if not st.proj.has(id):
+					continue
 				var s: Dictionary = st.proj[id]
 				if s.status == "building" and r.n() < .6:
 					s.status = "cancelled"
@@ -1675,8 +1677,8 @@ func record(m: Dictionary, fin: Dictionary, _net: Dictionary) -> void:
 		"rides": m.rides / st.base.rides * 720, "delayCost": m.delay / st.base.delay * 11 * (1 + (st.life.road if st.get("life") else 0.0)), "unmet": st.unmet, "crowd": st.crowd, "cityT": cityT, "own": fin.own, "free": fin.free, "act": popAvg(m.act), "ev": ev,
 		"hhCost": hh.avg.total, "hhCar": hh.avg.car + hh.avg.fuel + hh.avg.park, "hhTransit": hh.avg.transit, "hhTax": hh.avg.tax, "hhHours": hh.avg.hours, "cars": hh.avg.cars, "deaths": dth, "injuries": dth * 65, "crashHH": crash, "homePrice": hp,
 		"carFreeT": eq.tOnly, "carFreeCost": eq.carFree, "lowCarCost": eq.lowCar, "freightCost": freight, "tripRate": st.tripRate,
-		"pearson": 46 * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
-		"wetland": st.farmland * .08 + (4.0 if st.proj.c_413.status == "open" else 0.0), "bikeKm": bikeKm, "leavers": st.get("leavers", 0.0), "reform": st.reform,
+		"pearson": float(Region.data().get("airport_pax", 46)) * pow(t.pop / st.base.pop, 1.1) * (.93 if st.flags.hsr.has("pb") else 1.0) * (.97 if st.flags.hsr.has("kw") else 1.0),
+		"wetland": st.farmland * .08 + (4.0 if pstatus("c_413") == "open" else 0.0), "bikeKm": bikeKm, "leavers": st.get("leavers", 0.0), "reform": st.reform,
 		"road": st.life.road if st.get("life") else 0.0, "transit": st.life.transit if st.get("life") else 0.0})
 
 
@@ -2030,7 +2032,8 @@ func agentChoose(a: Dictionary, init := false) -> String:
 	return best
 
 
-func say(a: Dictionary, txt: String, big := false) -> void:
+func say(a: Dictionary, txt0: String, big := false) -> void:
+	var txt := Region.local(txt0)
 	a.log.push_front({"y": st.year, "txt": txt})
 	if a.log.size() > 6:
 		a.log.resize(6)
@@ -2270,8 +2273,8 @@ func achTest(id: String, h: Dictionary) -> bool:
 				var s: Dictionary = st.proj[k]
 				if s.get("official") and s.get("opened") and s.opened <= s.official: return true
 			return false
-		"ol": return st.proj.c_ol.status == "open"
-		"alto": return st.proj.f_alto2.status == "open"
+		"ol": return pstatus("c_ol") == "open"
+		"alto": return pstatus("f_alto2") == "open"
 		"share30": return h.share >= .3
 		"grid": return h.tti >= 1.6
 		"bike": return h.bikeKm - st.hist[0].bikeKm >= 1000
@@ -2308,6 +2311,13 @@ const SCN := {
 }
 
 
+## A scenario with this region's own wording and targets (region.json "scenarios"
+## overrides label/desc and the numbers "pop" for boom and "debt" for frugal).
+func scn(k: String) -> Dictionary:
+	var o = Region.data().get("scenarios", {}).get(k)
+	return SCN[k].merged(o, true) if o is Dictionary else SCN[k]
+
+
 func torontoGreen() -> float:
 	var m: Dictionary = st.last.m
 	var p = 0.0
@@ -2323,7 +2333,7 @@ func scnTest(k: String, h: Dictionary) -> bool:
 		"netzero": return h.co2 < 4
 		"afford": return h.hhCost < 13000
 		"carfree": return torontoGreen() >= .55
-		"boom": return h.pop >= 17 and h.homePrice < 1.3
+		"boom": return h.pop >= float(scn("boom").get("pop", 17)) and h.homePrice < 1.3
 		"frugal": return not st.get("scnFail") and h.avgT <= st.hist[0].avgT
 	return false
 
@@ -2334,18 +2344,18 @@ func scnProg(k: String, h: Dictionary) -> float:
 		"netzero": return clamp_((h0.co2 - h.co2) / (h0.co2 - 4), 0, 1)
 		"afford": return clamp_((h0.hhCost - h.hhCost) / (h0.hhCost - 13000), 0, 1)
 		"carfree": return clamp_((torontoGreen() - .3) / .25, 0, 1)
-		"boom": return clamp_((h.pop - h0.pop) / (17 - h0.pop), 0, 1) * (1.0 if h.homePrice < 1.3 else .5)
+		"boom": return clamp_((h.pop - h0.pop) / (float(scn("boom").get("pop", 17)) - h0.pop), 0, 1) * (1.0 if h.homePrice < 1.3 else .5)
 		"frugal": return 0.0 if st.get("scnFail") else clamp_(1 - (h.avgT - h0.avgT) / 5.0, 0, 1)
 	return 0.0
 
 
 func checkScn() -> void:
 	var k: String = st.get("scn", "free")
-	var S: Dictionary = SCN[k]
+	var S: Dictionary = scn(k)
 	if k == "free" or st.get("scnDone"):
 		return
 	var h: Dictionary = st.hist[-1]
-	if k == "frugal" and h.debt > 25:
+	if k == "frugal" and h.debt > float(S.get("debt", 25)):
 		st.scnFail = true
 	if scnTest(k, h) and not st.get("scnFail") and h.y <= S.by:
 		st.scnDone = "won"

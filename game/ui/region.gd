@@ -9,6 +9,28 @@ static var id := DEFAULT
 static var _d: Dictionary = {}
 
 
+## Switch region (New game picker, or loading a save from another region).
+static func use(rid: String) -> void:
+	if rid == id:
+		return
+	id = rid
+	_d = {}
+
+
+## Another region's region.json, without switching to it (for the New game picker).
+static func peek(rid: String) -> Dictionary:
+	if rid == id:
+		return data()
+	var f = FileAccess.open("res://data/regions/%s/region.json" % rid, FileAccess.READ)
+	var j = JSON.parse_string(f.get_as_text()) if f else null
+	return j if j is Dictionary else {}
+
+
+## A region's display name for the New game picker (its region.json "title").
+static func title(rid: String) -> String:
+	return str(peek(rid).get("title", rid))
+
+
 ## Path of one of the current region's data files, e.g. file("tables.json").
 static func file(name: String) -> String:
 	return "res://data/regions/%s/%s" % [id, name]
@@ -44,6 +66,30 @@ static func f(text: String) -> String:
 	for k in data().names:
 		out = out.replace("{%s}" % k, str(data().names[k]))
 	return out
+
+
+## Swaps region-1 place names left in shared sim text for this region's own
+## (region.json "local": {"Pickering": "Ashby Point"}). Region 1 has none, so its text is untouched.
+static func local(text: String) -> String:
+	var m: Dictionary = data().get("local", {})
+	if m.is_empty():
+		return text
+	var out := text
+	for k in m:
+		out = out.replace(k, m[k])
+	return out
+
+
+## Region-1 story content (named plants, real job sites...) is gated by feature name.
+## A region without a "features" list is region 1 and has them all.
+static func has(feature: String) -> bool:
+	var fs = data().get("features")
+	return fs == null or fs.has(feature)
+
+
+## Who governs at the start: start("prov_party", "PC"). Region 1's values are the defaults.
+static func start(key: String, fallback = null):
+	return data().get("start", {}).get(key, fallback)
 
 
 static func paper(key: String):

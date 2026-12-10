@@ -39,6 +39,33 @@ func _run() -> void:
 		m.tabs.current_tab = t
 		await _wait(2)
 	m._draw_toggle()
+	await _wait(3)
+	# playtest 7: the draw panel sat off-screen; it must lie inside the map area
+	var dp: Rect2 = m.draw_panel.get_global_rect()
+	var mw: Rect2 = m.mapwrap.get_global_rect()
+	print("smoke: draw panel ", dp, " map ", mw)
+	if dp.position.x < mw.position.x or dp.end.x > mw.end.x:  # headless windows are short, so check width only
+		print("SMOKE FAIL draw panel is outside the map area")
+		quit(1)
+		return
+	var CQ7 = load("res://app/capital_queue.gd")
+	if CQ7.opens_text(m.sim, -1).begins_with("opens") or not CQ7.opens_text(m.sim, 2030).begins_with("opens about") or "marked Proposed" in str(m.tutorial.STEPS):
+		print("SMOKE FAIL opening-date wording or tutorial text (playtest 7)")
+		quit(1)
+		return
+	# affordability is yearly need against uncommitted money, never total cost (President review)
+	var fp = m.sim.PJ.filter(func(q): return m.sim.st.proj[q.id].status == "proposed" and CQ7.fit(m.sim, q).size())
+	if fp.size():
+		var fx: Dictionary = CQ7.fit(m.sim, fp[0])
+		if absf(fx.need - float(fp[0].cost) / int(fp[0].yrs) * 1.15) > 1e-6 or fx.fits != (fx.need <= fx.free and fx.free > 0.0):
+			print("SMOKE FAIL CapitalQueue.fit")
+			quit(1)
+			return
+	var PP = load("res://app/paper.gd")
+	if PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan") != "“Landed in March.…” · Ana, 30, Vaughan" or PP._also_line("A strike ends. Trains run.") != "A strike ends.":
+		print("SMOKE FAIL paper ALSO THIS YEAR quote line (playtest 7): ", PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan"))
+		quit(1)
+		return
 	m._on_map_click(m.map.world.P(-79.40, 43.70), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.30, 43.75), Vector2.ZERO)
 	m._on_map_click(m.map.world.P(-79.20, 43.78), Vector2.ZERO)
@@ -357,6 +384,43 @@ func _run() -> void:
 	print("smoke: regions ", Region.available(), " save region ", sd.get("region"), " tables from ", Region.file("tables.json"))
 	if sd.get("region") != "gtha" or not Region.available().has("gtha") or not FileAccess.file_exists(Region.file("osm.json")):
 		print("SMOKE FAIL region folders: region not recorded or region files missing")
+		quit(1)
+		return
+	# tutorial fund step names a project that fits this year's money (Kestrel playtest finding)
+	m.sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
+	var hint: String = m.tutorial._fits_hint()
+	print("smoke: tutorial fund hint '", hint.strip_edges(), "'")
+	if not hint.contains("fits this year's money"):
+		print("SMOKE FAIL tutorial: no affordable project named in the fund step")
+		quit(1)
+		return
+	# second region (slice 4): Kestrel Bay loads and plays, a save remembers it, and region 1 text is untouched
+	if Region.local("Landed at Pearson") != "Landed at Pearson" or not Region.has("island") or Region.n("leader_title") != "Premier":
+		print("SMOKE FAIL region 1: local names, features or terms changed")
+		quit(1)
+		return
+	Region.use("kestrel")
+	var ks = GameSim.new()
+	ks.newGame(5, 2040, {"role": {"kind": "chief", "stakes": true}})
+	for i in 5:
+		ks.step()
+	var kpath := OS.get_user_data_dir() + "/kestrel-smoke.json"
+	ks.save_to(kpath)
+	var k_ok: bool = ks.st.year == 2031 and ks.st.proj.has("k_xb") and float(ks.st.hist[-1].pop) > 2.5 and Region.n("leader_title") == "Governor" and not Region.has("island") and Region.has("3d") and not Region.has("waterway") and Region.data().landmarks.size() >= 6 and Region.data().marinas.size() >= 1
+	var kw = GameSim.new()
+	kw.newGame(5, 2040, {"wi": "bb90"})
+	k_ok = k_ok and kw.st.proj.k_bb.status == "open" and kw.WHATIF.size() >= 4
+	# scenario list and report rows use Kestrel's own names and targets (QA on PR 29 found Toronto/Pearson here)
+	var k_scn := ""
+	for sk in ks.SCN:
+		k_scn += ks.scn(sk).label + " " + ks.scn(sk).desc + " "
+	k_ok = k_ok and not ("Toronto" in k_scn or "Golden Horseshoe" in k_scn or "17 million" in k_scn) and float(ks.scn("boom").pop) < 10 and Region.f("{airport} passengers") == "Kestrel Airport passengers" and float(ks.st.hist[-1].pearson) < 20
+	Region.use("gtha")
+	var k_reg := GameSim.region_of(kpath)
+	k_ok = k_ok and Region.f("{airport} passengers") == "Pearson passengers" and m.sim.scn("boom").label == "Golden Horseshoe boom" and not m.sim.scn("boom").has("pop")
+	print("smoke: kestrel year ", ks.st.year, " pop ", snappedf(ks.st.hist[-1].pop, .01), "M, save region ", k_reg, ", titles ", Region.title("kestrel"), " / ", Region.title("gtha"))
+	if not k_ok or k_reg != "kestrel" or GameSim.region_of("user://no-such-save.json") != "gtha" or Region.title("kestrel") == "kestrel":
+		print("SMOKE FAIL second region: Kestrel didn't play 5 years, or its save region or title is wrong")
 		quit(1)
 		return
 	m.sim.newGame(11, 2126, {})

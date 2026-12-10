@@ -3,6 +3,13 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Projects you can fund now say whether they fit this year's money: "✓ Fits: needs $0.26B/yr, $0.31B/yr uncommitted", comparing the yearly need with what projects already building leave free (never the total cost). Ones that fit are listed first, then by smallest yearly need. When nothing fits, the Projects tab explains why and points to the Plan tab's policies, which need no capital.
+- Playtest 7: the Draw a line panel is on screen again at 1280x720 (it sat off the right edge); proposals no longer say "opens no opening date"; tutorial steps 4 and 5 match the screen (no "Proposed" label to find; pick a cheaper line type than Subway; the button is Start building); resident quotes in the newspaper's ALSO THIS YEAR keep who said them.
+- Tutorial: the "Fund a project" step now names a project that fits this year's money, so your first project doesn't stall the budget.
+- A second region: **Kestrel Bay, State of Northmere**, a made-up bay city with five towns, its own lines, projects, parties, festivals and newspaper. Pick it under Game > New game > Region. It has a 3D view too: street grids, a downtown of towers, marinas and its own landmarks. The Greater Golden Horseshoe plays exactly as before.
+- Starting a new game in another region now opens on the 2D map with the tutorial, like any new game. Kestrel Bay has its own starting points ("1990: the Bay Bridge gets built" and more).
+- Kestrel Bay's scenarios and run report use its own names and targets ("Car-light Kestrel", "Kestrel Bay boom" at 5.3 million people, "Kestrel Airport passengers") instead of Toronto ones.
+- The year label no longer shows "2026.0" after loading a save.
 - Right of Way standalone GDScript tools now resolve simulation, UI, region, and map dependencies explicitly, fixing `check.gd` and `smoke.gd` compilation with Godot 4.7.2.
 - Region data now lives in `game/data/regions/gtha/` (map, tables, names), and saves remember their region. Nothing the player sees changes.
 - Groundwork for more regions: region names, map view buttons, the newspaper masthead and the glossary now come from `game/data/region.json`. Nothing the player sees changes.

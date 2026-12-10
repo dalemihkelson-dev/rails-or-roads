@@ -255,7 +255,7 @@ func v4Year(m: Dictionary) -> void:
 		var yrs = maxi(0, 2098 - y)
 		p407.cost = R.fixed(maxf(1, 48 * pow(yrs / 72.0, .9) * pow(st.glob.rate / .0225 if st.get("glob") else 1.0, .3)), 1)
 		p407.costTxt = "≈" + B(p407.cost)
-	if y == 2098 and st.proj.r_407.status != "open":
+	if y == 2098 and p407 and st.proj.r_407.status != "open":
 		var pc: bool = st.prov.party == "PC"
 		V.r407 = P.get("toll407", "free")
 		if pc and V.r407 != "market":
@@ -362,7 +362,7 @@ func evCond(id: String, y: int) -> bool:
 ## Extra context some events pick (which zone or line).
 func evCtx(id: String, r: JS.Rng) -> Dictionary:
 	match id:
-		"bridge": return {"i": int(floor(r.n() * 13))}
+		"bridge": return {"i": int(floor(r.n() * mini(13, N)))}
 		"dev":
 			var l: Dictionary = rnd(r, _building_lines())
 			return {"ln": l.name, "i": l.zs[int(floor(l.zs.size() / 2.0))] if l.get("zs") else 0}
