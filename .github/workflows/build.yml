@@ -69,9 +69,15 @@ jobs:
 
       - name: Old saves still load (save compatibility)
         run: |
+          # plant a player's own autosave first: the test must leave it byte-identical
+          UD="${XDG_DATA_HOME:-$HOME/.local/share}/Rails or Roads GTA"
+          mkdir -p "$UD" && echo '{"player": "own save"}' > "$UD/autosave.json"
+          before=$(sha256sum "$UD/autosave.json")
           timeout 300 godot --headless --path game -s res://tools/savecompat.gd 2>&1 | tee savecompat.log
           grep -q "SAVECOMPAT OK" savecompat.log
           ! grep -E "SCRIPT ERROR" savecompat.log
+          [ "$(sha256sum "$UD/autosave.json")" = "$before" ] || { echo "savecompat changed the player's autosave"; exit 1; }
+          rm "$UD/autosave.json"
 
       - name: Screenshots
         continue-on-error: true
