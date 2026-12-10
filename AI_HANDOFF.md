@@ -32,7 +32,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Branch and commit: claude/save-compat (local, not pushed)
 - Pull request: none
 - Files modified: game/tools/savecompat.gd, game/tools/fixtures/save_435aa16.json, game/tools/fixtures/save_8d08867.json, game/tools/check.gd, .github/workflows/build.yml, AI_HANDOFF.md
-- Tests actually performed: savecompat.gd, check.gd, smoke.gd (headless, fresh user dir).
+- Tests actually performed: savecompat.gd, check.gd, smoke.gd (headless, fresh user dir). Run it only in a disposable profile: `XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 godot --headless --path game -s res://tools/savecompat.gd`; it refuses otherwise (exit 2), per Dot and ChatGPT review on PR 29.
 - Test results: SAVECOMPAT OK; CHECK DONE, failures: 0; SMOKE OK 2026; 0 SCRIPT ERROR. Both old saves loaded with no game-code changes.
 - Known bugs or limitations: st.year is a float after JSON load (pre-existing), so the test compares with int(). Exceptions in the UI part are caught only by the CI SCRIPT ERROR grep. Fixtures must stay as written by old commits; do not regenerate from new code.
 - Financial or usage impact: $0.

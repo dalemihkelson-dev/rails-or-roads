@@ -4,9 +4,11 @@ extends SceneTree
 ## godot --headless --path game -s res://tools/savecompat.gd
 ## Prints one line per fixture, then "SAVECOMPAT OK" or "SAVECOMPAT FAIL <reasons>" (exit 0/1).
 ## Regenerate a fixture only from the OLD commit (git worktree) so it stays genuinely old.
-## Safe on a real profile: every file in user:// is snapshotted first and put back byte for byte
-## at the end (files the run created are removed). A sentinel autosave is planted when there is
-## none, and the run fails if any snapshotted file did not come back unchanged.
+## It writes user://autosave.json, so it only runs in a DISPOSABLE profile: set RR_TEST_PROFILE=1
+## and point the user dir at an empty temp folder, e.g.
+##   XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 godot --headless --path game -s res://tools/savecompat.gd
+## Otherwise, or if user:// already holds any save/settings file, it refuses before writing
+## anything ("SAVECOMPAT REFUSED", exit 2). CI checks that refusal against a planted autosave.
 
 const DIR := "res://tools/fixtures/"
 const EXPECT_YEAR := 2029
@@ -26,48 +28,22 @@ func _fixtures() -> Array:
 	return out
 
 
-const SENTINEL := "{\"savecompat_sentinel\": 1}"
-var _snap := {}
-
-
-func _user_files() -> Array:
-	var out := []
+## Why this profile is not safe to write to, or "" when it is disposable.
+func _unsafe_profile() -> String:
+	if OS.get_environment("RR_TEST_PROFILE") != "1":
+		return "RR_TEST_PROFILE=1 is not set"
 	for f in DirAccess.get_files_at("user://"):
-		out.append("user://" + f)
-	return out
-
-
-func _snapshot() -> void:
-	if not FileAccess.file_exists("user://autosave.json"):
-		var w = FileAccess.open("user://autosave.json", FileAccess.WRITE)
-		w.store_string(SENTINEL)
-		w.close()
-	for f in _user_files():
-		_snap[f] = FileAccess.get_file_as_bytes(f)
-
-
-## Puts user:// back as it was; returns files that could not be restored exactly.
-func _restore() -> Array:
-	var bad := []
-	for f in _user_files():
-		if not _snap.has(f):
-			DirAccess.remove_absolute(f)
-	for f in _snap:
-		var w = FileAccess.open(f, FileAccess.WRITE)
-		if w == null:
-			bad.append(f)
-			continue
-		w.store_buffer(_snap[f])
-		w.close()
-		if FileAccess.get_file_as_bytes(f) != _snap[f]:
-			bad.append(f)
-	if FileAccess.get_file_as_string("user://autosave.json") == SENTINEL:
-		DirAccess.remove_absolute("user://autosave.json")
-	return bad
+		if f.get_extension() in ["json", "cfg", "save", "tres", "res"]:
+			return "user:// already has " + f
+	return ""
 
 
 func _run() -> void:
-	_snapshot()
+	var why := _unsafe_profile()
+	if why != "":
+		print("SAVECOMPAT REFUSED: %s. Run it in a disposable profile (see the header); nothing was written." % why)
+		quit(2)
+		return
 	var fails := []
 	var files := _fixtures()
 	if files.is_empty():
@@ -82,9 +58,6 @@ func _run() -> void:
 		var errs := await _check_ui(f, DIR + f)
 		print("savecompat ui %s: %s" % [f, "ok" if errs.is_empty() else "FAIL " + ", ".join(errs)])
 		fails.append_array(errs)
-	var bad := _restore()
-	if bad.size():
-		fails.append("user files not restored exactly: " + ", ".join(bad))
 	if fails.is_empty():
 		print("SAVECOMPAT OK")
 		quit(0)
