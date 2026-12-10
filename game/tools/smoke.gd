@@ -53,6 +53,14 @@ func _run() -> void:
 		print("SMOKE FAIL opening-date wording or tutorial text (playtest 7)")
 		quit(1)
 		return
+	# affordability is yearly need against uncommitted money, never total cost (President review)
+	var fp = m.sim.PJ.filter(func(q): return m.sim.st.proj[q.id].status == "proposed" and CQ7.fit(m.sim, q).size())
+	if fp.size():
+		var fx: Dictionary = CQ7.fit(m.sim, fp[0])
+		if absf(fx.need - float(fp[0].cost) / int(fp[0].yrs) * 1.15) > 1e-6 or fx.fits != (fx.need <= fx.free and fx.free > 0.0):
+			print("SMOKE FAIL CapitalQueue.fit")
+			quit(1)
+			return
 	var PP = load("res://app/paper.gd")
 	if PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan") != "“Landed in March.…” · Ana, 30, Vaughan" or PP._also_line("A strike ends. Trains run.") != "A strike ends.":
 		print("SMOKE FAIL paper ALSO THIS YEAR quote line (playtest 7): ", PP._also_line("“Landed in March. Took two buses.” · Ana, 30, Vaughan"))

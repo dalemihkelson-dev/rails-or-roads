@@ -417,6 +417,15 @@ func _proj_card(p: Dictionary) -> Control:
 			btn = UI.button("Cancel", func(): app._cancel(p.id))
 	elif s.status == "proposed":
 		v.add_child(UI.note(p.desc))
+		var ft: Dictionary = CapitalQueue.fit(app.sim, p)
+		if ft.size():
+			# yearly need against uncommitted money, never total cost (President review, playtest 7)
+			if ft.fits:
+				meta.append("✓ Fits: needs %s/yr, %s/yr uncommitted" % [UI.money(ft.need), UI.money(ft.free)])
+			elif UI.money(ft.need) == UI.money(ft.free):
+				meta.append("Needs a little more than the %s/yr uncommitted" % UI.money(ft.free))
+			else:
+				meta.append("Needs %s/yr, %s/yr uncommitted" % [UI.money(ft.need), UI.money(ft.free)])
 		meta.append("Budget %s" % UI.money(p.cost))
 		meta.append("%d yrs planned" % int(p.yrs))
 		if p.get("opex"):
@@ -426,7 +435,7 @@ func _proj_card(p: Dictionary) -> Control:
 			for src in srcs:
 				var hy: Dictionary = CapitalQueue.forecast(app.sim, src[0], p.side, {"id": p.id, "cost": p.cost, "yrs": p.yrs}).get(p.id, {})
 				if hy.size() and hy.paid_now and hy.share < 1.0:
-					meta.append("If funded %snow: overbooks your capital (every project gets %d%%), %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", roundi(hy.share * 100), CapitalQueue.opens_text(app.sim, hy.open)])
+					meta.append("If funded %snow: overbooks your capital (every project gets %d%%), %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", mini(99, roundi(hy.share * 100)), CapitalQueue.opens_text(app.sim, hy.open)])
 				elif hy.size() and not hy.paid_now:
 					meta.append("If funded %snow: waits (%s), %s" % [("from " + src[1] + " ") if srcs.size() > 1 else "", CapitalQueue.wait_reason(hy), CapitalQueue.opens_text(app.sim, hy.open)])
 			var hb = HBoxContainer.new()
@@ -465,12 +474,30 @@ func _proj_pane(v: VBoxContainer) -> void:
 		["Open or cancelled", "", func(p): return st.proj[p.id].status == "open" or st.proj[p.id].status == "cancelled"],
 	]
 	var seen = {}
+	var fundable := []
+	for p in app.sim.PJ:
+		if st.proj[p.id].status == "proposed" and p.by != "fed" and CapitalQueue.fit(app.sim, p).size():
+			fundable.append(p)
+	# proposals that fit this year's uncommitted money first, then smallest yearly need
+	var order: Array = app.sim.PJ.filter(func(p): return not fundable.has(p))
+	var fsort := fundable.duplicate()
+	fsort.sort_custom(func(a, b):
+		var fa: Dictionary = CapitalQueue.fit(app.sim, a)
+		var fb: Dictionary = CapitalQueue.fit(app.sim, b)
+		if fa.fits != fb.fits:
+			return fa.fits
+		return fa.need < fb.need)
+	order = fsort + order
+	var nfit := fundable.filter(func(p): return CapitalQueue.fit(app.sim, p).fits).size()
+	if fundable.size() and nfit == 0:
+		var fr: Dictionary = CapitalQueue.fit(app.sim, fundable[0])
+		v.add_child(UI.label("Nothing fits this year: projects already building take your capital (%s/yr left uncommitted). New ones would wait or slow the others down. Money frees up as projects open. Meanwhile, the Plan tab's fares, service levels, tolls and taxes change results without capital." % UI.money(fr.free), 13, UI.WARN, true))
 	for g in groups:
 		v.add_child(UI.heading(g[0], 19))
 		if g[1] != "":
 			v.add_child(UI.note(g[1]))
 		var n = 0
-		for p in app.sim.PJ:
+		for p in order:
 			if seen.has(p.id + g[0]):
 				continue
 			if g[2].call(p):
