@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-10 - Cinematic tier: follow-up review fixes (ChatGPT review of 5a924b1)
+- AI: Claude (CTO). Branch claude/project-thread-xfg9gj (PR 31, draft).
+- Unsupported renderer: set_quality uses an effective tier (Cinematic only if GfxCinematic.supported(), else exactly High, detail off); Settings shows "Cinematic needs the Forward+ renderer; showing High instead."
+- Repeated apply: _push re-applies a tier value only where it is back at its original (caller reset it); values the game changed meanwhile (weather) are kept.
+- gfx_compare: rejects frames < 1, unmatched view filter, missing output folder, and a non-disposable user:// profile (needs XDG_DATA_HOME/APPDATA temp dir or --real-profile); checks PNG/JSON write errors; records adapter/vendor/method/driver/frames; per-view p50/p95; default 20 frames per view.
+- Tests (automated, software lavapipe): cinematic_test.gd now 22 checks incl. real city3d.set_quality 2->3->3->0 transitions and unsupported q3 (GfxCinematic.force_supported test hook): 0 failures. check.gd 0 failures, smoke OK. gfx_compare downtown_day 5 frames, disposable profile: High p50 1794 / p95 3397 ms, Cinematic p50 1908 / p95 3997 ms (software, relative only). Invalid-input paths each exit 2 with a message.
+- Open: real-GPU numbers (Dale's laptop).
+
 ## 2026-12-09 - Cinematic tier: review fixes (ChatGPT review of 620d9c0)
 - AI: Claude (CTO). Game: Right of Way. Dept: graphics. Branch: claude/project-thread-xfg9gj (PR 31, draft).
 - Fixes: (1) compositor `lin_z` treats reverse-Z depth 0 (sky) and near-zero w as "far" and filters NaN/Inf, so no NaN reaches the outline or colour. (2) `GfxCinematic.supported()` requires `get_current_rendering_method() == "forward_plus"`, not just a RenderingDevice (Mobile has one). (3) Restore is per object (env and sun each keep their own saved values, so a sun added later is handled) and only restores a value that still equals what the tier set; values the game changed meanwhile (quality level, weather, season) are kept. This also fixes a real bug: Cinematic -> Low restored SSIL on.

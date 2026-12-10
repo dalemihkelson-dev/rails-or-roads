@@ -3,6 +3,9 @@ extends SceneTree
 ## saves side-by-side screenshots and reports frame time and draw calls per tier.
 ## xvfb-run godot --path game --rendering-method forward_plus -s res://tools/gfx_compare.gd -- <out dir> [frames] [view name filter]
 ## CI renders in software (lavapipe), so frame times are only relative; draw calls are exact.
+## It opens the real game and advances the simulation, so run it with a disposable profile:
+##   XDG_DATA_HOME=$(mktemp -d) xvfb-run ...   (Windows: set APPDATA to an empty folder)
+## or pass --real-profile after the view filter to accept writing to your normal user:// folder.
 
 # name, lon, lat, dist, yaw, pitch, time of day
 const VIEWS := [
@@ -40,10 +43,32 @@ func _place(m, v: Array) -> void:
 	c._apply_daylight()
 
 
+func _fail(msg: String) -> void:
+	printerr("gfx_compare: " + msg)
+	quit(2)
+
+
+func _pct(a: Array, p: float) -> float:
+	var t := a.duplicate()
+	t.sort()
+	return t[clampi(int(ceil(t.size() * p)) - 1, 0, t.size() - 1)]
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() else "/tmp"
-	var frames: int = int(args[1]) if args.size() > 1 else 6
+	var frames: int = int(args[1]) if args.size() > 1 else 20
+	var filter: String = args[2] if args.size() > 2 else ""
+	if frames < 1:
+		return _fail("frames must be at least 1")
+	var views: Array = VIEWS.filter(func(v): return filter == "" or String(v[0]).contains(filter))
+	if views.is_empty():
+		return _fail("no view matches '%s'" % filter)
+	if not DirAccess.dir_exists_absolute(out):
+		return _fail("output folder does not exist: " + out)
+	var udir := OS.get_user_data_dir()
+	if not (udir.begins_with("/tmp") or "--real-profile" in args):
+		return _fail("user data dir %s is not disposable; set XDG_DATA_HOME to a temp dir or pass --real-profile" % udir)
 	root.size = Vector2i(1600, 900)
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -64,32 +89,43 @@ func _run() -> void:
 	m.sim.st.clock.day = 190
 	m.city3d.set_weather("clear", 1)
 	m.city3d.ground_snow = 0.0
-	var report := {}
+	var report := {"renderer": {"adapter": RenderingServer.get_video_adapter_name(),
+		"vendor": RenderingServer.get_video_adapter_vendor(), "type": RenderingServer.get_video_adapter_type(),
+		"method": RenderingServer.get_current_rendering_method(), "driver": RenderingServer.get_current_rendering_driver_name(),
+		"frames_per_view": frames}}
+	if frames < 20:
+		print("gfx_compare: note: under 20 frames per view, p95 is rough")
 	for q in [2, 3]:
 		m.city3d.set_quality(q)
-		var times: Array = []
+		var all: Array = []
 		var calls := 0.0
-		for v in VIEWS:
-			if args.size() > 2 and not String(v[0]).contains(args[2]):
-				continue
+		var per_view := {}
+		for v in views:
 			_place(m, v)
 			await _wait(6)
+			var times: Array = []
 			for i in frames:
 				var t0 := Time.get_ticks_usec()
 				await process_frame
 				await RenderingServer.frame_post_draw
 				times.append((Time.get_ticks_usec() - t0) / 1000.0)
 				calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-			var img = root.get_texture().get_image()
-			img.save_png("%s/q%d_%s.png" % [out, q, v[0]])
+			all.append_array(times)
+			per_view[v[0]] = {"p50_ms": snappedf(_pct(times, 0.5), 0.1), "p95_ms": snappedf(_pct(times, 0.95), 0.1)}
+			var path := "%s/q%d_%s.png" % [out, q, v[0]]
+			var err := root.get_texture().get_image().save_png(path)
+			if err != OK:
+				return _fail("could not write %s (error %d)" % [path, err])
 			print("GFX shot q%d %s" % [q, v[0]])
-		times.sort()
 		var sum := 0.0
-		for t in times:
+		for t in all:
 			sum += t
-		report["q%d" % q] = {"avg_ms": snappedf(sum / times.size(), 0.1), "p95_ms": snappedf(times[int(times.size() * 0.95)], 0.1), "draw_calls": int(calls / times.size())}
+		report["q%d" % q] = {"avg_ms": snappedf(sum / all.size(), 0.1), "p95_ms": snappedf(_pct(all, 0.95), 0.1),
+			"draw_calls": int(calls / all.size()), "views": per_view}
 		print("GFX q%d %s" % [q, JSON.stringify(report["q%d" % q])])
 	var f := FileAccess.open(out + "/gfx_compare.json", FileAccess.WRITE)
+	if f == null:
+		return _fail("could not write gfx_compare.json (error %d)" % FileAccess.get_open_error())
 	f.store_string(JSON.stringify(report, "\t"))
 	f.close()
 	quit(0)

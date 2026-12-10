@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 
 const Audio := preload("res://ui/audio.gd")
+const GfxCinematic := preload("res://map/gfx_cinematic.gd")
 
 var app
 
@@ -135,11 +136,18 @@ func _settings_dialog() -> void:
 	for q in ["Low (fast)", "Medium", "High", "Cinematic (strong graphics card)"]:
 		qo.add_item(q)
 	qo.select(int(s.quality))
-	qo.item_selected.connect(func(i):
-		_set_setting("quality", i)
-		app.city3d.set_quality(i))
 	qr.add_child(qo)
 	v.add_child(qr)
+	var qnote = UI.label("", 12)
+	var note = func(i):
+		qnote.text = "Cinematic needs the Forward+ renderer; showing High instead." if i >= 3 and not GfxCinematic.supported() else ""
+		qnote.visible = qnote.text != ""
+	note.call(int(s.quality))
+	v.add_child(qnote)
+	qo.item_selected.connect(func(i):
+		_set_setting("quality", i)
+		app.city3d.set_quality(i)
+		note.call(i))
 	var dn = CheckBox.new()
 	dn.text = "Day and night cycle in the 3D city"
 	dn.button_pressed = s.daynight

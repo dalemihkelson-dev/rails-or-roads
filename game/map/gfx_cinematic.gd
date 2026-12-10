@@ -179,7 +179,12 @@ static func _sun_values() -> Dictionary:
 
 ## True only on the Forward+ renderer (Mobile also has a RenderingDevice but no volumetric fog,
 ## and Compatibility has neither).
+static var force_supported := false  # tests only: lets headless runs exercise apply()
+
+
 static func supported() -> bool:
+	if force_supported:
+		return true
 	return RenderingServer.get_rendering_device() != null \
 		and RenderingServer.get_current_rendering_method() == "forward_plus"
 
@@ -200,8 +205,18 @@ static func _push(obj: Object, values: Dictionary) -> void:
 		for k in values:
 			saved[k] = obj.get(k)
 		obj.set_meta(_META, saved)
+		for k in values:
+			obj.set(k, values[k])
+		return
+	# Already on (e.g. set_quality(3) again): re-apply a value only where it is back at the original
+	# (the caller reset it); a value the game changed since (weather, season) is left alone.
+	var saved: Dictionary = obj.get_meta(_META)
 	for k in values:
-		obj.set(k, values[k])
+		if not saved.has(k):
+			saved[k] = obj.get(k)
+			obj.set(k, values[k])
+		elif _same(obj.get(k), saved[k]):
+			obj.set(k, values[k])
 
 
 static func _pop(obj: Object, values: Dictionary) -> void:
