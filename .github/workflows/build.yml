@@ -69,18 +69,21 @@ jobs:
 
       - name: Old saves still load (save compatibility)
         run: |
-          # refusal: with a player's own autosave in the real profile it must write nothing
-          UD="${XDG_DATA_HOME:-$HOME/.local/share}/Rails or Roads GTA"
+          # refusal test in its own throwaway profile: a stand-in "player" autosave must survive
+          # (never plant or delete files in the runner's real profile; see Dot's review on PR 29)
+          REFUSE_HOME=$(mktemp -d)
+          UD="$REFUSE_HOME/Rails or Roads GTA"
           mkdir -p "$UD" && echo '{"player": "own save"}' > "$UD/autosave.json"
           before=$(sha256sum "$UD/autosave.json")
           set +e
-          RR_TEST_PROFILE=1 timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse1.log 2>&1; r1=$?
-          timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse2.log 2>&1; r2=$?
+          XDG_DATA_HOME="$REFUSE_HOME" RR_TEST_PROFILE=1 timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse1.log 2>&1; r1=$?
+          XDG_DATA_HOME="$REFUSE_HOME" timeout 120 godot --headless --path game -s res://tools/savecompat.gd > refuse2.log 2>&1; r2=$?
           set -e
+          grep -q "user:// already has autosave.json" refuse1.log || { echo "refusal ran outside the temp profile"; cat refuse1.log; exit 1; }
           cat refuse1.log refuse2.log | grep REFUSED
           [ "$r1" = 2 ] && [ "$r2" = 2 ] || { echo "savecompat did not refuse ($r1, $r2)"; exit 1; }
           [ "$(sha256sum "$UD/autosave.json")" = "$before" ] || { echo "savecompat changed the player's autosave"; exit 1; }
-          rm "$UD/autosave.json"
+          rm -rf "$REFUSE_HOME"
           # the real run, in a throwaway profile
           XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 timeout 300 godot --headless --path game -s res://tools/savecompat.gd 2>&1 | tee savecompat.log
           grep -q "SAVECOMPAT OK" savecompat.log
