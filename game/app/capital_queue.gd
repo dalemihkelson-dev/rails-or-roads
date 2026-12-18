@@ -15,7 +15,7 @@ static func pot(sim, by: String, side: String) -> float:
 	var st: Dictionary = sim.st
 	var p = st.get("pots", {}).get(by)
 	# deal money signed this year is not in last year's pot yet
-	var deal: float = sim.deal_pot_delta(side) if by == "you" and sim.has_method("deal_pot_delta") else 0.0
+	var deal: float = sim.deal_pot_delta(side, by) if (by == "you" or by == "mx") and sim.has_method("deal_pot_delta") else 0.0
 	if p is Dictionary and p.has(side):
 		return maxf(0.0, float(p[side]) + deal)
 	if by != "you":

@@ -149,7 +149,7 @@ func _deals_card(v: VBoxContainer) -> void:
 	var held: Array = sim.deals_active()
 	var D: Dictionary = sim._deals()
 	var sec = UI.section("🤝 Funding deals")
-	var income: float = sim.deal_income("t") + sim.deal_income("r")
+	var income: float = sim.deal_income("t") + sim.deal_income("r") + sim.deal_income("t", "mx")
 	sec.add_child(UI.note("Others will put money into your capital for a promise or a result. You can hold %d at a time.%s%s" % [sim.DEAL_SLOTS,
 		(" Deals pay you %s this year." % UI.money(income)) if income > 0 else "",
 		(" Kept %d, broken or missed %d." % [int(D.kept), int(D.broken)]) if int(D.kept) + int(D.broken) > 0 else ""]))

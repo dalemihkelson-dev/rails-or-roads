@@ -213,13 +213,13 @@ func _deal_pays(d: Dictionary) -> bool:
 
 
 ## Deal money due at the next year-end, for one side ("t" or "r").
-func deal_income(side: String) -> float:
+func deal_income(side: String, by: String = "you") -> float:
 	if not _deals_on():
 		return 0.0
 	var sp: float = float(st.pol.split) / 100.0
 	var sum := 0.0
 	for d in _deals().active:
-		if not _deal_pays(d):
+		if str(d.get("to", "you")) != by or not _deal_pays(d):
 			continue
 		var where: String = str(d.get("side", "t"))
 		if where == "flex":
@@ -230,20 +230,24 @@ func deal_income(side: String) -> float:
 
 
 ## Deal money that will arrive this year but was not in last year's capital (so "what fits"
-## is right in the same year you sign).
-func deal_pot_delta(side: String) -> float:
-	if not _deals_on():
+## is right in the same year you sign). `by` is the budget: "you", or "mx" for city
+## co-funding of a project a premier builds from the agency's budget.
+func deal_pot_delta(side: String, by: String = "you") -> float:
+	if not _deals_on() or (by != "you" and by != "mx"):
 		return 0.0
-	return deal_income(side) - float(_deals().inpots.get(side, 0.0))
+	return deal_income(side, by) - float(_deals().inpots.get(side if by == "you" else by + ":" + side, 0.0))
 
 
 func _deals_pay() -> void:
 	var D := _deals()
 	var t := deal_income("t")
 	var r := deal_income("r")
+	var mx := deal_income("t", "mx")
 	st.fx.grantT += t
 	st.fx.grantR += r
-	D.inpots = {"t": t, "r": r}
+	if mx > 0.0:
+		st.fx.grantMx = float(st.fx.get("grantMx", 0.0)) + mx
+	D.inpots = {"t": t, "r": r, "mx:t": mx}
 	for d in D.active:
 		if _deal_pays(d):
 			d.paid = float(d.get("paid", 0.0)) + float(d.pay)
@@ -307,6 +311,8 @@ func _deals_year() -> void:
 					if pid != "":
 						var p: Dictionary = PI[pid]
 						d.proj = pid
+						# the city pays into the budget that builds the project
+						d.to = "mx" if st.proj[pid].get("by") == "mx" else "you"
 						d.pay = float(p.cost) * DEAL_CITY_SHARE / maxf(1.0, float(p.yrs))
 						d.until = y + int(p.yrs)
 						st.buzz += 1
@@ -316,6 +322,11 @@ func _deals_year() -> void:
 	# a clawback lands after the year was recorded: keep the record in step
 	if st.debt != debt0 and not st.hist.is_empty() and int(st.hist[-1].y) == y:
 		st.hist[-1].debt = st.debt
+	# a clawback can push the debt over the limit after this year's check already ran
+	if st.debt > debt0 and not st.over and stakes() and float(st.debt) > BROKE_DEBT:
+		st.over = true
+		st.overWhy = "broke"
+		news(Region.f("The books have collapsed: the {sub_noun} takes over the authority's finances and replaces you."))
 	if st.over:
 		# nothing is left open in a finished career: deals not yet due just end
 		for d in D.active.duplicate():

@@ -1338,6 +1338,10 @@ func capital(fin: Dictionary) -> void:
 	var ps: float = sp if st.sandbox else st.prov.split
 	var reformCost: float = 0.0 if st.sandbox else st.mx.reformInvest * .1
 	pots.mx = {"t": maxf(0, fin.provCap * ps - reformCost), "r": 0.0}
+	if float(st.fx.get("grantMx", 0.0)) > 0.0:
+		# one-off money for the transit agency (desktop funding deals; never set in parity runs)
+		pots.mx.t += float(st.fx.grantMx)
+		st.fx.grantMx = 0.0
 	pots.prov = {"t": 0.0, "r": fin.provCap * (1 - ps)}
 	for ci in CITIES.size():
 		var c: Dictionary = CITIES[ci]

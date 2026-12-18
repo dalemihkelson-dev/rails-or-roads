@@ -310,6 +310,16 @@ func _deal_rules(rid: String) -> void:
 		_fail(tag + ": clawback of a missed result did not reach the debt (%.2f)" % back)
 	if rec_gap > 1e-9:
 		_fail(tag + ": the year's record misses the clawback by %.3f" % rec_gap)
+	# a clawback that takes the debt over the limit ends the career that same year
+	s = _new(11)
+	_year(s)
+	d = _hold(s, "riders", {"from": 0.0})
+	d.by = int(s.st.year) + 1
+	d.until = d.by
+	d.paid = 2.0 * (s.BROKE_DEBT + 5.0)
+	_year(s)
+	if not s.st.over or s.st.get("overWhy") != "broke" or s.deals_active().size() != 0:
+		_fail(tag + ": debt at %.1f after a clawback, but the career goes on (%s)" % [float(s.st.debt), str(s.st.get("overWhy", ""))])
 	# a deal due in the last year of the career is still judged, and nothing stays open
 	s = GameSim.new()
 	s.newGame(11, 2032, {"role": {"kind": "chief", "stakes": true}})
@@ -397,10 +407,24 @@ func _deal_rules(rid: String) -> void:
 		_year(pr)
 		if pd.get("proj") != pp.id or float(pd.get("pay", 0.0)) <= 0.0:
 			_fail(tag + ": city co-funding did not attach to the premier's project")
+		# the city's money lands in the agency budget that builds it, not the authority's
+		var tw = _new(11, {"kind": "premier", "stakes": true})
+		_year(tw)
+		tw.startProject(pp.id, src)
+		_year(tw)
+		if pd.get("to") != "mx" or absf(pr.deal_pot_delta("t", "mx") - float(pd.pay)) > 1e-9 or absf(CQ.pot(pr, "mx", "t") - (CQ.pot(tw, "mx", "t") + float(pd.pay))) > 1e-9:
+			_fail(tag + ": the capital forecast does not show city money in the agency budget")
 		var before: float = float(pd.paid)
 		_year(pr)
+		_year(tw)
 		if float(pd.paid) <= before and pr.deals_done().is_empty():
 			_fail(tag + ": city co-funding did not pay the premier")
+		var got: float = float(pr.st.pots.mx.t) - float(tw.st.pots.mx.t)
+		var you_gap: float = absf(float(pr.st.pots.you.t) - float(tw.st.pots.you.t))
+		if absf(got - float(pd.pay)) > 1e-6 or you_gap > 1e-6:
+			_fail(tag + ": city money reached the agency budget as %.3f (authority gap %.3f), expected %.3f" % [got, you_gap, float(pd.pay)])
+		if absf(pr.deal_pot_delta("t", "mx")) > 1e-9:
+			_fail(tag + ": city money counted twice in the agency forecast")
 	# an offer left alone is withdrawn; two held deals stop new offers; mayors get none
 	s = _new(11)
 	var seen_offer := false
