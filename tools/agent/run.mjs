@@ -175,7 +175,7 @@ async function review(a) {
     if (zs) { result.reviewers.push({ ...r, verdict: 'missing', summary: zs, findings: [] }); continue; }
     if (diff.length > L.PROVIDERS[r.provider].maxChars) { result.reviewers.push({ ...r, verdict: 'missing', summary: 'diff too big for this reviewer', findings: [] }); continue; }
     const ans = await ask(r.provider, r.model, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
-    const v = ans.problem && !ans.text ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);
+    const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);  // any provider problem (e.g. cut off) = no verdict
     result.reviewers.push({ ...r, ...v });
   }
   const vs = result.reviewers.map(r => r.verdict);
