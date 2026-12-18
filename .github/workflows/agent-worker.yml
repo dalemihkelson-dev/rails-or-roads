@@ -276,11 +276,14 @@ jobs:
           gh api -X DELETE "$R/issues/$ISSUE/labels/agent:running" > /dev/null 2>&1 || true
           gh api -X DELETE "$R/issues/$ISSUE/labels/agent:ready" > /dev/null 2>&1 || true
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          if [[ "$PR" =~ ^[0-9]+$ ]] && [ -f "$RUNNER_TEMP/rv/review.json" ]; then
-            overall=$(jq -r '.overall' "$RUNNER_TEMP/rv/review.json")
+          if [[ "$PR" =~ ^[0-9]+$ ]]; then
+            # the PR exists: report it whatever happened to the review (no review file = review missing)
+            mkdir -p "$RUNNER_TEMP/rv"; rv="$RUNNER_TEMP/rv/review.json"
+            [ -f "$rv" ] || { echo '{"overall":"missing","note":"the review job did not finish; the owner reviews this PR","reviewers":[]}' > "$rv"; }
+            overall=$(jq -r '.overall' "$rv")
             body=$(jq -r --arg u "$run_url" '"### Agent review (advisory; the owner decides)\n\n**Overall: " + .overall + "**" + (if .note then "\n\n" + .note else "" end) + "\n\n" +
               ([.reviewers[] | "- `" + .provider + "/" + .model + "` (" + .maker + "): **" + .verdict + "**: " + .summary + (if (.findings|length)>0 then "\n" + ([.findings[] | "  - " + .] | join("\n")) else "" end)] | join("\n")) +
-              "\n\n[run](" + $u + ")"' "$RUNNER_TEMP/rv/review.json")
+              "\n\n[run](" + $u + ")"' "$rv")
             jq -n --arg b "$body" '{body:$b}' | gh api "$R/issues/$PR/comments" --input - > /dev/null
             case "$overall" in accept) l=agent:review-accept;; changes) l=agent:review-changes;; *) l=agent:review-missing;; esac
             gh api -X POST "$R/issues/$PR/labels" -f "labels[]=$l" > /dev/null || true
