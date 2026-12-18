@@ -163,10 +163,11 @@ async function review(a) {
   fs.mkdirSync(out, { recursive: true });
   const issue = JSON.parse(fs.readFileSync(a.issue, 'utf8'));
   const job = L.parseIssue(issue.body);
-  const diff = fs.readFileSync(a.diff, 'utf8').slice(0, 60_000);
+  const diff = fs.readFileSync(a.diff, 'utf8');  // never truncated: a reviewer must see the whole change
   const result = { v: 1, issue: issue.number, writer: a['writer-model'] || null, reviewers: [], overall: 'missing' };
   const write = () => { fs.writeFileSync(path.join(out, 'review.json'), JSON.stringify(result, null, 2) + '\n'); say('review: ' + JSON.stringify(result)); };
   if (stopProblem()) { result.note = stopProblem(); write(); return 0; }
+  if (diff.length > 60_000) { result.note = 'diff is over 60,000 characters: too big for an agent review; the owner reviews it'; write(); return 0; }
   const panel = L.pickReviewers(a['writer-model'], env, 2);
   if (!panel.length) { result.note = 'no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)'; write(); return 0; }
   for (const r of panel) {
