@@ -1,0 +1,96 @@
+// node --test tools/agent/test/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../lib.mjs';
+
+test('path allowlist', () => {
+  for (const ok of ['game/map/festivals.gd', 'game/data/regions/gtha/tables.json', 'docs/region-packs.md', 'README.md', 'CHANGELOG.md'])
+    assert.equal(L.pathProblem(ok), null, ok);
+  for (const bad of ['AGENTS.md', 'game/AGENTS.md', 'AI_HANDOFF.md', '.github/workflows/build.yml', 'tools/agent/lib.mjs',
+    'game/tools/fixtures/save_8d08867.json', 'game/../tools/x.gd', 'game/project.godot', 'game/assets/LICENSES.md',
+    'game/.hidden/x.gd', '/etc/passwd', 'game/x.sh', 'harness/run.js', 'game\\x.gd', ''])
+    assert.ok(L.pathProblem(bad), bad);
+});
+
+test('parseIssue reads control lines and keeps the task', () => {
+  const p = L.parseIssue('File: game/map/festivals.gd\nLines: 10-40\nProvider: Gemini\nBlocked-by: PR #47\n\nRename the fair.\nKeep keys.');
+  assert.equal(p.file, 'game/map/festivals.gd');
+  assert.deepEqual(p.lines, [10, 40]);
+  assert.equal(p.provider, 'gemini');
+  assert.deepEqual(p.blockedBy, [47]);
+  assert.equal(p.task, 'Rename the fair.\nKeep keys.');
+  assert.equal(L.parseIssue('File: a.gd\nLines: 9-2').lines, 'bad');
+});
+
+test('only owner issues are jobs', () => {
+  assert.equal(L.issueProblem({ state: 'open', user: { login: 'dale' } }, 'dale'), null);
+  assert.ok(L.issueProblem({ state: 'open', user: { login: 'stranger' } }, 'dale'));
+  assert.ok(L.issueProblem({ state: 'closed', user: { login: 'dale' } }, 'dale'));
+  assert.ok(L.issueProblem({ state: 'open', user: { login: 'dale' }, pull_request: {} }, 'dale'));
+});
+
+test('edit blocks apply exactly once, tolerate trailing spaces, refuse ambiguity', () => {
+  const src = 'func a():\n\tvar x = 1  \n\treturn x\n\nfunc b():\n\treturn 2\n';
+  const b = L.parseBlocks('<<<<<<< SEARCH\n\tvar x = 1\n=======\n\tvar x = 3\n>>>>>>> REPLACE');
+  assert.ok(!b.error);
+  const r = L.applyBlocks(src, b.blocks);
+  assert.equal(r.text, 'func a():\n\tvar x = 3  \n\treturn x\n\nfunc b():\n\treturn 2\n');
+  const t = L.applyBlocks(src, [{ search: '\tvar x = 1\n\treturn x', replace: '\treturn 1' }]);
+  assert.equal(t.text, 'func a():\n\treturn 1\n\nfunc b():\n\treturn 2\n');
+  const amb = L.applyBlocks('x\nx\n', [{ search: 'x', replace: 'y' }]);
+  assert.match(amb.error, /2 places/);
+  assert.match(L.applyBlocks(src, [{ search: 'nope', replace: 'y' }]).error, /not found/);
+  assert.match(L.parseBlocks('NO_EDIT: needs two files').error, /declined/);
+  assert.match(L.parseBlocks('hello').error, /no edit blocks/);
+  assert.equal(L.applyBlocks('a$&b', [{ search: 'a$&b', replace: '$&$1' }]).text, '$&$1');
+});
+
+test('window splice', () => {
+  const c = 'l1\nl2\nl3\nl4';
+  assert.equal(L.windowOf(c, [2, 3]), 'l2\nl3');
+  assert.equal(L.splice(c, [2, 3], 'X'), 'l1\nX\nl4');
+});
+
+test('makers and reviewer panel: other makers only, never Anthropic, needs owner confirmations', () => {
+  assert.equal(L.makerOf('gemini-3.5-flash'), 'google');
+  assert.equal(L.makerOf('openai/gpt-oss-120b'), 'openai');
+  assert.equal(L.makerOf('kimi-k3'), 'moonshot');
+  const env = { OPENCODE_GO_API_KEY: 'k'.repeat(20), GO_USE_BALANCE_OFF: 'yes', GROQ_API_KEY: 'g'.repeat(20), GROQ_FREE_PLAN_CONFIRMED: 'yes' };
+  assert.deepEqual(L.pickReviewers('gemini-3.5-flash', env).map(r => r.model), ['grok-4.7', 'kimi-k3']);
+  assert.deepEqual(L.pickReviewers('grok-4.7', env).map(r => r.model), ['kimi-k3', 'glm-5.4']);
+  assert.deepEqual(L.pickReviewers('gemini-x', { OPENCODE_GO_API_KEY: 'k'.repeat(20) }), []);
+  assert.deepEqual(L.pickReviewers('gemini-x', { GROQ_API_KEY: 'g'.repeat(20), GROQ_FREE_PLAN_CONFIRMED: 'yes' }).map(r => r.maker), ['openai']);
+});
+
+test('writer choice', () => {
+  assert.equal(L.writerChoice({}, { GEMINI_API_KEY: 'x'.repeat(20), GEMINI_FREE_TIER_CONFIRMED: 'yes' }).provider, 'gemini');
+  assert.ok(L.writerChoice({}, { GEMINI_API_KEY: 'x'.repeat(20) }).problem);
+  assert.ok(L.writerChoice({ provider: 'openrouter', model: 'x/y' }, { OPENROUTER_API_KEY: 'x'.repeat(20) }).problem);
+  assert.equal(L.writerChoice({ provider: 'openrouter', model: 'x/y:free' }, { OPENROUTER_API_KEY: 'x'.repeat(20) }).model, 'x/y:free');
+  assert.ok(L.writerChoice({ provider: 'nope' }, {}).problem);
+});
+
+test('verdict parsing', () => {
+  assert.equal(L.parseVerdict('ok {"verdict":"accept","summary":"fine","findings":[]}').verdict, 'accept');
+  assert.equal(L.parseVerdict('{"verdict":"maybe"}').verdict, 'missing');
+  assert.equal(L.parseVerdict('no json').verdict, 'missing');
+});
+
+test('queue skips files open PRs touch, blocked jobs and strangers', () => {
+  const lab = n => [{ name: n }];
+  const issues = [
+    { number: 5, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: game/sim/sim_core.gd\nx' },
+    { number: 6, state: 'open', user: { login: 'eve' }, labels: lab('agent:queued'), body: 'File: game/map/festivals.gd\nx' },
+    { number: 7, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: game/map/festivals.gd\nBlocked-by: #47\nx' },
+    { number: 8, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: game/app/panes.gd\nx' },
+    { number: 9, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: docs/region-packs.md\nx' },
+  ];
+  const prs = { 47: { open: true, agent: false, files: ['game/sim/sim_core.gd'] }, 50: { open: true, agent: true, files: ['game/app/panes.gd'] } };
+  const r = L.pickNext(issues, prs, 'dale');
+  assert.equal(r.pick, 9);
+  assert.deepEqual(r.skipped.map(s => s.number), [5, 7, 8]);
+});
+
+test('redact', () => {
+  assert.equal(L.redact('key sk-abcdefghij here', ['sk-abcdefghij']), 'key [redacted] here');
+});
