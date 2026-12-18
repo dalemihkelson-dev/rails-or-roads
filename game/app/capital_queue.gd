@@ -14,8 +14,10 @@ const STRETCH_COST := 0.03   # keep equal to sim_core.gd STRETCH_COST
 static func pot(sim, by: String, side: String) -> float:
 	var st: Dictionary = sim.st
 	var p = st.get("pots", {}).get(by)
+	# deal money signed this year is not in last year's pot yet
+	var deal: float = sim.deal_pot_delta(side) if by == "you" and sim.has_method("deal_pot_delta") else 0.0
 	if p is Dictionary and p.has(side):
-		return maxf(0.0, float(p[side]))
+		return maxf(0.0, float(p[side]) + deal)
 	if by != "you":
 		return 0.0
 	# before the first year has run there are no pots yet: estimate from the finance preview
@@ -23,7 +25,7 @@ static func pot(sim, by: String, side: String) -> float:
 	if not f.has("free"):
 		return 0.0
 	var sp: float = st.pol.split / 100.0
-	return maxf(0.0, f.free * sp + f.fedT) if side == "t" else maxf(0.0, f.free * (1 - sp) + f.fedR)
+	return maxf(0.0, f.free * sp + f.fedT + deal) if side == "t" else maxf(0.0, f.free * (1 - sp) + f.fedR + deal)
 
 
 ## Forecast for every project that budget is building on that side, plus an optional

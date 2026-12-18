@@ -44,6 +44,15 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 	st.v8 = {"rules": 2 if stakes() else 1}
 
 
+## Your own approval. Before the first year has run, a premier or mayor has no rating of
+## their own yet, so the region's stands in.
+func my_appr() -> float:
+	match role_kind():
+		"premier": return float(st.prov.get("appr", st.approval))
+		"mayor": return float(st.city[role_city()].get("appr", st.approval))
+	return float(st.approval)
+
+
 # ================================================================ the do-nothing forecast
 func _base_key() -> String:
 	var r: Dictionary = role()
@@ -122,8 +131,8 @@ func step() -> void:
 
 
 # ================================================================ career rules 2: goals and score
-const GOAL_SHARE := .02      # transit share above the forecast
-const GOAL_TTI := .02        # rush-hour delay below the forecast (2 points)
+const GOAL_SHARE := .03      # transit share above the forecast
+const GOAL_TTI := .03        # rush-hour delay below the forecast (3 points)
 
 
 func goals() -> Array:

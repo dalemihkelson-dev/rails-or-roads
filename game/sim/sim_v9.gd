@@ -36,9 +36,9 @@ const DEALS := [
 	["riders", "🚆", "{nation}", "Ridership compact", "result", 4, .8, "t"],
 	["traffic", "🚗", "{state}", "Congestion compact", "result", 4, .8, "flex"],
 	["air", "🌿", "{nation}", "Clean air fund", "result", 4, .6, "t"],
-	["bike", "🚲", "The region's mayors", "Safe streets fund", "result", 3, .5, "t"],
-	["fare", "🎟️", "The riders' alliance", "Fare freeze", "pledge", 4, .5, "t"],
-	["price", "🏢", "The board of trade", "No new charges on drivers", "pledge", 4, .8, "flex"],
+	["bike", "🚲", "the region's mayors", "Safe streets fund", "result", 3, .5, "t"],
+	["fare", "🎟️", "the riders' alliance", "Fare freeze", "pledge", 4, .5, "t"],
+	["price", "🏢", "the board of trade", "No new charges on drivers", "pledge", 4, .8, "flex"],
 	["service", "🚉", "{state}", "Frequent trains", "pledge", 4, .6, "t"],
 	["city", "🏙️", "", "City co-funding", "start", 2, 0.0, "t"],
 ]
@@ -90,6 +90,12 @@ func deal_who(d: Dictionary) -> String:
 	return Region.f(str(dealById(d.id)[2]))
 
 
+## deal_who with a capital first letter, for the start of a sentence.
+func deal_Who(d: Dictionary) -> String:
+	var w := deal_who(d)
+	return w.substr(0, 1).to_upper() + w.substr(1)
+
+
 func deal_title(d: Dictionary) -> String:
 	var t: Array = dealById(d.id)
 	return "%s %s" % [t[1], t[3]]
@@ -100,10 +106,10 @@ func deal_ask(d: Dictionary) -> String:
 	var c: Dictionary = d.ctx
 	var by: int = int(d.by)
 	match d.id:
-		"riders": return "Get transit's share of trips %s points above the do-nothing forecast by %d." % [JS.fixed_str(DEAL_RIDERS * 100, 1), by]
-		"traffic": return "Get rush-hour delay %s points below the do-nothing forecast by %d." % [JS.fixed_str(DEAL_TRAFFIC * 100, 1), by]
-		"air": return "Get transport CO₂ %s%% below the do-nothing forecast by %d." % [JS.fixed_str(DEAL_AIR * 100, 1), by]
-		"bike": return "Build %d km more bike lanes and sidewalks than the do-nothing forecast by %d." % [roundi(DEAL_BIKE), by]
+		"riders": return "Get transit's share of trips to %s points above the do-nothing forecast by %d (%s more than today)." % [JS.fixed_str((float(c.from) + DEAL_RIDERS) * 100, 1), by, JS.fixed_str(DEAL_RIDERS * 100, 1)]
+		"traffic": return "Get rush-hour delay to %s points below the do-nothing forecast by %d (%s more than today)." % [JS.fixed_str((DEAL_TRAFFIC - float(c.from)) * 100, 1), by, JS.fixed_str(DEAL_TRAFFIC * 100, 1)]
+		"air": return "Get transport CO₂ to %s%% below the do-nothing forecast by %d (%s more than today)." % [JS.fixed_str((DEAL_AIR - float(c.from)) * 100, 1), by, JS.fixed_str(DEAL_AIR * 100, 1)]
+		"bike": return "Build %d km more bike lanes and sidewalks than the do-nothing forecast would by %d." % [roundi(DEAL_BIKE), by]
 		"fare": return "Keep the base fare at $%s or less until %d." % [JS.fixed_str(float(c.fare), 2), by]
 		"price": return "No increase in the fuel tax, tolls, the congestion charge, the parking levy or the registration tax until %d." % by
 		"service": return Region.f("Run {commuter_trains}s at %d%% of 2026 service or more until %d.") % [roundi(float(c.go)), by]
@@ -130,18 +136,20 @@ func deal_status(d: Dictionary) -> Dictionary:
 	var I := impact()
 	match d.id:
 		"riders":
-			var v: float = float(I.get("share", 0.0))
-			return {"ok": v >= DEAL_RIDERS, "text": "now %s pts of +%s" % [_signed(v * 100, 2), JS.fixed_str(DEAL_RIDERS * 100, 1)]}
+			var v: float = _deal_value("riders")
+			var want: float = float(c.from) + DEAL_RIDERS
+			return {"ok": v >= want - 1e-9, "text": "now %s pts, target %s" % [_signed(v * 100, 2), _signed(want * 100, 1)]}
 		"traffic":
-			var v: float = float(I.get("tti", 0.0))
-			return {"ok": v <= -DEAL_TRAFFIC, "text": "now %s pts of −%s" % [_signed(v * 100, 2), JS.fixed_str(DEAL_TRAFFIC * 100, 1)]}
+			var v: float = _deal_value("traffic")
+			var want: float = float(c.from) - DEAL_TRAFFIC
+			return {"ok": v <= want + 1e-9, "text": "now %s pts, target %s" % [_signed(v * 100, 2), _signed(want * 100, 1)]}
 		"air":
-			var b: float = float(I.base.co2) if I.ok else 1.0
-			var v: float = float(I.get("co2", 0.0)) / maxf(b, 1e-6)
-			return {"ok": v <= -DEAL_AIR, "text": "now %s%% of −%s%%" % [_signed(v * 100, 2), JS.fixed_str(DEAL_AIR * 100, 1)]}
+			var v: float = _deal_value("air")
+			var want: float = float(c.from) - DEAL_AIR
+			return {"ok": v <= want + 1e-9, "text": "now %s%%, target %s%%" % [_signed(v * 100, 2), _signed(want * 100, 1)]}
 		"bike":
-			var v: float = float(I.get("bikeKm", 0.0)) - float(c.get("km0", 0.0))
-			return {"ok": v >= DEAL_BIKE, "text": "now %s km of +%d" % [_signed(v, 0), roundi(DEAL_BIKE)]}
+			var v: float = _deal_value("bike") - float(c.from)
+			return {"ok": v >= DEAL_BIKE - 1e-9, "text": "now %s km of +%d" % [_signed(v, 0), roundi(DEAL_BIKE)]}
 		"fare":
 			var ok: bool = float(p.fare) <= float(c.fare) + 1e-6
 			return {"ok": ok, "text": "kept" if ok else "the fare is $%s: lower it before the year ends" % JS.fixed_str(float(p.fare), 2)}
@@ -157,6 +165,20 @@ func deal_status(d: Dictionary) -> Dictionary:
 		"city":
 			return {"ok": _city_project(d) != "", "text": "waiting for you to start a project there"}
 	return {"ok": true, "text": ""}
+
+
+## Where a result deal's number stands now, as a gap to the do-nothing forecast: transit share
+## (points as a fraction), rush-hour delay (same), CO2 (share of the forecast), bike lanes (km).
+func _deal_value(id: String) -> float:
+	var I := impact()
+	if not I.ok:
+		return 0.0
+	match id:
+		"riders": return float(I.share)
+		"traffic": return float(I.tti)
+		"air": return float(I.co2) / maxf(float(I.base.co2), 1e-6)
+		"bike": return float(I.bikeKm)
+	return 0.0
 
 
 ## A project you started in the deal's city since you signed, or "".
@@ -220,7 +242,7 @@ func _deal_close(d: Dictionary, how: String, line: String) -> void:
 	news(line)
 	st.toasts.append({"k": "deal", "t": {"kept": "🤝 Deal kept", "paid": "🤝 Deal complete", "broken": "💔 Deal broken", "missed": "💔 Deal missed", "lapsed": "⌛ Deal lapsed"}[how], "d": line})
 	if st.get("v5"):
-		st.v5.chron.push_front({"y": int(st.year), "ic": dealById(d.id)[1], "t": "%s: %s" % [dealById(d.id)[3], how], "c": deal_who(d)})
+		st.v5.chron.push_front({"y": int(st.year), "ic": dealById(d.id)[1], "t": "%s: %s" % [dealById(d.id)[3], how], "c": deal_Who(d)})
 
 
 ## Year-end: judge the deals you hold, then maybe bring a new offer.
@@ -234,7 +256,7 @@ func _deals_year() -> void:
 		if t.is_empty():
 			D.active.erase(d)
 			continue
-		var who := deal_who(d)
+		var who := deal_Who(d)
 		match str(t[4]):
 			"pledge":
 				if not deal_status(d).ok:
@@ -274,7 +296,7 @@ func _deals_year() -> void:
 	if D.offer == null and y >= DEAL_FIRST and (y - DEAL_FIRST) % DEAL_EVERY == 0 and D.active.size() < DEAL_SLOTS:
 		D.offer = _deal_new(y)
 		if D.offer:
-			st.toasts.append({"k": "deal", "t": "🤝 Funding offer", "d": "%s: %s" % [deal_who(D.offer), dealById(D.offer.id)[3]]})
+			st.toasts.append({"k": "deal", "t": "🤝 Funding offer", "d": "%s: %s" % [deal_Who(D.offer), dealById(D.offer.id)[3]]})
 
 
 func _deal_ok(id: String, y: int) -> bool:
@@ -326,7 +348,7 @@ func _deal_new(y: int):
 			for k in PRICE_KEYS:
 				d.ctx.pol[k] = float(p[k])
 		"service": d.ctx.go = maxf(DEAL_SERVICE, float(p.go))
-		"bike": d.ctx.km0 = float(impact().get("bikeKm", 0.0))
+		"riders", "traffic", "air", "bike": d.ctx.from = _deal_value(str(t[0]))
 		"city":
 			var cs := _deal_cities()
 			d.ctx.city = cs[int(floor(r.n() * cs.size()))]
@@ -341,6 +363,8 @@ func deal_accept() -> bool:
 	var d: Dictionary = D.offer
 	D.offer = null
 	d.y0 = int(st.year)
+	if d.ctx.has("from"):
+		d.ctx.from = _deal_value(d.id)   # the target counts from the day you sign
 	D.seen[d.id] = int(st.year)
 	D.active.append(d)
 	news("Deal signed with %s: %s %s" % [deal_who(d), deal_ask(d), deal_gives(d)])

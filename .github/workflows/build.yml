@@ -95,6 +95,12 @@ jobs:
           grep -q "SAVECOMPAT OK" savecompat.log
           ! grep -E "SCRIPT ERROR" savecompat.log
 
+      - name: Careers (scripted players, five seeds, both regions)
+        run: |
+          timeout 600 godot --headless --path game -s res://tools/career.gd 2>&1 | tee career.log
+          grep -q "CAREER OK" career.log
+          ! grep -E "SCRIPT ERROR" career.log
+
       - name: Screenshots
         continue-on-error: true
         run: |
