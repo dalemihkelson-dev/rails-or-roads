@@ -974,7 +974,7 @@ var train_mms: Array = []   # [MultiMesh], one per model in use
 
 func _train_mesh(kind: String, head: bool) -> Mesh:
 	var spec: Array = TRAIN_MODELS.get(kind, TRAIN_MODELS.subway)
-	var m = KitMesh.bake("res://assets/ext/trains/%s.glb" % spec[0 if head else 1], {"length": spec[2], "lamps": true})
+	var m = KitMesh.bake("res://assets/ext/trains/%s.glb" % spec[0 if head else 1], {"length": spec[2], "lamps": true, "tris": 400})
 	return m if m else VehicleMeshes.train_car()
 
 

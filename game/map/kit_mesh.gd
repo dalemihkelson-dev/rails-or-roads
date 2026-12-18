@@ -10,6 +10,8 @@ class_name KitMesh
 ##   paint: the model's most used saturated colour turns white, so the instance colour paints it
 ##   lamps: near-white parts at the front become headlights and red parts at the back tail lights (UV2.x 1 and 2)
 ##   trunk: parts whose material name says wood or bark get UV2.x = 1, the rest 0.25 (for the tree shader)
+##   tris: simplify to at most about this many triangles (for models drawn thousands of times);
+##         uses Godot's mesh simplifier and keeps the most detailed level that fits
 ## Returns null when the file is missing (the game then uses its own simple shapes).
 
 static var _cache := {}
@@ -140,7 +142,33 @@ static func bake(path: String, opts: Dictionary) -> ArrayMesh:
 		st.set_normal((xf.basis * nrm[i]).normalized())
 		st.add_vertex(q)
 	var out := st.commit()
+	if opts.has("tris"):
+		out = _simplify(st, out, int(opts.tris))
 	_cache[key] = out
+	return out
+
+
+## The most detailed automatic level of detail with at most `target` triangles
+## (the coarsest one when none is that small).
+static func _simplify(st: SurfaceTool, full: ArrayMesh, target: int) -> ArrayMesh:
+	var arr := full.surface_get_arrays(0)
+	if arr[Mesh.ARRAY_VERTEX].size() / 3 <= target:
+		return full
+	st.index()
+	arr = st.commit_to_arrays()
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(25, 60, [])
+	var pick := PackedInt32Array()
+	for l in im.get_surface_lod_count(0):
+		pick = im.get_surface_lod_indices(0, l)
+		if pick.size() / 3 <= target:
+			break
+	if pick.is_empty():
+		return full
+	arr[Mesh.ARRAY_INDEX] = pick
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return out
 
 

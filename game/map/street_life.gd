@@ -61,7 +61,7 @@ func setup(c: Node) -> void:
 	pmi.material_override = city.veh_mat
 	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pmi)
-	var cb = KitMesh.bake("res://assets/ext/cars/suv.glb", {"length": .032, "paint": true, "lamps": true})
+	var cb = KitMesh.bake("res://assets/ext/cars/suv.glb", {"length": .032, "paint": true, "lamps": true, "tris": 600})
 	if cb == null:
 		cb = VehicleMeshes.car(.016, .032, .013)
 	car_mm = MultiMesh.new()

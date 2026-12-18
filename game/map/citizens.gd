@@ -47,6 +47,9 @@ var people: Array = []
 var person_mm: MultiMesh
 var car_mm: MultiMesh
 var van_mm: MultiMesh                  # delivery drivers
+var van_slot := {}                     # person index -> van instance (only drivers get one)
+var van_base := 0                      # van instances used by the region-wide drivers
+const LOCAL_VANS := 120                # spare vans for drivers in the zoomed-in neighbourhood
 var boat_mm: MultiMesh
 var bus_mm: MultiMesh
 var route_q: Array = []                # citizens waiting for a route to be computed
@@ -450,9 +453,9 @@ func _make_meshes() -> void:
 	person_mm = _mm(pm)
 	# cars and delivery vans from Kenney's CC0 car kit when the build fetched it (the paint
 	# takes each car's colour, lamps glow at night); otherwise our own simple shapes
-	var sedan = KitMesh.bake("res://assets/ext/cars/sedan.glb", {"length": .05, "paint": true, "lamps": true})
+	var sedan = KitMesh.bake("res://assets/ext/cars/sedan.glb", {"length": .05, "paint": true, "lamps": true, "tris": 200})
 	car_mm = _mm(sedan if sedan else VehicleMeshes.car())
-	var truck = KitMesh.bake("res://assets/ext/cars/delivery.glb", {"length": .06, "lamps": true})
+	var truck = KitMesh.bake("res://assets/ext/cars/delivery.glb", {"length": .06, "lamps": true, "tris": 260})
 	var baked = truck != null
 	if truck == null:
 		truck = VehicleMeshes.from_glb("res://assets/ext/racing/vehicle-truck-yellow.glb", .06)
@@ -537,12 +540,19 @@ func populate(n: int) -> void:
 	var total = base_n + LOCAL_MAX
 	person_mm.instance_count = total
 	car_mm.instance_count = total
-	van_mm.instance_count = total
 	boat_mm.instance_count = total
+	# every instance is drawn even when hidden, so vans (about 1 person in 30) get their own short list
+	van_slot = {}
+	for i in base_n:
+		if people[i].role == "driver":
+			van_slot[i] = van_slot.size()
+	van_base = van_slot.size()
+	van_mm.instance_count = van_base + LOCAL_VANS
+	for i in van_mm.instance_count:
+		van_mm.set_instance_transform(i, HIDDEN)
 	for i in total:
 		person_mm.set_instance_transform(i, HIDDEN)
 		car_mm.set_instance_transform(i, HIDDEN)
-		van_mm.set_instance_transform(i, HIDDEN)
 		boat_mm.set_instance_transform(i, HIDDEN)
 	for i in base_n:
 		_dress(i)
@@ -628,8 +638,13 @@ func _dress(i: int) -> void:
 	person_mm.set_instance_transform(i, HIDDEN)
 	car_mm.set_instance_color(i, p.col)
 	car_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-	van_mm.set_instance_color(i, Color("#f3f3f3"))
-	van_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	if p.role == "driver" and not van_slot.has(i):
+		var used = van_slot.size()
+		if used < van_mm.instance_count:
+			van_slot[i] = used
+	if van_slot.has(i):
+		van_mm.set_instance_color(van_slot[i], Color("#f3f3f3"))
+		van_mm.set_instance_custom_data(van_slot[i], Color(0, 0, 0, 0))
 	boat_mm.set_instance_color(i, [Color("#1f4f8f"), Color("#b3262b"), Color("#2b8a3e"), Color("#222831"), Color("#c9a227")][i % 5])
 	boat_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	_park_car(i)
@@ -646,8 +661,12 @@ func _spawn_local(c: Vector2) -> void:
 	for j in LOCAL_MAX:
 		person_mm.set_instance_transform(base_n + j, HIDDEN)
 		car_mm.set_instance_transform(base_n + j, HIDDEN)
-		van_mm.set_instance_transform(base_n + j, HIDDEN)
 		boat_mm.set_instance_transform(base_n + j, HIDDEN)
+	for v in LOCAL_VANS:
+		van_mm.set_instance_transform(van_base + v, HIDDEN)
+	for i in van_slot.keys():
+		if i >= base_n:
+			van_slot.erase(i)
 	var hz: int = city.world._nearest_xy(c)
 	for k in LOCAL_MAX:
 		var p = _new_person(hz, func(): return c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * LOCAL_R)
@@ -1147,7 +1166,7 @@ func _advance(i: int, p: Dictionary, dt: float) -> void:
 			var bs = Basis.looking_at(d, Vector3.UP) if d.length() > .1 else Basis()
 			if L.type in ["car", "van"]:
 				var side = Vector3(-d.z, 0, d.x) * .03
-				(van_mm if p.role == "driver" else car_mm).set_instance_transform(i, Transform3D(bs, pos + side))
+				_place_vehicle(i, p, Transform3D(bs, pos + side))
 				p.car_at = Vector2(pos.x + side.x, pos.z + side.z)
 				p.pos = pos
 			elif L.type == "boat":
@@ -1238,7 +1257,15 @@ func _park_car(i: int) -> void:
 		car_mm.set_instance_transform(i, HIDDEN)
 		return
 	var c: Vector2 = p.car_at
-	(van_mm if p.role == "driver" else car_mm).set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .046, c.y)))
+	_place_vehicle(i, p, Transform3D(Basis(Vector3.UP, float(i % 7)), Vector3(c.x, .046, c.y)))
+
+
+## Move person i's car, or their delivery van (drivers without a free van slot just aren't drawn).
+func _place_vehicle(i: int, p: Dictionary, xf: Transform3D) -> void:
+	if p.role != "driver":
+		car_mm.set_instance_transform(i, xf)
+	elif van_slot.has(i):
+		van_mm.set_instance_transform(van_slot[i], xf)
 
 
 func _moor_boat(i: int) -> void:
