@@ -240,17 +240,18 @@ func _deal_close(d: Dictionary, how: String, line: String) -> void:
 	elif how == "broken" or how == "missed":
 		D.broken = int(D.broken) + 1
 	news(line)
-	st.toasts.append({"k": "deal", "t": {"kept": "🤝 Deal kept", "paid": "🤝 Deal complete", "broken": "💔 Deal broken", "missed": "💔 Deal missed", "lapsed": "⌛ Deal lapsed"}[how], "d": line})
+	st.toasts.append({"k": "deal", "t": {"kept": "🤝 Deal kept", "paid": "🤝 Deal complete", "broken": "💔 Deal broken", "missed": "💔 Deal missed", "lapsed": "⌛ Deal lapsed", "ended": "⌛ Deal ended"}[how], "d": line})
 	if st.get("v5"):
 		st.v5.chron.push_front({"y": int(st.year), "ic": dealById(d.id)[1], "t": "%s: %s" % [dealById(d.id)[3], how], "c": deal_Who(d)})
 
 
 ## Year-end: judge the deals you hold, then maybe bring a new offer.
+## The last year of a career (full term, or removed early) still settles what
+## you hold; it only brings no new offer.
 func _deals_year() -> void:
-	if st.over:
-		return
 	var D := _deals()
 	var y: int = st.year
+	var debt0: float = st.debt
 	for d in D.active.duplicate():
 		var t: Array = dealById(d.id)
 		if t.is_empty():
@@ -290,6 +291,15 @@ func _deals_year() -> void:
 						news("%s keeps its word: it will pay %s a year towards %s until %d." % [who, B(float(d.pay)), p.name, int(d.until)])
 					elif y >= int(d.by):
 						_deal_close(d, "lapsed", "%s withdraws its co-funding offer: no project was started there in time." % who)
+	# a clawback lands after the year was recorded: keep the record in step
+	if st.debt != debt0 and not st.hist.is_empty() and int(st.hist[-1].y) == y:
+		st.hist[-1].debt = st.debt
+	if st.over:
+		# nothing is left open in a finished career: deals not yet due just end
+		for d in D.active.duplicate():
+			_deal_close(d, "ended", "%s: your term is over, so the %s deal ends here. You keep the %s paid so far." % [deal_Who(d), str(dealById(d.id)[3]).to_lower(), B(float(d.paid))])
+		D.offer = null
+		return
 	if D.offer and int(D.offer.y) < y:
 		D.seen[D.offer.id] = int(D.offer.y)
 		D.offer = null

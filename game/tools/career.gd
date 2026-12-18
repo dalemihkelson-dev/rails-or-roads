@@ -281,8 +281,13 @@ func _deal_rules(rid: String) -> void:
 	d = _hold(s, "riders", {"from": 0.0})
 	var idle = _new(11)
 	_year(idle)
+	var rec_gap := 0.0
 	for k in 4:
-		_year(s)
+		s.step()
+		# straight after the step, before any event decision moves the debt again
+		rec_gap = absf(float(s.st.hist[-1].debt) - float(s.st.debt))
+		if s.st.v5.ev:
+			s.resolveEv(int(s.st.v5.ev.def), true)
 		_year(idle)
 	var back: float = float(s.st.debt) - float(idle.st.debt)
 	if s.deals_done().is_empty() or s.deals_done()[0].how != "missed":
@@ -291,6 +296,39 @@ func _deal_rules(rid: String) -> void:
 		_fail(tag + ": result deal paid %.2f, expected %.2f" % [float(s.deals_done()[0].paid), 4 * float(d.pay)])
 	elif back < float(d.pay) * 4 * s.DEAL_CLAWBACK * .5:
 		_fail(tag + ": clawback of a missed result did not reach the debt (%.2f)" % back)
+	if rec_gap > 1e-9:
+		_fail(tag + ": the year's record misses the clawback by %.3f" % rec_gap)
+	# a deal due in the last year of the career is still judged, and nothing stays open
+	s = GameSim.new()
+	s.newGame(11, 2032, {"role": {"kind": "chief", "stakes": true}})
+	_year(s)
+	d = _hold(s, "riders", {"from": 0.0})
+	d.by = int(s.st.horizon)
+	d.until = d.by
+	var d2 := _hold(s, "fare", {"fare": float(s.st.pol.fare)})
+	d2.by = int(s.st.horizon)
+	d2.until = d2.by
+	var d3 := _hold(s, "city", {"city": 0})
+	d3.by = int(s.st.horizon) + 3
+	d3.until = d3.by
+	var guard := 0
+	while not s.st.over and guard < 40:
+		s.step()
+		rec_gap = absf(float(s.st.hist[-1].debt) - float(s.st.debt))
+		if s.st.v5.ev:
+			s.resolveEv(int(s.st.v5.ev.def), true)
+		guard += 1
+	var hows := {}
+	for x in s.deals_done():
+		hows[x.id] = x.how
+	if int(s.st.year) != int(s.st.horizon):
+		_fail(tag + ": short career ended in %d (%s), not at its horizon" % [int(s.st.year), s.st.get("overWhy", "")])
+	elif s.deals_active().size() != 0 or s._deals().offer != null:
+		_fail(tag + ": %d deals or an offer left open in a finished career" % s.deals_active().size())
+	elif hows.get("riders") != "missed" or hows.get("fare") != "kept" or hows.get("city") != "ended":
+		_fail(tag + ": last-year judging gave %s" % str(hows))
+	elif rec_gap > 1e-9:
+		_fail(tag + ": the final record misses the clawback by %.3f" % rec_gap)
 	# city co-funding: starting a project there turns the offer into yearly money
 	s = _new(11)
 	_year(s)
