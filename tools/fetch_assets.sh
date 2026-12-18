@@ -8,7 +8,7 @@ UA="Mozilla/5.0 (rails-or-roads build)"
 
 kenney() {  # kenney <asset page slug> <dir>
   local page="https://kenney.nl/assets/$1"
-  local id url
+  local id="" url=""
   rm -f /tmp/fa/kcj
   # the page's download button asks kenney.nl for a fresh signed link (same session cookie)
   id=$(curl -sSL -c /tmp/fa/kcj -b /tmp/fa/kcj -A "$UA" "$page" | grep -oE "data-download-id='[0-9a-f]+'" | head -1 | cut -d"'" -f2)
