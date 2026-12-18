@@ -124,6 +124,27 @@ jobs:
           grep -q "^PERF avg_ms" perf.log
           ! grep -q "PERF FAIL" perf.log
 
+      - name: Frame budget, Kestrel Bay (same tool and same perf_budget.json as region 1)
+        run: |
+          # perf.gd plants a start save for a second region, so first prove it refuses a profile
+          # that already holds a player's save (throwaway profile; same rule as savecompat.gd)
+          REFUSE_HOME=$(mktemp -d)
+          UD="$REFUSE_HOME/Rails or Roads GTA"
+          mkdir -p "$UD" && echo '{"player": "own save"}' > "$UD/autosave.json"
+          before=$(sha256sum "$UD/autosave.json")
+          set +e
+          XDG_DATA_HOME="$REFUSE_HOME" RR_TEST_PROFILE=1 timeout 120 godot --headless --path game -s res://tools/perf.gd -- "$REFUSE_HOME" kestrel > perf-refuse.log 2>&1; r=$?
+          set -e
+          grep -q "PERF REFUSED: user:// already has autosave.json" perf-refuse.log || { echo "perf.gd did not refuse inside the temp profile"; cat perf-refuse.log; exit 1; }
+          [ "$r" = 2 ] || { echo "perf.gd exit $r, expected 2"; exit 1; }
+          [ "$(sha256sum "$UD/autosave.json")" = "$before" ] || { echo "perf.gd changed the player's autosave"; exit 1; }
+          rm -rf "$REFUSE_HOME"
+          # the measured sweep, in its own throwaway profile
+          mkdir -p shots
+          XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 timeout 1200 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- "$PWD/shots" kestrel 2>&1 | tee perf-kestrel.log | grep -E "PERF|ERROR|Vulkan|OpenGL"
+          grep -q "^PERF avg_ms.* region=kestrel" perf-kestrel.log
+          ! grep -q "PERF FAIL" perf-kestrel.log
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
