@@ -141,13 +141,17 @@ jobs:
           XDG_DATA_HOME=$(mktemp -d) timeout 300 godot --headless --path game -s res://tools/check.gd > check.log 2>&1
           c=$?
           XDG_DATA_HOME=$(mktemp -d) timeout 600 godot --headless --path game -s res://tools/smoke.gd > smoke.log 2>&1
+          s=$?
           ok=1
+          # both must exit 0 (a timeout or crash is a failure) and print their success markers
+          [ "$c" = 0 ] && [ "$s" = 0 ] || ok=0
+          grep -q "CHECK DONE, failures: 0" check.log || ok=0
           grep -q FAILED check.log && ok=0
           grep -q "SMOKE OK" smoke.log || ok=0
           grep -qE "SCRIPT ERROR|Parse Error" check.log smoke.log && ok=0
           tail -30 check.log; tail -30 smoke.log
           if [ "$ok" = 1 ]; then echo "result=passed" >> "$GITHUB_OUTPUT"; else echo "result=failed" >> "$GITHUB_OUTPUT"; fi
-          echo "check exit $c, result ok=$ok" >> "$GITHUB_STEP_SUMMARY"
+          echo "check exit $c, smoke exit $s, result ok=$ok" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: [generate, test]
