@@ -410,6 +410,7 @@ func _run() -> void:
 	var kw = GameSim.new()
 	kw.newGame(5, 2040, {"wi": "bb90"})
 	k_ok = k_ok and kw.st.proj.k_bb.status == "open" and kw.WHATIF.size() >= 4
+	k_ok = k_ok and is_equal_approx(ks.GDP0, 202.0)  # Kestrel's own GDP baseline (Codex review)
 	# scenario list and report rows use Kestrel's own names and targets (QA on PR 29 found Toronto/Pearson here)
 	var k_scn := ""
 	for sk in ks.SCN:
@@ -417,6 +418,8 @@ func _run() -> void:
 	k_ok = k_ok and not ("Toronto" in k_scn or "Golden Horseshoe" in k_scn or "17 million" in k_scn) and float(ks.scn("boom").pop) < 10 and Region.f("{airport} passengers") == "Kestrel Airport passengers" and float(ks.st.hist[-1].pearson) < 20
 	Region.use("gtha")
 	var k_reg := GameSim.region_of(kpath)
+	var DLG = load("res://app/dialogs.gd")
+	k_ok = k_ok and is_equal_approx(m.sim.GDP0, 650.0) and float(DLG._scn_for(m.sim, "kestrel", "boom").get("pop", 0)) == 5.3 and not DLG._scn_for(m.sim, "gtha", "boom").has("pop") and "8B" in DLG._scn_for(m.sim, "kestrel", "frugal").desc
 	k_ok = k_ok and Region.f("{airport} passengers") == "Pearson passengers" and m.sim.scn("boom").label == "Golden Horseshoe boom" and not m.sim.scn("boom").has("pop")
 	print("smoke: kestrel year ", ks.st.year, " pop ", snappedf(ks.st.hist[-1].pop, .01), "M, save region ", k_reg, ", titles ", Region.title("kestrel"), " / ", Region.title("gtha"))
 	if not k_ok or k_reg != "kestrel" or GameSim.region_of("user://no-such-save.json") != "gtha" or Region.title("kestrel") == "kestrel":

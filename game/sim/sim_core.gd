@@ -31,7 +31,7 @@ var MOMENTS: Array
 var PRESETS: Dictionary
 var WHATIF: Dictionary
 var GOEX: Array
-const GDP0 := 650.0
+var GDP0 := 650.0  # from tables.json GDP0 (region 1 = 650), set in _init
 
 # per-game copies (the browser mutates these while playing)
 var PJ: Array = []
@@ -49,6 +49,7 @@ var batch_busy = false
 func _init() -> void:
 	var f = FileAccess.open(Region.file("tables.json"), FileAccess.READ)
 	T = JSON.parse_string(f.get_as_text())
+	GDP0 = float(T.get("GDP0", 650.0))  # each region's own GDP baseline (Codex review, PR 29)
 	ZD = T.ZD
 	N = ZD.size()
 	for i in N:
