@@ -26,6 +26,7 @@ Godot 4.7.2 must be installed. Run from the repository root:
 ```sh
 godot --headless --path game -s res://tools/check.gd    # loads every game script
 godot --headless --path game -s res://tools/smoke.gd    # opens the desktop scene, plays years, checks panels and 3D city
+godot --headless --path game -s res://tools/career.gd   # scripted careers on several seeds in both regions: forecast, goals, deals, save/load
 ```
 
 Simulation parity (Node.js 20+ and Python 3):
