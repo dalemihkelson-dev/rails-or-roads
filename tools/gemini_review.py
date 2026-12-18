@@ -14,6 +14,7 @@ Only standard library modules, so CI needs no installs.
 import base64
 import io
 import json
+import time
 import os
 import sys
 import urllib.request
@@ -109,8 +110,17 @@ def main() -> int:
     req = urllib.request.Request(f"{API}/{model}:generateContent", data=body, method="POST",
                                  headers={"x-goog-api-key": key, "content-type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            res = json.load(r)
+        res = None
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    res = json.load(r)
+                break
+            except urllib.error.HTTPError as e:
+                # busy or rate-limited: wait and try again (30 s, 60 s, 120 s)
+                if e.code not in (429, 503) or attempt == 3:
+                    raise
+                time.sleep(30 * 2 ** attempt)
     except urllib.error.HTTPError as e:
         # quota or model errors: report, don't fail the build (the review is advisory)
         msg = f"Gemini review failed: HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
