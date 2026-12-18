@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-18 - 3D visual overhaul part 2 (Gemini review asks)
+- AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (PR 47).
+- Files: game/map/label_declutter.gd (new), city3d.gd, shaders.gd, kit_mesh.gd, citizens.gd, street_life.gd, tools/gemini_review.py.
+- What: screen-space label declutter (transparency only, prio meta); _box sets normals (fixes dark rooftop boxes); rooftop plant class UV.y = -1; paved-lot L8 mask in the ground shader; night glow on paving. Perf: KitMesh "tris" simplification, vans get their own instance list (frame budget had jumped to 29M prims).
+- Tests (simulated, software renderer): check.gd 0 failures, smoke.gd OK, perf.gd 4.31M prims / 374 draw calls (limit 4.54M), look.gd renders reviewed.
+- Review: needs Codex (non-Claude). Gemini advisory review scored part 1 at 3.5/10; its asks drove this part.
+- Next: street lamps and lit windows at night, shorelines/seawalls, station models, elevated rail clearance.
+
 ## 2026-12-06 - Save-compatibility regression test
 - Date: 2026-12-06
 - AI responsible: Claude (Sonnet, QA helper)

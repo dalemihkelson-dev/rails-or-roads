@@ -330,6 +330,7 @@ void fragment() {
 		float b = lum(texture(tex, wpos.xz * 0.043 + 0.37).rgb) / avg;
 		c *= mix(1.0, clamp(a * 0.5 + b * 0.5, 0.4, 1.8), 0.45 * (1.0 - urban * 0.6));
 	}
+	float paved_v = 0.0;
 	if (paved_rect.z > 0.0) {
 		vec2 puv = (wpos.xz - paved_rect.xy) / paved_rect.zw;
 		if (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
@@ -339,12 +340,16 @@ void fragment() {
 			float joint = 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.06, min(min(sl.x, sl.y), min(1.0 - sl.x, 1.0 - sl.y))));
 			vec3 pc = vec3(0.43, 0.43, 0.41) * joint * (0.88 + 0.2 * fbm(wpos.xz * 9.0));
 			c = mix(c, pc, pv * 0.9);
+			paved_v = pv;
 		}
 	}
 	c = mix(c, vec3(0.88, 0.9, 0.93), snow);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
+	// at night built-up land picks up street and shop light: warm pools on paving, a faint glow in town
+	float pools = 0.55 + 0.45 * n21(wpos.xz * 40.0);
+	EMISSION = vec3(1.0, 0.62, 0.32) * night * (0.018 * smoothstep(0.3, 0.9, urban) + 0.12 * paved_v * pools) * (1.0 + snow);
 }
 """
 
