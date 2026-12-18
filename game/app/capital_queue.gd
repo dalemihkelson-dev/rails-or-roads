@@ -1,7 +1,7 @@
 extends RefCounted
 ## Read-only forecast of when funded projects will open.
 ## The sim (sim_core.gd capital()) shares your own budget across your projects pro rata when
-## they need more than you have; other budgets (Metrolinx, cities) pay oldest first, so later
+## they need more than you have; other budgets (the regional agency, cities) pay oldest first, so later
 ## projects there can wait with $0. This replays those rules on a copy, assuming this year's
 ## capital repeats, so the UI can show "overbooked" or "waiting" with an honest year.
 ## It never changes sim state, so parity with the browser reference is unaffected.
