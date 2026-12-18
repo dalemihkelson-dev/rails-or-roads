@@ -1,4 +1,5 @@
 extends Node3D
+const KitMesh := preload("res://map/kit_mesh.gd")
 const Harbour := preload("res://map/harbour.gd")
 const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
 const JS := preload("res://sim/js.gd")
@@ -447,10 +448,15 @@ func _make_meshes() -> void:
 	pm.radial_segments = 6
 	pm.rings = 2
 	person_mm = _mm(pm)
-	car_mm = _mm(VehicleMeshes.car())
-	# a delivery truck from Kenney's CC0 racing kit when the build fetched it
-	var truck = VehicleMeshes.from_glb("res://assets/ext/racing/vehicle-truck-yellow.glb", .06)
-	van_mm = _mm(truck if truck else VehicleMeshes.van(), truck == null)
+	# cars and delivery vans from Kenney's CC0 car kit when the build fetched it (the paint
+	# takes each car's colour, lamps glow at night); otherwise our own simple shapes
+	var sedan = KitMesh.bake("res://assets/ext/cars/sedan.glb", {"length": .05, "paint": true, "lamps": true})
+	car_mm = _mm(sedan if sedan else VehicleMeshes.car())
+	var truck = KitMesh.bake("res://assets/ext/cars/delivery.glb", {"length": .06, "lamps": true})
+	var baked = truck != null
+	if truck == null:
+		truck = VehicleMeshes.from_glb("res://assets/ext/racing/vehicle-truck-yellow.glb", .06)
+	van_mm = _mm(truck if truck else VehicleMeshes.van(), baked or truck == null)
 	boat_mm = _mm(VehicleMeshes.boat())
 	bus_mm = _mm(VehicleMeshes.bus())
 	ferry_mm = _mm(VehicleMeshes.ferry())
@@ -879,7 +885,7 @@ func _policy_push(pa: Vector2, pb: Vector2, d: float) -> float:
 	if toll > 0 and d > 40:
 		push += clampf(toll * 1.5, .05, .3)
 		if pol_note == "":
-			pol_note = ["Highway tolls went up. Taking the GO instead.", "Skipping the tolls today, the train is easier."][rng.randi() % 2]
+			pol_note = ["Highway tolls went up. Taking the Horseshoe Rail instead.", "Skipping the tolls today, the train is easier."][rng.randi() % 2]
 	var fare = float(pol.get("fare", 3.3))
 	if fare < 3.0:
 		push += clampf((3.3 - fare) * .12, 0, .3)

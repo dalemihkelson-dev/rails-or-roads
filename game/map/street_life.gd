@@ -1,4 +1,5 @@
 extends Node3D
+const KitMesh := preload("res://map/kit_mesh.gd")
 const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
 const GameSim := preload("res://sim/sim.gd")
 ## Street-level life around the camera: people walking the sidewalks between
@@ -60,7 +61,9 @@ func setup(c: Node) -> void:
 	pmi.material_override = city.veh_mat
 	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pmi)
-	var cb = VehicleMeshes.car(.016, .032, .013)
+	var cb = KitMesh.bake("res://assets/ext/cars/suv.glb", {"length": .032, "paint": true, "lamps": true})
+	if cb == null:
+		cb = VehicleMeshes.car(.016, .032, .013)
 	car_mm = MultiMesh.new()
 	car_mm.transform_format = MultiMesh.TRANSFORM_3D
 	car_mm.use_colors = true

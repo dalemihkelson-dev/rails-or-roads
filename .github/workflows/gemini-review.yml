@@ -1,0 +1,82 @@
+name: gemini art review
+
+# Advisory art and UI review: renders the fixed "look" camera spots and asks Google's
+# Gemini API (free tier) for a critique. The answer goes to the run's summary and an
+# artifact only; the token is read-only, so it cannot change the repo or comment.
+# Skips cleanly without the GEMINI_API_KEY secret (forks never get it).
+on:
+  pull_request:
+    paths: ['game/map/**', 'game/ui/**', 'game/assets/**', 'tools/fetch_assets.sh', 'game/tools/look.gd']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-review-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+    steps:
+      - name: Key present?
+        id: key
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "Gemini review skipped: no GEMINI_API_KEY secret." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "on=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.key.outputs.on == '1'
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Install Godot and a software Vulkan driver
+        if: steps.key.outputs.on == '1'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+          pip install -q pillow || true
+
+      - name: Fetch free art and import
+        if: steps.key.outputs.on == '1'
+        run: |
+          bash tools/fetch_assets.sh 2>&1 | grep -E "ASSET (OK|MISS)" || true
+          timeout 300 godot --headless --path game --import > /dev/null 2>&1 || true
+
+      - name: Render look shots
+        if: steps.key.outputs.on == '1'
+        run: |
+          mkdir -p look
+          XDG_DATA_HOME=$(mktemp -d) timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-method forward_plus -s res://tools/look.gd -- "$PWD/look" 2>&1 | grep -E "^look|SCRIPT ERROR" || true
+          ls look
+
+      - name: Ask Gemini
+        if: steps.key.outputs.on == '1'
+        run: |
+          python3 tools/gemini_review.py look review.md
+          cat review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.key.outputs.on == '1'
+        with:
+          name: gemini-review
+          path: |
+            review.md
+            look/*.png
+          retention-days: 14

@@ -3,6 +3,7 @@ const Shaders := preload("res://map/shaders.gd")
 const Festivals := preload("res://map/festivals.gd")
 const Harbour := preload("res://map/harbour.gd")
 const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
+const KitMesh := preload("res://map/kit_mesh.gd")
 const UI := preload("res://ui/ui.gd")
 const JS := preload("res://sim/js.gd")
 const GameSim := preload("res://sim/sim.gd")
@@ -223,28 +224,38 @@ func _environment() -> void:
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_sky_contribution = 0.0
-	env.ambient_light_energy = 0.42
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	# fill light comes partly from the sky, so shade is cool blue and sunlight warm
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.45
+	env.ambient_light_energy = 0.32
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	# filmic tone mapping keeps bright skies and night lights from clipping
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
+	env.tonemap_white = 8.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.6
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.ssao_enabled = true
-	env.ssao_radius = 0.6
-	env.ssao_intensity = 1.6
+	env.ssao_radius = 0.9
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssao_light_affect = 0.15
 	env.fog_enabled = true
 	env.fog_light_color = Color("#c9d8e3")
 	env.fog_density = 0.0011
-	env.fog_sky_affect = 0.15
+	env.fog_sky_affect = 0.12
+	# distant things take on the sky's colour, so depth reads at a glance
+	env.fog_aerial_perspective = 0.4
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.18
+	env.adjustment_contrast = 1.14
 	var we = WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
@@ -272,10 +283,11 @@ func _apply_daylight() -> void:
 	var day = clampf((elev + 4.0) / 16.0, 0, 1)            # 0 night, 1 day
 	var golden = clampf(1.0 - absf(elev - 6.0) / 14.0, 0, 1) * day   # low warm sun
 	night = 1.0 - day
-	sun.light_energy = 1.1 * day
-	sun.light_color = Color(1, 0.97, 0.92).lerp(Color(1, 0.62, 0.36), golden)
+	sun.light_energy = 1.9 * day
+	sun.light_color = Color(1, 0.95, 0.86).lerp(Color(1, 0.6, 0.32), golden)
+	sun.shadow_opacity = 0.92
 	sun.visible = day > 0.01
-	moon.light_energy = 0.22 * night
+	moon.light_energy = 0.1 * night
 	var top = Color(0.30, 0.53, 0.86).lerp(Color(0.02, 0.04, 0.10), night)
 	var hor = Color(0.80, 0.87, 0.93).lerp(Color(0.95, 0.66, 0.45), golden * 0.8).lerp(Color(0.06, 0.09, 0.16), night)
 	sky_mat.set_shader_parameter("top_col", Vector3(top.r, top.g, top.b))
@@ -284,9 +296,16 @@ func _apply_daylight() -> void:
 	sky_mat.set_shader_parameter("ground_col", Vector3(gnd.r, gnd.g, gnd.b))
 	sky_mat.set_shader_parameter("glow_amt", golden * 1.2)
 	sky_mat.set_shader_parameter("night", night)
-	env.ambient_light_color = Color(0.62, 0.66, 0.72).lerp(Color(0.25, 0.3, 0.45), night)
-	env.ambient_light_energy = lerpf(0.55, 0.3, night)
+	env.ambient_light_color = Color(0.62, 0.68, 0.78).lerp(Color(0.16, 0.2, 0.34), night)
+	env.ambient_light_energy = lerpf(0.36, 0.1, night)
+	env.ambient_light_sky_contribution = lerpf(0.45, 0.1, night)
 	env.fog_light_color = hor
+	sky_mat.set_shader_parameter("cloud_t", ct * 0.05)
+	var sky_v = Vector3(hor.r, hor.g, hor.b).lerp(Vector3(top.r, top.g, top.b), 0.4)
+	if water_mat:
+		water_mat.set_shader_parameter("sky_col", sky_v)
+	if bld_mat:
+		bld_mat.set_shader_parameter("sky_tint", sky_v)
 	for m in night_mats:
 		m.set_shader_parameter("night", night)
 	# fewer lit windows after 11 PM, back up from 5 AM
@@ -578,6 +597,9 @@ func _buildings() -> void:
 		else:
 			wall = LOW_COLS[r.randi() % LOW_COLS.size()].lerp(Color(0.92, 0.9, 0.86), tone * 0.2)
 		var roof: Color = wall.darkened(0.35) if tall else ROOF_COLS[r.randi() % ROOF_COLS.size()]
+		# the building shader reads a per-building random number and class from UV, its roof height from UV2
+		st.set_uv(Vector2(r.randf(), 1.0 if tall else (0.5 if hm >= 20 else 0.0)))
+		st.set_uv2(Vector2(h, 0.0))
 		_extrude(st, pts, tri, h, wall, roof)
 		# rooftop machinery on bigger buildings, so the skyline isn't a set of flat boxes
 		if hm >= 25:
@@ -673,7 +695,73 @@ func _trees() -> void:
 				break
 		if spots.size() >= street_cap:
 			break
-	# one tree model: a trunk and a two-part crown
+	# tree models: Kenney's CC0 nature kit (a broadleaf and a pine) when the build fetched it,
+	# otherwise our own trunk and two-part crown
+	var kinds = []
+	var oak = KitMesh.bake("res://assets/ext/nature/tree_oak.glb", {"height": .1, "trunk": true})
+	var pine = KitMesh.bake("res://assets/ext/nature/tree_pineRoundA.glb", {"height": .11, "trunk": true})
+	if oak and pine:
+		var mo = _shader_mat(Shaders.TREE)
+		mo.set_shader_parameter("conifer", 0.0)
+		var mp = _shader_mat(Shaders.TREE)
+		mp.set_shader_parameter("conifer", 1.0)
+		kinds = [{"mesh": oak, "mat": mo, "share": .78}, {"mesh": pine, "mat": mp, "share": 1.0}]
+	else:
+		kinds = [{"mesh": _builtin_tree(), "mat": _shader_mat(Shaders.TREE), "share": 1.0}]
+	tree_mats = []
+	for kd in kinds:
+		tree_mats.append(kd.mat)
+	tree_mat = kinds[0].mat
+	var kit = kinds.size() > 1
+	# chunk the trees into a grid so each chunk can be culled on its own
+	var chunks = {}
+	for p in spots:
+		var key = Vector2i(int(floor(p.x / 40.0)), int(floor(p.y / 40.0)))
+		if not chunks.has(key):
+			chunks[key] = []
+		chunks[key].append(p)
+	var greens = [Color(0.36, 0.55, 0.30), Color(0.47, 0.62, 0.30), Color(0.30, 0.48, 0.28), Color(0.55, 0.64, 0.34), Color(0.40, 0.58, 0.38)]
+	for key in chunks:
+		var list: Array = chunks[key]
+		# visibility range is measured from the node's origin, so put each chunk at its centre
+		var centre = Vector2((key.x + .5) * 40.0, (key.y + .5) * 40.0)
+		var per_kind = []
+		for kd in kinds:
+			per_kind.append([])
+		for p in list:
+			var roll = r.randf()
+			var ki = 0
+			while ki < kinds.size() - 1 and roll > kinds[ki].share:
+				ki += 1
+			per_kind[ki].append(p)
+		for ki in kinds.size():
+			var pts: Array = per_kind[ki]
+			if pts.is_empty():
+				continue
+			var mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = kinds[ki].mesh
+			mm.instance_count = pts.size()
+			for i in pts.size():
+				var sc = r.randf_range(0.7, 1.4)
+				var b = Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.3), sc))
+				mm.set_instance_transform(i, Transform3D(b, V(pts[i] - centre, 0.03)))
+				var leaf: Color = greens[r.randi() % greens.size()].lerp(Color(0.6, 0.66, 0.4), r.randf() * .3)
+				if kit and ki == 1:
+					leaf = leaf.darkened(0.35)   # pines are darker
+				mm.set_instance_color(i, leaf)
+			var mmi = MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = kinds[ki].mat
+			mmi.position = V(centre)
+			mmi.visibility_range_end = 110.0
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			root.add_child(mmi)
+			tree_nodes.append(mmi)
+
+
+func _builtin_tree() -> Mesh:
 	var tm = SurfaceTool.new()
 	tm.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_box(tm, Vector2.ZERO, Vector2.RIGHT, .008, .008, .03, 0.0, Color(0.42, 0.33, 0.26))
@@ -692,41 +780,10 @@ func _trees() -> void:
 	tm.append_from(am, 0, Transform3D(Basis(), Vector3(0, .052, 0)))
 	tm.append_from(am, 0, Transform3D(Basis().scaled(Vector3(.7, .7, .7)), Vector3(.012, .078, .006)))
 	tm.generate_normals()
-	var tree_mesh = tm.commit()
-	var m = _shader_mat(Shaders.TREE)
-	tree_mat = m
-	# chunk the trees into a grid so each chunk can be culled on its own
-	var chunks = {}
-	for p in spots:
-		var key = Vector2i(int(floor(p.x / 40.0)), int(floor(p.y / 40.0)))
-		if not chunks.has(key):
-			chunks[key] = []
-		chunks[key].append(p)
-	var greens = [Color(0.36, 0.55, 0.30), Color(0.47, 0.62, 0.30), Color(0.30, 0.48, 0.28), Color(0.55, 0.64, 0.34), Color(0.40, 0.58, 0.38)]
-	for key in chunks:
-		var list: Array = chunks[key]
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = tree_mesh
-		mm.instance_count = list.size()
-		# visibility range is measured from the node's origin, so put each chunk at its centre
-		var centre = Vector2((key.x + .5) * 40.0, (key.y + .5) * 40.0)
-		for i in list.size():
-			var sc = r.randf_range(0.7, 1.4)
-			var b = Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.3), sc))
-			mm.set_instance_transform(i, Transform3D(b, V(list[i] - centre, 0.03)))
-			mm.set_instance_color(i, greens[r.randi() % greens.size()].lerp(Color(0.6, 0.66, 0.4), r.randf() * .3))
-		var mmi = MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = m
-		mmi.position = V(centre)
-		mmi.visibility_range_end = 110.0
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		root.add_child(mmi)
-		tree_nodes.append(mmi)
+	return tm.commit()
 
 
+var tree_mats: Array = []
 var tree_nodes = []
 var tree_mat: ShaderMaterial
 
@@ -900,34 +957,69 @@ func _add_trains(out: Array, l: Dictionary, pts: PackedVector2Array, y: float, _
 	var kmh: float = {"subway": 60.0, "lrt": 40.0, "go": 90.0, "up": 80.0, "hsr": 220.0}.get(l.kind, 60.0)
 	var ncar: int = {"subway": 6, "lrt": 3, "go": 10, "up": 3, "hsr": 8}.get(l.kind, 4)
 	for k in n:
-		out.append({"pts": p3, "len": L, "u": float(k) / n * 2.0, "speed": kmh, "name": l.name, "kind": l.kind, "cars": ncar, "col": Color(l.color), "gap": .17 if l.kind != "go" else .2})
+		out.append({"pts": p3, "len": L, "u": float(k) / n * 2.0, "speed": kmh, "name": l.name, "kind": l.kind, "cars": ncar, "col": Color(l.color), "gap": float(TRAIN_MODELS.get(l.kind, TRAIN_MODELS.subway)[2]) + .008})
+
+
+## Kenney's CC0 train kit: [head car, middle car, length per car] for each kind of line.
+const TRAIN_MODELS := {
+	"subway": ["train-electric-subway-a", "train-electric-subway-b", .16],
+	"lrt": ["train-tram-modern", "train-tram-modern", .14],
+	"streetcar": ["train-tram-classic", "train-tram-classic", .12],
+	"go": ["train-electric-double-a", "train-electric-double-b", .19],
+	"up": ["train-electric-city-a", "train-electric-city-b", .16],
+	"hsr": ["train-electric-bullet-a", "train-electric-bullet-b", .18],
+}
+var train_mms: Array = []   # [MultiMesh], one per model in use
+
+
+func _train_mesh(kind: String, head: bool) -> Mesh:
+	var spec: Array = TRAIN_MODELS.get(kind, TRAIN_MODELS.subway)
+	var m = KitMesh.bake("res://assets/ext/trains/%s.glb" % spec[0 if head else 1], {"length": spec[2], "lamps": true})
+	return m if m else VehicleMeshes.train_car()
 
 
 func _set_trains(list: Array) -> void:
 	trains = list
-	var total = 0
+	for mi in train_mms:
+		mi.queue_free()
+	train_mms = []
+	train_mmi = null
+	train_mm = null
+	# one MultiMesh per model (head and middle cars of each kind of line)
+	var groups = {}
 	for t in trains:
-		total += int(t.cars)
-	if train_mmi:
-		train_mmi.queue_free()
-	train_mm = MultiMesh.new()
-	train_mm.transform_format = MultiMesh.TRANSFORM_3D
-	train_mm.use_colors = true
-	train_mm.use_custom_data = true
-	train_mm.mesh = VehicleMeshes.train_car()
-	train_mm.instance_count = total
-	var k = 0
-	for t in trains:
-		t.first = k
 		for j in int(t.cars):
-			var body: Color = Color(0.92, 0.93, 0.94).lerp(t.col, 0.35 if j % 2 == 0 else 0.25)
-			train_mm.set_instance_color(k, body)
-			train_mm.set_instance_custom_data(k, Color(1.0, 0.9, 0.7, 0.6) if j == 0 else Color(0, 0, 0, 0))
-			k += 1
-	train_mmi = MultiMeshInstance3D.new()
-	train_mmi.multimesh = train_mm
-	train_mmi.material_override = veh_mat
-	transit_root.add_child(train_mmi)
+			var key = "%s|%d" % [t.kind, 1 if j == 0 else 0]
+			groups[key] = int(groups.get(key, 0)) + 1
+	var mms = {}
+	for key in groups:
+		var parts = key.split("|")
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _train_mesh(parts[0], parts[1] == "1")
+		mm.instance_count = groups[key]
+		var mi = MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = veh_mat
+		transit_root.add_child(mi)
+		train_mms.append(mi)
+		mms[key] = {"mm": mm, "n": 0}
+	for t in trains:
+		t.slots = []
+		for j in int(t.cars):
+			var g = mms["%s|%d" % [t.kind, 1 if j == 0 else 0]]
+			var k: int = g.n
+			g.n += 1
+			t.slots.append([g.mm, k])
+			# the model keeps its own livery, tinted with the line's colour
+			var body: Color = Color(1, 1, 1).lerp(t.col, 0.3 if j % 2 == 0 else 0.22)
+			g.mm.set_instance_color(k, body)
+			g.mm.set_instance_custom_data(k, Color(1.0, 0.9, 0.7, 0.6) if j == 0 else Color(0, 0, 0, 0))
+	if train_mms.size():
+		train_mmi = train_mms[0]
+		train_mm = train_mmi.multimesh
 
 
 ## Position along a polyline ping-ponging end to end; returns [pos, dir].
@@ -965,7 +1057,8 @@ func _update_trains() -> void:
 			var r = _along(t.pts, t.len, uj)
 			var dir: Vector3 = r[1]
 			var b = Basis.looking_at(dir, Vector3.UP) if dir.length() > .1 else Basis()
-			train_mm.set_instance_transform(int(t.first) + j, Transform3D(b, r[0]))
+			var slot: Array = t.slots[j]
+			slot[0].set_instance_transform(slot[1], Transform3D(b, r[0]))
 
 
 # ---------------------------------------------------------------- traffic
@@ -1505,7 +1598,7 @@ func _update_weather(delta: float) -> void:
 	var w_on = 1.0 if weather != "clear" else 0.0
 	var snow = 1.0 if weather == "snow" else 0.0
 	# light haze that thins as you zoom out, so the whole region stays readable
-	var haze = 0.12 / (dist * 1.3 + 80.0)
+	var haze = 0.08 / (dist * 1.3 + 80.0)
 	env.fog_density = lerpf(env.fog_density, haze + w_on * 0.004, minf(1.0, delta * 2.0))
 	var sea = season()
 	ground_snow = lerpf(ground_snow, maxf(snow * .85, sea.cover * .75), delta * .3)
@@ -1515,10 +1608,10 @@ func _update_weather(delta: float) -> void:
 	# Rain leaves a glossy film on asphalt; roads dry gradually after a shower.
 	road_wet = move_toward(road_wet, 1.0 if weather == "rain" else 0.0, delta * .22)
 	road_mat.set_shader_parameter("wet", road_wet)
-	if tree_mat:
-		tree_mat.set_shader_parameter("autumn", sea.autumn)
-		tree_mat.set_shader_parameter("bare", sea.bare)
-		tree_mat.set_shader_parameter("snow", ground_snow)
+	for tm in tree_mats:
+		tm.set_shader_parameter("autumn", sea.autumn)
+		tm.set_shader_parameter("bare", sea.bare)
+		tm.set_shader_parameter("snow", ground_snow)
 	if wx.emitting:
 		var sz = clampf(dist, 1.0, 120.0)
 		wx.position = target + Vector3(0, sz * .9, 0)
