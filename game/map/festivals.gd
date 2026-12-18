@@ -29,9 +29,14 @@ const LIST := [
 const ICON := {"ribs": "🍖", "music": "🎸", "fair": "🎡", "food": "🍷", "culture": "🎉", "lights": "✨"}
 
 
+## This region's festivals: region.json "festivals" (same row shape), or the list above for region 1.
+static func list() -> Array:
+	return Region.data().get("festivals", LIST)
+
+
 static func active(day: int) -> Array:
 	var out = []
-	for f in LIST:
+	for f in list():
 		if day >= int(f[4]) and day < int(f[4]) + int(f[5]):
 			out.append(f)
 	return out
@@ -40,7 +45,7 @@ static func active(day: int) -> Array:
 ## Events starting in the next `within` days (or on now), soonest first.
 static func upcoming(day: int, within: int) -> Array:
 	var out = []
-	for f in LIST:
+	for f in list():
 		var d0 = int(f[4])
 		var gap = posmod(d0 - day, 365)
 		var on = day >= d0 and day < d0 + int(f[5])

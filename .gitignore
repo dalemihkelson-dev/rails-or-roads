@@ -3,3 +3,4 @@ build/
 .godot/
 *.json.tmp
 game/assets/ext/
+/*.log

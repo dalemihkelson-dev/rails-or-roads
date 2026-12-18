@@ -1,6 +1,7 @@
 extends SceneTree
 ## Round 6 scripted playtest: years 1-15 as a plain new player (tutorial skipped after year 1).
 ## Funds the first affordable proposal each year, closes popups, logs everything shown.
+## xvfb-run godot --path game -s res://tools/playtest6.gd -- <out dir> [years] [region]
 
 func _wait(n: int) -> void:
 	for i in n:
@@ -28,6 +29,12 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	var last_year := int(a[1]) if a.size() > 1 else 15
+	if a.size() > 2:
+		# e.g. kestrel: start a fresh game in another region (the game picks the region from the autosave)
+		Region.use(a[2])
+		var s0 = GameSim.new()
+		s0.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
+		s0.save_to("user://autosave.json")
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	root.size = Vector2i(1280, 720)
 	var m = load("res://main.tscn").instantiate()

@@ -61,6 +61,17 @@ static func _split_lead(s: String) -> Array:
 	return [m.get_string(1), m.get_string(2)] if m else [s, ""]
 
 
+## One ALSO THIS YEAR line. A resident quote keeps its speaker ("…” · Name, 34, Zone), so it
+## doesn't read as an unattributed fragment (playtest 7).
+static func _also_line(t: String) -> String:
+	var at := t.rfind("” · ")
+	if not t.begins_with("“") or at < 0:
+		return _split_lead(t)[0]
+	var q: String = t.substr(1, at - 1)
+	var first: String = _split_lead(q)[0]
+	return "“%s%s” · %s" % [first, "…" if first.length() < q.length() else "", t.substr(at + 4)]
+
+
 static func _news_pri(t: String) -> int:
 	var tl = t.to_lower()
 	for pr in [[5, "(opens|open\\b|ribbon)"], [4, "(strike|blackout|flood|derail|stabbing|failure)"], [3, "(elect|premier|mayor|wins)"], [2, "(challenge|ambition|chose)"]]:
@@ -124,7 +135,7 @@ func _paper() -> void:
 	if also.is_empty():
 		c1.add_child(UI.label("Commuters commuted. Nothing else of note.", 13, ink, true))
 	for t in also:
-		c1.add_child(UI.label(_split_lead(t)[0], 13, ink, true))
+		c1.add_child(UI.label(_also_line(t), 13, ink, true))
 	var c2 = VBoxContainer.new()
 	c2.add_child(UI.label("BY THE NUMBERS", 12, ink))
 	var dd = func(a: float, b: float, f: Callable, good_up: bool) -> Array:

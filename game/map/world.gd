@@ -425,7 +425,9 @@ func line_status(l: Dictionary) -> String:
 ## The Trent-Severn Waterway: channel, lakes, locks and lift locks.
 func _draw_waterway(c: Node2D) -> void:
 	var WW = load("res://map/waterway.gd")
-	for lk in WW.LAKES:
+	if not Region.has("waterway"):
+		WW = null
+	for lk in (WW.LAKES if WW else []):
 		var ctr = P(lk[1][0], lk[1][1])
 		var hx: float = lk[2][0] / KM_PER_UNIT
 		var hy: float = lk[2][1] / KM_PER_UNIT
@@ -435,11 +437,13 @@ func _draw_waterway(c: Node2D) -> void:
 			ring.append(ctr + Vector2(cos(a) * hx, sin(a) * hy).rotated(deg_to_rad(lk[3])))
 		c.draw_colored_polygon(ring, PAL.lake)
 	var pts = PackedVector2Array()
-	for q in WW.ROUTE:
+	for q in (WW.ROUTE if WW else []):
 		pts.append(P(q[0], q[1]))
-	c.draw_polyline(pts, PAL.lakeEdge, px(3.2), true)
-	c.draw_polyline(pts, PAL.river, px(2), true)
-	if zl >= 1.5:
+	if pts.size() > 1:
+		c.draw_polyline(pts, PAL.lakeEdge, px(3.2), true)
+	if pts.size() > 1:
+		c.draw_polyline(pts, PAL.river, px(2), true)
+	if WW and zl >= 1.5:
 		for lk in WW.LOCKS:
 			var p = P(lk[1][0], lk[1][1])
 			var big = lk[2] != "lock"
@@ -447,10 +451,10 @@ func _draw_waterway(c: Node2D) -> void:
 			c.draw_arc(p, px(4.5 if big else 3), 0, TAU, 12, Color.WHITE, px(1.2), true)
 			if big or zl >= 3.2:
 				_text(c, p - Vector2(0, px(11)), String(lk[0]), 11 if big else 10, Color("#1d4f7a"))
-	if zl < 3:
+	if WW and zl < 3:
 		_text(c, P(-78.6, 44.62), "Trent-Severn Waterway", 12, Color("#1d4f7a"))
 	# Toronto Island ferries and the Billy Bishop airport ferry
-	if zl >= 3:
+	if Region.has("island") and zl >= 3:
 		var t = P(Harbour.FERRY_TERMINAL[0], Harbour.FERRY_TERMINAL[1])
 		for d in Harbour.DOCKS:
 			_dashed(c, PackedVector2Array([t, P(d[1][0], d[1][1])]), Color("#1d5fb8"), px(1.6), true, 4)

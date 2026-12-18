@@ -41,9 +41,10 @@ func setup(sim: GameSim) -> void:
 	fit_region()
 
 
-## Show the whole Golden Horseshoe.
+## Show the whole region (region.json "fit" is [x, y, w, h] in map units; region 1 keeps the browser game's view).
 func fit_region() -> void:
-	var r = Rect2(370, 303, 720, 560)  # same starting view as the browser game
+	var fr = Region.data().get("fit", [370, 303, 720, 560])
+	var r = Rect2(fr[0], fr[1], fr[2], fr[3])
 	var sz = size if size.x > 10 else Vector2(1000, 700)
 	cam.position = r.get_center()
 	target_zoom = minf(sz.x / r.size.x, sz.y / r.size.y)

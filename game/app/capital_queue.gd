@@ -123,6 +123,27 @@ static func when_text(sim, open: int) -> String:
 	return "about %d" % open
 
 
+## when_text with its verb ("opens about 2034"), or the no-date phrase alone, so callers never
+## print "opens no opening date" (playtest 7).
+static func opens_text(sim, open: int, verb := "opens") -> String:
+	if open <= 0:
+		return "no opening date at this year's capital"
+	return verb + " " + when_text(sim, open)
+
+
+## Can this proposal start at full speed this year? Compares its yearly need (cost / years, with
+## the usual 15% margin) with the money its first funding source has left after projects already
+## building, never its total cost. Returns {"by", "need", "free", "fits"}; empty when nobody can fund it.
+static func fit(sim, p: Dictionary) -> Dictionary:
+	var srcs: Array = sim.fund_sources(p.id)
+	if srcs.is_empty():
+		return {}
+	var by: String = srcs[0][0]
+	var need: float = float(p.cost) / int(p.yrs) * 1.15
+	var free: float = maxf(0.0, pot(sim, by, p.side) - booked(sim, by, p.side))
+	return {"by": by, "need": need, "free": free, "fits": need <= free and free > 0.0}
+
+
 ## Yearly money your projects on one side would ask for (optionally with one more project).
 static func booked(sim, by: String, side: String, extra := {}) -> float:
 	var st: Dictionary = sim.st

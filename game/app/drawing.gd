@@ -77,8 +77,13 @@ func _draw_panel() -> void:
 		app.draw_panel.queue_free()
 	app.draw_panel = PanelContainer.new()
 	app.draw_panel.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .95)))
+	# pinned to the map's top-right corner by offsets: setting position before the panel has a
+	# parent put it off-screen at 1280x720 (playtest 7)
 	app.draw_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	app.draw_panel.position = Vector2(app.mapwrap.size.x - 372, 60)
+	app.draw_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	app.draw_panel.offset_left = -372
+	app.draw_panel.offset_right = -12
+	app.draw_panel.offset_top = 60
 	app.draw_panel.custom_minimum_size.x = 360
 	app.mapwrap.add_child(app.draw_panel)
 	var v = VBoxContainer.new()

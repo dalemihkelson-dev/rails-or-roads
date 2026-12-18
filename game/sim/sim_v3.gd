@@ -76,7 +76,7 @@ func v3Init() -> void:
 	V.ws = []
 	for i in N:
 		V.ws.append(st.z[i].pop * WS0[ZD[i].id])
-	V.wsB = [{"z": "va", "add": .12, "y": 2031, "zs": ["va", "mk", "rh"], "name": "Duffin Creek expansion for York Region"}]
+	V.wsB = [{"z": "va", "add": .12, "y": 2031, "zs": ["va", "mk", "rh"], "name": "Duffin Creek expansion for York Region"}] if Region.has("duffin") else []
 	V.bb = []
 	for z in ZD:
 		V.bb.append(BB0[z.id])
@@ -335,7 +335,8 @@ func v3Year(m: Dictionary) -> void:
 			news(Region.f("{province} approves a new %d-bed hospital in %s. Expected around %d.") % [add, zname(k), y + 8])
 	for i in N:
 		var z: Dictionary = st.z[i]
-		var bedsI: float = (V.beds[i] / V.beds0[i]) / (z.pop / V.pop0[i])
+		# a zone without a hospital of its own (made-up regions) counts as served as planned
+		var bedsI: float = ((V.beds[i] / V.beds0[i]) if V.beds0[i] > 0 else 1.0) / (z.pop / V.pop0[i])
 		var off = pow(clamp_(bedsI, .5, 1.5), -.5)
 		var g = reg_of(i)
 		var ef: float = V.reg[g].emsF if g >= 0 else (.97 if st.city[CITY_OF[i]].levy > 8 else 1.0)
@@ -479,7 +480,7 @@ func v3Year(m: Dictionary) -> void:
 	V.fr.idx = pow(ind, .5) * (1 - (V.fr.rail - .30) * 1.4) * (1 - (V.fr.port / 12.0 - 1) * .05)
 	# ---- big job sites ----
 	var g: Dictionary = st.glob
-	if V.jobs.stellantis == "idle" and y >= 2027 and r.n() < .12:
+	if Region.has("jobsites") and V.jobs.stellantis == "idle" and y >= 2027 and r.n() < .12:
 		if g.tariff < .12 and g.us > .98:
 			V.jobs.stellantis = "open"
 			st.z[zix("br")].jobs += .003
@@ -487,38 +488,39 @@ func v3Year(m: Dictionary) -> void:
 		elif y > 2031:
 			V.jobs.stellantis = "closed"
 			news("Stellantis sells its idle Brampton plant. It becomes warehouses.")
-	if V.jobs.honda == "paused" and y >= 2028 and r.n() < .1:
+	if Region.has("jobsites") and V.jobs.honda == "paused" and y >= 2028 and r.n() < .1:
 		if g.tariff < .12 and st.fed.get("evm", 0.0) > 0:
 			V.jobs.honda = "ev"
 			st.z[zix("ba")].jobs += .002
 			news("Honda restarts its Alliston EV and battery plant plan: about 1,000 new jobs near Barrie.")
 		elif y > 2034:
 			V.jobs.honda = "no"
-	if V.jobs.dofasco == "eaf" and y == 2029:
+	if Region.has("jobsites") and V.jobs.dofasco == "eaf" and y == 2029:
 		news("Dofasco switches to electric arc furnaces: much cleaner steel, but a big new load on the grid.")
 	# ---- Island ferries and Billy Bishop ----
-	for o in V.ferry.order.filter(func(o): return o.y == y):
-		V.ferry.cap += o.add
-		news("A new electric Toronto Island ferry enters service.")
-	for o in V.ferry.retire.filter(func(o): return o.y == y):
-		V.ferry.cap -= o.sub
-		news("The 1910-built Trillium paddle-wheeler retires from regular service.")
-	var wfe = 1.12 if pstatus("c_wfe") == "open" else 1.0
-	var fd: float = 30 * pow(t.pop / st.base.pop, .7) * wfe * (1 + climate(y).heat / 200.0)
-	V.ferry.dem = fd
-	V.ferry.lineDays = maxi(0, R.jround((fd - V.ferry.cap) / fd * 60))
-	if V.ferry.lineDays > 8:
-		if r.n() < .5:
-			news("Two-hour lineups for the Island ferries on %d summer days." % V.ferry.lineDays)
-		var future = false
-		for o in V.ferry.order:
-			if o.y > y:
-				future = true
-		if not future and st.city[0].lean > .4 and r.n() < .5:
-			V.ferry.order.append({"y": y + 4, "add": 4})
-			news("Toronto orders another electric ferry.")
+	if Region.has("island"):
+		for o in V.ferry.order.filter(func(o): return o.y == y):
+			V.ferry.cap += o.add
+			news("A new electric Toronto Island ferry enters service.")
+		for o in V.ferry.retire.filter(func(o): return o.y == y):
+			V.ferry.cap -= o.sub
+			news("The 1910-built Trillium paddle-wheeler retires from regular service.")
+		var wfe = 1.12 if pstatus("c_wfe") == "open" else 1.0
+		var fd: float = 30 * pow(t.pop / st.base.pop, .7) * wfe * (1 + climate(y).heat / 200.0)
+		V.ferry.dem = fd
+		V.ferry.lineDays = maxi(0, R.jround((fd - V.ferry.cap) / fd * 60))
+		if V.ferry.lineDays > 8:
+			if r.n() < .5:
+				news("Two-hour lineups for the Island ferries on %d summer days." % V.ferry.lineDays)
+			var future = false
+			for o in V.ferry.order:
+				if o.y > y:
+					future = true
+			if not future and st.city[0].lean > .4 and r.n() < .5:
+				V.ferry.order.append({"y": y + 4, "add": 4})
+				news("Toronto orders another electric ferry.")
 	V.bbPax = 0.0 if V.bb2033 == "close" else minf(7.0 if V.bb2033 == "jets" else 4.0, 2.9 * pow(t.pop / st.base.pop, 1.1))
-	if y == 2033 and not V.bb2033:
+	if Region.has("island") and y == 2033 and not V.bb2033:
 		var w = {"renew": .55, "jets": .2 + (.15 if st.fed.party == "CPC" else 0.0) + (.1 if st.prov.party == "PC" else 0.0), "close": .15 + st.city[0].lean * .15}
 		if V.bbLobby:
 			w[V.bbLobby] += .35
@@ -692,7 +694,7 @@ func regionYear(_m: Dictionary, r: JS.Rng) -> void:
 		else:
 			news(Region.f("{state} turns down the proposal to %s.") % p.label)
 			v3log("Proposal rejected: %s" % p.label)
-	if y == 2030 and r.n() < .4:
+	if Region.has("annex") and y == 2030 and r.n() < .4:
 		st.z[zix("ba")].green += 12
 		news("Barrie annexes more land from neighbouring Innisfil for new neighbourhoods and jobs.")
 		v3log("Barrie annexes land from Innisfil")
