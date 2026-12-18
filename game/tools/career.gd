@@ -275,6 +275,18 @@ func _deal_rules(rid: String) -> void:
 		_fail(tag + ": broken pledge was not closed")
 	if s.deal_income("t") != 0.0:
 		_fail(tag + ": money still flows after a broken pledge")
+	if absf(float(s.deals_done()[0].paid) - float(d.pay)) > 1e-9:
+		_fail(tag + ": the year a pledge broke in still paid (%.2f in all)" % float(s.deals_done()[0].paid))
+	# sign and break at once: no free first payment, and the preview says so
+	s = _new(11)
+	_year(s)
+	d = _hold(s, "fare", {"fare": float(s.st.pol.fare)})
+	s.st.pol.fare = float(d.ctx.fare) + .5
+	if s.deal_income("t") != 0.0:
+		_fail(tag + ": the capital preview counts a pledge that is being broken")
+	_year(s)
+	if s.deals_done().is_empty() or s.deals_done()[0].how != "broken" or float(s.deals_done()[0].paid) != 0.0:
+		_fail(tag + ": a pledge broken in its first year was paid")
 	# result missed: half comes back as debt
 	s = _new(11)
 	_year(s)
@@ -357,6 +369,38 @@ func _deal_rules(rid: String) -> void:
 			_year(s)
 		if s.deals_done().is_empty() or s.deals_done()[0].how != "lapsed":
 			_fail(tag + ": unused city offer did not lapse")
+	# a premier who starts the city's project from the agency budget has kept the deal;
+	# a project the agency's planners start on their own has not
+	var pr = _new(11, {"kind": "premier", "stakes": true})
+	_year(pr)
+	var pcs: Array = pr._deal_cities()
+	if pcs.is_empty():
+		_fail(tag + ": premier has no city project to co-fund")
+	else:
+		var pd := _hold(pr, "city", {"city": pcs[0]})
+		var pp = null
+		for p in pr.PJ:
+			if p.side == "t" and pr.st.proj[p.id].status == "proposed" and pr.projCity(p.id) == pcs[0] and not pr.fund_sources(p.id).is_empty() and (pp == null or p.cost < pp.cost):
+				pp = p
+		var src: String = pr.fund_sources(pp.id)[0][0]
+		if src != "mx":
+			_fail(tag + ": premier's first funding source is %s, expected the agency" % src)
+		pr.st.proj[pp.id].status = "building"
+		pr.st.proj[pp.id].by = "mx"
+		pr.st.proj[pp.id].start = int(pr.st.year)
+		if pr._city_project(pd) != "":
+			_fail(tag + ": a project the agency started by itself counted for the city deal")
+		pr.st.proj[pp.id].status = "proposed"
+		pr.startProject(pp.id, src)
+		if pr._city_project(pd) != pp.id:
+			_fail(tag + ": a premier's agency-funded project does not count for the city deal")
+		_year(pr)
+		if pd.get("proj") != pp.id or float(pd.get("pay", 0.0)) <= 0.0:
+			_fail(tag + ": city co-funding did not attach to the premier's project")
+		var before: float = float(pd.paid)
+		_year(pr)
+		if float(pd.paid) <= before and pr.deals_done().is_empty():
+			_fail(tag + ": city co-funding did not pay the premier")
 	# an offer left alone is withdrawn; two held deals stop new offers; mayors get none
 	s = _new(11)
 	var seen_offer := false

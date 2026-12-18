@@ -6,6 +6,8 @@ extends "res://sim/sim_v8.gd"
 ## do-nothing forecast never see a deal.
 
 
+var _in_step := false
+
 func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 	super(seed, horizon, opt)
 	if _deals_on():
@@ -17,8 +19,19 @@ func step() -> void:
 		super()
 		return
 	_deals_pay()
+	_in_step = true
 	super()
+	_in_step = false
 	_deals_year()
+
+
+## Remember which projects the player started by hand (a premier can fund from the
+## agency's budget, where the agency's own planners start projects too).
+func startProject(id: String, by: String) -> void:
+	var was: String = str(st.proj[id].status) if st.proj.has(id) else ""
+	super(id, by)
+	if not _in_step and _deals_on() and was == "proposed" and st.proj[id].status != "proposed":
+		st.proj[id].me = true
 
 
 # ================================================================ funding deals
@@ -185,9 +198,18 @@ func _deal_value(id: String) -> float:
 func _city_project(d: Dictionary) -> String:
 	for p in PJ:
 		var s: Dictionary = st.proj[p.id]
-		if p.side == "t" and s.get("by") == "you" and s.status != "proposed" and s.status != "cancelled" and int(s.get("start", 0)) >= int(d.y0) and projCity(p.id) == int(d.ctx.city):
+		if p.side == "t" and (s.get("by") == "you" or s.get("me", false)) and s.status != "proposed" and s.status != "cancelled" and int(s.get("start", 0)) >= int(d.y0) and projCity(p.id) == int(d.ctx.city):
 			return p.id
 	return ""
+
+
+## Does this deal pay at the coming year-end? A pledge you are breaking right now
+## pays nothing for the year it breaks in.
+func _deal_pays(d: Dictionary) -> bool:
+	if float(d.get("pay", 0.0)) <= 0.0 or int(st.year) + 1 > int(d.get("until", d.by)):
+		return false
+	var t: Array = dealById(d.id)
+	return t.is_empty() or str(t[4]) != "pledge" or bool(deal_status(d).ok)
 
 
 ## Deal money due at the next year-end, for one side ("t" or "r").
@@ -197,7 +219,7 @@ func deal_income(side: String) -> float:
 	var sp: float = float(st.pol.split) / 100.0
 	var sum := 0.0
 	for d in _deals().active:
-		if float(d.get("pay", 0.0)) <= 0.0 or int(st.year) + 1 > int(d.get("until", d.by)):
+		if not _deal_pays(d):
 			continue
 		var where: String = str(d.get("side", "t"))
 		if where == "flex":
@@ -223,7 +245,7 @@ func _deals_pay() -> void:
 	st.fx.grantR += r
 	D.inpots = {"t": t, "r": r}
 	for d in D.active:
-		if float(d.get("pay", 0.0)) > 0.0 and int(st.year) + 1 <= int(d.get("until", d.by)):
+		if _deal_pays(d):
 			d.paid = float(d.get("paid", 0.0)) + float(d.pay)
 
 
