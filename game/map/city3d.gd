@@ -117,6 +117,10 @@ var metric_on = true
 var stations: Array = []    # [{p: Vector2, n}]
 
 
+const LabelDeclutter = preload("res://map/label_declutter.gd")
+var declutter = LabelDeclutter.new()
+
+
 func _ready() -> void:
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -609,10 +613,48 @@ func _buildings() -> void:
 			c /= pts.size()
 			var span = sqrt(absf(_area(pts)))
 			var dir = (pts[1] - pts[0]).normalized()
-			_box(st, c, dir, span * .22, span * .18, minf(h * (.03 if tall else .05) + .004, .03), h, roof.lerp(Color(0.72, 0.73, 0.74), .6))
+			var side = Vector2(-dir.y, dir.x)
+			st.set_uv(Vector2(r.randf(), -1.0))   # plain metal in the shader, no windows
+			# stair and lift core
+			_box(st, c, dir, span * .22, span * .18, minf(h * (.03 if tall else .05) + .004, .03), h, Color(0.66, 0.67, 0.68))
 			if tall and r.randf() < .5:
 				_box(st, c + dir * span * .22, dir, span * .15, span * .15, h * .07, h, Color(0.5, 0.52, 0.55))
+			# a few air handlers and fans, kept inside the footprint
+			for j in (2 if tall else 1):
+				var q = c + dir * span * r.randf_range(-.32, .32) + side * span * r.randf_range(-.32, .32)
+				if Geometry2D.is_point_in_polygon(q, pts):
+					var u = minf(span * r.randf_range(.07, .12), .012)
+					_box(st, q, dir, u * 1.6, u, minf(u * .55, .004), h, Color(0.78, 0.79, 0.8) if r.randf() < .6 else Color(0.55, 0.57, 0.58))
+			# timber water tank on older mid-rises
+			if not tall and hm < 60 and r.randf() < .15:
+				var q2 = c - dir * span * .25
+				if Geometry2D.is_point_in_polygon(q2, pts):
+					_tank(st, q2, minf(span * .06, .007), h)
 	_mesh(st, bld_mat, true)
+
+
+## A small wooden water tank on a steel stand with a cone roof (6 sides, ~28 triangles).
+func _tank(st: SurfaceTool, p: Vector2, rad: float, y0: float) -> void:
+	var leg = rad * .9
+	var hgt = rad * 1.6
+	_box(st, p, Vector2.RIGHT, rad * 1.5, rad * 1.5, leg * .35, y0, Color(0.25, 0.24, 0.23))   # steel stand
+	var n = 6
+	var wood = Color(0.45, 0.33, 0.24)
+	var y1 = y0 + leg
+	var y2 = y1 + hgt
+	for k in n:
+		var a0 = TAU * k / n
+		var a1 = TAU * (k + 1) / n
+		var p0 = p + Vector2(cos(a0), sin(a0)) * rad
+		var p1 = p + Vector2(cos(a1), sin(a1)) * rad
+		var am = (a0 + a1) * .5
+		st.set_color(wood)
+		st.set_normal(Vector3(cos(am), 0, sin(am)))
+		st.add_vertex(V(p0, y1)); st.add_vertex(V(p0, y2)); st.add_vertex(V(p1, y2))
+		st.add_vertex(V(p0, y1)); st.add_vertex(V(p1, y2)); st.add_vertex(V(p1, y1))
+		st.set_color(wood.darkened(.25))
+		st.set_normal(Vector3(cos(am) * .6, .8, sin(am) * .6))
+		st.add_vertex(V(p0, y2)); st.add_vertex(V(p, y2 + rad * .7)); st.add_vertex(V(p1, y2))
 
 
 const TOWER_COLS := [Color("#7f9fb3"), Color("#5d7d8f"), Color("#9fb7c4"), Color("#3f5a6b"), Color("#b9c2c6"), Color("#8a9a8f"), Color("#c9c4b8")]
@@ -881,6 +923,7 @@ func refresh() -> void:
 		lb.modulate = Color(1, 1, 1)
 		lb.outline_modulate = Color(0.05, 0.08, 0.12, .8)
 		lb.position = V(World.P(d.lo, d.la), 4.0)
+		lb.set_meta("prio", 30)
 		lb.no_depth_test = true
 		label_root.add_child(lb)
 	refresh_overlay()
@@ -1185,7 +1228,10 @@ func refresh_overlay() -> void:
 		lb.outline_size = 8
 		lb.modulate = col.lightened(.35)
 		lb.outline_modulate = Color(0.05, 0.08, 0.12, .85)
-		lb.position = V(World.P(d.lo, d.la), 2.6)
+		# same spot as the area's name, drawn just under it (an offset in pixels, so it never overlaps)
+		lb.position = V(World.P(d.lo, d.la), 4.0)
+		lb.offset = Vector2(0, -52)
+		lb.set_meta("prio", 29)
 		lb.no_depth_test = true
 		overlay_root.add_child(lb)
 
@@ -1396,6 +1442,7 @@ func _process(delta: float) -> void:
 		_update_rider_labels()
 	street.update(delta, target, dist)
 	_update_weather(delta)
+	declutter.update(delta, root, cam, float(vp.size.y))
 	for sp in spinners:
 		sp.rotate_object_local(Vector3.UP, delta * .15)
 	for j in cranes:
@@ -1959,8 +2006,12 @@ func _box(st: SurfaceTool, p: Vector2, dir: Vector2, length: float, width: float
 		hi.append(V(q, y0 + h))
 	for k in 4:
 		var k2 = (k + 1) % 4
+		# outward side normal (SurfaceTool would otherwise reuse the last normal set, e.g. a roof's)
+		var mid: Vector2 = (c[k] + c[k2]) * .5 - p
+		st.set_normal(Vector3(mid.x, 0, mid.y).normalized())
 		st.add_vertex(lo[k]); st.add_vertex(hi[k]); st.add_vertex(hi[k2])
 		st.add_vertex(lo[k]); st.add_vertex(hi[k2]); st.add_vertex(lo[k2])
+	st.set_normal(Vector3.UP)
 	st.add_vertex(hi[0]); st.add_vertex(hi[2]); st.add_vertex(hi[1])
 	st.add_vertex(hi[0]); st.add_vertex(hi[3]); st.add_vertex(hi[2])
 

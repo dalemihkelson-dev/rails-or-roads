@@ -13,7 +13,7 @@ uniform float snow = 0.0;
 uniform float late = 0.0;
 uniform float bay_w = 0.028;
 uniform vec3 sky_tint = vec3(0.55, 0.68, 0.82);
-// UV.x: a random number per building; UV.y: 0 house or low-rise, 0.5 mid-rise, 1 tower.
+// UV.x: a random number per building; UV.y: 0 house or low-rise, 0.5 mid-rise, 1 tower, -1 rooftop plant.
 // UV2.x: height of the building's roof (map units).
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -43,7 +43,16 @@ void fragment() {
 	ALBEDO = base;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.35;
-	if (abs(wnrm.y) < 0.5) {
+	if (cls < -0.5) {
+		// rooftop plant (stair cores, air handlers, tanks): plain metal with louvres, no windows
+		if (abs(wnrm.y) < 0.5) {
+			float lv = 1.0 - 0.18 * step(0.5, fract(wpos.y * 900.0));
+			ALBEDO = mix(base * lv, vec3(0.9, 0.92, 0.95), snow * 0.3);
+			ROUGHNESS = 0.6;
+		} else {
+			ALBEDO = mix(base * 0.95, vec3(0.9, 0.92, 0.95), snow * 0.92);
+		}
+	} else if (abs(wnrm.y) < 0.5) {
 		float along = dot(wpos.xz, vec2(-wnrm.z, wnrm.x));
 		// each building gets its own floor height and window rhythm
 		float fh = floor_h * mix(0.9, 1.12, fract(seed * 7.3));
