@@ -22,7 +22,8 @@ Then add the label `agent:queued` (the queue starts it within 30 minutes) or `ag
 
 Rules the worker enforces (`tools/agent/lib.mjs`):
 - one existing, tracked file under `game/` or `docs/`, or the top-level README/ROADMAP/CHANGELOG;
-  extensions `.gd .json .md .txt`; never AGENTS/CLAUDE/AI_HANDOFF/licence files, save fixtures, workflows or tools;
+  extensions `.gd .json .md .txt`; never AGENTS/CLAUDE/AI_HANDOFF/licence files, `game/tools/` (the test scripts that judge the edit, and save fixtures), workflows or tools;
+- a cut-off model answer is never applied, even if part of it parses (one retry asks for shorter blocks);
 - the queue skips a job while any open PR changes the same file, so agent PRs never clash with other branches;
 - the edit must apply exactly (each SEARCH matches once); edited JSON must parse; one retry with the error.
 

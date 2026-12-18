@@ -137,8 +137,9 @@ async function generate(a) {
     const r = await ask(w.provider, w.model, sys, user, L.PROVIDERS[w.provider].outTokens);
     receipt.requests.push({ attempt, model: r.model || w.model, ok: !r.problem, usage: r.usage || null, problem: r.problem || null });
     if (r.model) receipt.model = r.model;
-    if (r.problem) { lastErr = r.problem; if (!r.text) break; }
-    const pb = L.parseBlocks(r.text);
+    // Any provider problem (including a cut-off answer) means the answer is not used, even if part of it parses.
+    const pb = r.problem ? { error: r.problem } : L.parseBlocks(r.text);
+    if (r.problem && !/cut off/.test(r.problem)) { lastErr = r.problem; break; }
     if (pb.error) { lastErr = pb.error; if (pb.error.startsWith('model declined')) break; }
     else {
       const ap = L.applyBlocks(part, pb.blocks);
@@ -150,7 +151,7 @@ async function generate(a) {
         if (bad) lastErr = bad; else { edited = whole; lastErr = null; }
       }
     }
-    if (!edited && attempt === 1) user += `\n\nYour previous answer could not be applied: ${lastErr}\nAnswer again with corrected edit blocks only.`;
+    if (!edited && attempt === 1) user += `\n\nYour previous answer could not be applied: ${lastErr}\nAnswer again with corrected edit blocks only` + (/cut off/.test(lastErr) ? ' (it was too long: use fewer, shorter blocks).' : '.');
   }
   if (!edited) return done({ error: lastErr || 'no edit' });
   fs.writeFileSync(path.join(out, 'edited.txt'), edited);

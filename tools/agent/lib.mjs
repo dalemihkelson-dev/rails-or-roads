@@ -14,9 +14,10 @@ export const LABELS = {
 const ALLOW_PREFIXES = ['game/', 'docs/'];
 const ALLOW_FILES = ['README.md', 'ROADMAP.md', 'CHANGELOG.md'];
 const ALLOW_EXT = ['.gd', '.json', '.md', '.txt'];
-// Never: agent instruction files, licences, save fixtures (save-compat evidence), tool/CI scripts.
+// Never: agent instruction files, licences, test scripts and save fixtures, tool/CI scripts.
 const DENY_NAMES = ['AGENTS.md', 'CLAUDE.md', 'AI_HANDOFF.md', 'GEMINI.md', 'LICENSES.md', 'LICENSE.md'];
-const DENY_PREFIXES = ['game/tools/fixtures/', 'game/addons/'];
+// game/tools/ holds the checks the test job runs (check.gd, smoke.gd) and save fixtures: an agent must never edit its own judge.
+const DENY_PREFIXES = ['game/tools/', 'game/addons/'];
 export const MAX_FILE_BYTES = 300_000;
 
 export function pathProblem(p) {
@@ -26,7 +27,7 @@ export function pathProblem(p) {
   const segs = p.split('/');
   if (segs.some(s => s === '' || s === '.' || s === '..' || s.startsWith('.'))) return 'path has an empty, dot or dot-dot segment';
   if (DENY_NAMES.includes(segs[segs.length - 1])) return 'agent instruction and licence files are never edited by agents';
-  if (DENY_PREFIXES.some(d => p.startsWith(d))) return 'save fixtures and addons are never edited by agents';
+  if (DENY_PREFIXES.some(d => p.startsWith(d))) return 'game/tools/ (test scripts, fixtures) and addons are never edited by agents';
   const ext = p.slice(p.lastIndexOf('.'));
   if (!ALLOW_EXT.includes(ext)) return 'extension ' + ext + ' not allowed (' + ALLOW_EXT.join(' ') + ')';
   if (!(ALLOW_FILES.includes(p) || ALLOW_PREFIXES.some(a => p.startsWith(a)))) return 'path outside game/, docs/ and the top-level README/ROADMAP/CHANGELOG';
@@ -219,7 +220,8 @@ export function pickNext(issues, prFiles, owner) {
   const skipped = [];
   for (const is of [...issues].sort((a, b) => a.number - b.number)) {
     const labels = (is.labels || []).map(l => typeof l === 'string' ? l : l.name);
-    if (!labels.includes(LABELS.queued) || labels.includes(LABELS.running) || labels.includes(LABELS.failed)) continue;
+    // agent:failed stays as history; the owner re-adding agent:queued is the retry (report removes queued on failure)
+    if (!labels.includes(LABELS.queued) || labels.includes(LABELS.running)) continue;
     if (issueProblem(is, owner)) continue;
     const p = parseIssue(is.body);
     const open = p.blockedBy.filter(n => prFiles[n] && prFiles[n].open);

@@ -7,7 +7,7 @@ test('path allowlist', () => {
   for (const ok of ['game/map/festivals.gd', 'game/data/regions/gtha/tables.json', 'docs/region-packs.md', 'README.md', 'CHANGELOG.md'])
     assert.equal(L.pathProblem(ok), null, ok);
   for (const bad of ['AGENTS.md', 'game/AGENTS.md', 'AI_HANDOFF.md', '.github/workflows/build.yml', 'tools/agent/lib.mjs',
-    'game/tools/fixtures/save_8d08867.json', 'game/../tools/x.gd', 'game/project.godot', 'game/assets/LICENSES.md',
+    'game/tools/fixtures/save_8d08867.json', 'game/tools/check.gd', 'game/tools/smoke.gd', 'game/tools/perf_budget.json', 'game/../tools/x.gd', 'game/project.godot', 'game/assets/LICENSES.md',
     'game/.hidden/x.gd', '/etc/passwd', 'game/x.sh', 'harness/run.js', 'game\\x.gd', ''])
     assert.ok(L.pathProblem(bad), bad);
 });
@@ -83,7 +83,7 @@ test('queue skips files open PRs touch, blocked jobs and strangers', () => {
     { number: 6, state: 'open', user: { login: 'eve' }, labels: lab('agent:queued'), body: 'File: game/map/festivals.gd\nx' },
     { number: 7, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: game/map/festivals.gd\nBlocked-by: #47\nx' },
     { number: 8, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: game/app/panes.gd\nx' },
-    { number: 9, state: 'open', user: { login: 'dale' }, labels: lab('agent:queued'), body: 'File: docs/region-packs.md\nx' },
+    { number: 9, state: 'open', user: { login: 'dale' }, labels: [{ name: 'agent:failed' }, { name: 'agent:queued' }], body: 'File: docs/region-packs.md\nx' },
   ];
   const prs = { 47: { open: true, agent: false, files: ['game/sim/sim_core.gd'] }, 50: { open: true, agent: true, files: ['game/app/panes.gd'] } };
   const r = L.pickNext(issues, prs, 'dale');

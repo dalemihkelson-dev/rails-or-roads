@@ -285,6 +285,7 @@ jobs:
             case "$overall" in accept) l=agent:review-accept;; changes) l=agent:review-changes;; *) l=agent:review-missing;; esac
             gh api -X POST "$R/issues/$PR/labels" -f "labels[]=$l" > /dev/null || true
             gh api -X DELETE "$R/issues/$ISSUE/labels/agent:queued" > /dev/null 2>&1 || true
+            gh api -X DELETE "$R/issues/$ISSUE/labels/agent:failed" > /dev/null 2>&1 || true
             jq -n --arg b "Agent PR #$PR opened (tests: ${TESTS:-not run}, review: $overall). $run_url" '{body:$b}' | gh api "$R/issues/$ISSUE/comments" --input - > /dev/null
           else
             err=$(jq -r '.error // "a job failed before the PR"' "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || echo "a job failed before the PR")
