@@ -105,7 +105,7 @@ def main() -> int:
         parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}})
     model = pick_model(key)
     body = json.dumps({"contents": [{"role": "user", "parts": parts}],
-                       "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048}}).encode()
+                       "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192}}).encode()
     req = urllib.request.Request(f"{API}/{model}:generateContent", data=body, method="POST",
                                  headers={"x-goog-api-key": key, "content-type": "application/json"})
     try:
@@ -120,6 +120,9 @@ def main() -> int:
         return 0
     text = "".join(p.get("text", "") for c in res.get("candidates", [])[:1]
                    for p in c.get("content", {}).get("parts", []))
+    reason = (res.get("candidates") or [{}])[0].get("finishReason", "")
+    if reason and reason != "STOP":
+        text = text.rstrip() + f"\n\n(answer cut off: finishReason {reason})"
     md = f"## Gemini art and UI review (advisory)\n\nModel: `{model.split('/')[-1]}`, {len(files)} screenshots: {', '.join(files)}\n\n{text.strip() or '(empty answer)'}\n"
     if out:
         open(out, "w").write(md)
