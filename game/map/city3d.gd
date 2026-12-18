@@ -580,6 +580,7 @@ func _buildings() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r = RandomNumberGenerator.new()
 	r.seed = 11
+	var lots = []   # [rect, pad] of the paved ground around apartment, office and shop buildings
 	for a in world.osm.bld.b:
 		var pts: PackedVector2Array = world._dec(a, 2, 100)
 		if pts.size() > 2 and pts[0].is_equal_approx(pts[-1]):
@@ -591,6 +592,11 @@ func _buildings() -> void:
 			continue
 		var hm = float(a[0])
 		var h = maxf(4.0, hm) / M_PER_UNIT * H_EXAG
+		if hm >= 12:
+			var bb = Rect2(pts[0], Vector2.ZERO)
+			for q in pts:
+				bb = bb.expand(q)
+			lots.append([bb, .06 if hm >= 70 else (.04 if hm >= 20 else .025)])
 		var tall = hm >= 70
 		var tone = r.randf()
 		var wall: Color
@@ -631,6 +637,28 @@ func _buildings() -> void:
 				if Geometry2D.is_point_in_polygon(q2, pts):
 					_tank(st, q2, minf(span * .06, .007), h)
 	_mesh(st, bld_mat, true)
+	_paved_lots(lots)
+
+
+## Paints a mask of sidewalks, plazas and parking around bigger buildings for the ground shader,
+## so towers stand on paving instead of lawn (a texture, no extra triangles).
+func _paved_lots(lots: Array) -> void:
+	if lots.is_empty() or ground_mat == null:
+		return
+	var ext = Rect2(lots[0][0].position, Vector2.ZERO)
+	for l in lots:
+		ext = ext.merge(l[0].grow(l[1]))
+	var px = maxf(.05, maxf(ext.size.x, ext.size.y) / 4096.0)   # map units per pixel (~7 m)
+	var w = clampi(ceili(ext.size.x / px), 1, 4096)
+	var hgt = clampi(ceili(ext.size.y / px), 1, 4096)
+	var img = Image.create(w, hgt, false, Image.FORMAT_L8)
+	for l in lots:
+		var b: Rect2 = l[0].grow(l[1])
+		var p0 = ((b.position - ext.position) / px).floor()
+		var p1 = ((b.end - ext.position) / px).ceil()
+		img.fill_rect(Rect2i(Vector2i(p0), Vector2i(p1 - p0)), Color.WHITE)
+	ground_mat.set_shader_parameter("paved", ImageTexture.create_from_image(img))
+	ground_mat.set_shader_parameter("paved_rect", Vector4(ext.position.x, ext.position.y, w * px, hgt * px))
 
 
 ## A small wooden water tank on a steel stand with a cone roof (6 sides, ~28 triangles).

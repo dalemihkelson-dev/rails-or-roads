@@ -286,6 +286,9 @@ uniform float has_tex = 0.0;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 towns[48];
 uniform int n_towns = 0;
+// paving around apartment, office and shop buildings (a mask painted by city3d.gd)
+uniform sampler2D paved : filter_linear;
+uniform vec4 paved_rect = vec4(0.0, 0.0, 0.0, 0.0);
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float lum(vec3 c) { return dot(c, vec3(0.333)); }
@@ -326,6 +329,17 @@ void fragment() {
 		float a = lum(texture(tex, wpos.xz * 0.35).rgb) / avg;
 		float b = lum(texture(tex, wpos.xz * 0.043 + 0.37).rgb) / avg;
 		c *= mix(1.0, clamp(a * 0.5 + b * 0.5, 0.4, 1.8), 0.45 * (1.0 - urban * 0.6));
+	}
+	if (paved_rect.z > 0.0) {
+		vec2 puv = (wpos.xz - paved_rect.xy) / paved_rect.zw;
+		if (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
+			float pv = smoothstep(0.4, 0.6, texture(paved, puv).r);
+			// concrete slabs with joints, a little staining
+			vec2 sl = fract(wpos.xz * 45.0);
+			float joint = 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.06, min(min(sl.x, sl.y), min(1.0 - sl.x, 1.0 - sl.y))));
+			vec3 pc = vec3(0.43, 0.43, 0.41) * joint * (0.88 + 0.2 * fbm(wpos.xz * 9.0));
+			c = mix(c, pc, pv * 0.9);
+		}
 	}
 	c = mix(c, vec3(0.88, 0.9, 0.93), snow);
 	ALBEDO = c;
