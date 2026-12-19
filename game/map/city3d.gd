@@ -552,8 +552,11 @@ func _shores(polys: Array, beach_only: bool) -> void:
 	_mesh(st, _mat())
 	if surf_mat == null:
 		surf_mat = _shader_mat(Shaders.SURF)
+	if surf_runs == 0:
+		return   # nothing added (no rings of this kind): committing an empty SurfaceTool returns null
+	surf_runs = 0
 	var sm = surf.commit()
-	if sm.get_surface_count() > 0:
+	if sm and sm.get_surface_count() > 0:
 		var mi = MeshInstance3D.new()
 		mi.mesh = sm
 		mi.material_override = surf_mat
@@ -562,6 +565,7 @@ func _shores(polys: Array, beach_only: bool) -> void:
 
 
 var surf_mat: ShaderMaterial
+var surf_runs := 0
 const SURF_W := .25   # 25 m of shallows and breaking surf off each shore
 
 
@@ -582,8 +586,20 @@ func _surf_run(st: SurfaceTool, ring: PackedVector2Array, left: bool, beach_only
 		var nm = Vector2(-d.y, d.x)
 		var cosa = absf(nm.dot(Vector2(-d2.y, d2.x)))
 		sh[i] = ring[i] + nm * (SURF_W / 2.0) / maxf(cosa, .35) * (1.0 if left else -1.0)
-	var urban = 0.0 if beach_only else (1.0 if _urban_at(ring[0]) > .45 else 0.0)
-	ribbon(st, sh, SURF_W, .0162, Color(urban, 1.0 if left else 0.0, 0.0), true)
+	# split into runs of town seawall and beach, the same way _shores() splits the sand and concrete
+	var run = PackedVector2Array()
+	var urban = not beach_only and _urban_at(ring[0]) > .45
+	for i in n:
+		var u = not beach_only and _urban_at(ring[i]) > .45
+		if u != urban and run.size() > 1:
+			ribbon(st, run, SURF_W, .0162, Color(1.0 if urban else 0.0, 1.0 if left else 0.0, 0.0), true)
+			surf_runs += 1
+			run = PackedVector2Array([run[-1]])
+			urban = u
+		run.append(sh[i])
+	if run.size() > 1:
+		ribbon(st, run, SURF_W, .0162, Color(1.0 if urban else 0.0, 1.0 if left else 0.0, 0.0), true)
+		surf_runs += 1
 
 
 func _shore_run(st: SurfaceTool, run: PackedVector2Array, urban: bool) -> void:
