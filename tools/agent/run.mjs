@@ -23,8 +23,12 @@ function args(argv) {
   return a;
 }
 
+// One shared deadline for every request in this process (the generate job has 15 minutes; keep 3 for setup and upload).
+const DEADLINE = Date.now() + Number(env.AGENT_BUDGET_MS ?? 11 * 60_000);
 async function http(url, opts, ms = 240_000) {
   let r, text;
+  ms = Math.min(ms, DEADLINE - Date.now());
+  if (ms < 5_000) return { problem: 'time budget for this run is used up' };
   try {
     r = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(ms) });
     text = await r.text();
@@ -136,6 +140,7 @@ async function generate(a) {
   for (const w of choice.list) {
     if (edited) break;
     if (part.length > L.PROVIDERS[w.provider].maxChars) { tried.push(w.provider + ': file too big (add a Lines: window)'); continue; }
+    if (DEADLINE - Date.now() < 30_000) { tried.push(w.provider + ': not tried, time budget used up'); break; }
     const zs = await zeroSpend(w.provider); if (zs) { tried.push(w.provider + ': ' + zs); continue; }
     Object.assign(receipt, { provider: w.provider, model: w.model });
     let user = base, waited = false;
@@ -145,7 +150,7 @@ async function generate(a) {
       if (r.model) receipt.model = r.model;
       if (r.problem && L.transient(r.problem)) {
         lastErr = r.problem;
-        if (!waited) { waited = true; attempt--; await new Promise(res => setTimeout(res, Number(env.AGENT_BUSY_WAIT_MS ?? 20000))); continue; }
+        if (!waited && DEADLINE - Date.now() > 120_000) { waited = true; attempt--; await new Promise(res => setTimeout(res, Number(env.AGENT_BUSY_WAIT_MS ?? 20000))); continue; }
         break;   // still busy: next writer
       }
       // Any other provider problem (including a cut-off answer) means the answer is not used, even if part of it parses.
@@ -168,7 +173,7 @@ async function generate(a) {
     if (!edited && lastErr && !L.transient(lastErr)) break;   // a real answer that failed: don't spend another writer on it
   }
   if (tried.length) receipt.tried = tried;
-  if (!edited) return done({ error: lastErr || 'no edit' });
+  if (!edited) return done({ error: lastErr || tried.join('; ').slice(0, 400) || 'no edit' });
   fs.writeFileSync(path.join(out, 'edited.txt'), edited);
   return done({ status: 'edited', error: null, sha256: (await import('node:crypto')).createHash('sha256').update(edited).digest('hex') });
 }
