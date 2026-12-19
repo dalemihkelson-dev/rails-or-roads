@@ -57,6 +57,16 @@ async function zeroSpend(provider) {
   return null;
 }
 
+let orModels = null;
+async function freeOpenRouter(exclude) {
+  if (env.OPENROUTER_MODEL) return /:free$/.test(env.OPENROUTER_MODEL) ? env.OPENROUTER_MODEL : null;
+  if (!orModels) {
+    const r = await http('https://openrouter.ai/api/v1/models', { headers: { authorization: 'Bearer ' + env.OPENROUTER_API_KEY } }, 30_000);
+    orModels = r.problem ? [] : (r.json.data || []);
+  }
+  return L.pickFreeModel(orModels, exclude);
+}
+
 let geminiModel = null;
 async function pickGemini(key) {
   if (env.GEMINI_MODEL) return env.GEMINI_MODEL.replace(/^models\//, '');
@@ -142,6 +152,10 @@ async function generate(a) {
     if (part.length > L.PROVIDERS[w.provider].maxChars) { tried.push(w.provider + ': file too big (add a Lines: window)'); continue; }
     if (DEADLINE - Date.now() < 30_000) { tried.push(w.provider + ': not tried, time budget used up'); break; }
     const zs = await zeroSpend(w.provider); if (zs) { tried.push(w.provider + ': ' + zs); continue; }
+    if (w.provider === 'openrouter' && !w.model) {
+      w.model = await freeOpenRouter([]);
+      if (!w.model) { tried.push('openrouter: no free model found'); continue; }
+    }
     Object.assign(receipt, { provider: w.provider, model: w.model });
     let user = base, waited = false;
     for (let attempt = 1; attempt <= 2 && !edited; attempt++) {
@@ -203,6 +217,16 @@ async function review(a) {
     const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);  // any provider problem (e.g. cut off) = no verdict
     usedMakers.add(r.maker);
     result.reviewers.push({ ...r, ...v });
+  }
+  // Fewer than two calibrated reviews: one advisory review from a free OpenRouter model of another maker. It is shown
+  // on the PR but never counts toward the verdict (not calibrated).
+  if (result.reviewers.length < 2 && L.usable('openrouter', env) && !(await zeroSpend('openrouter'))) {
+    const m = await freeOpenRouter([L.makerOf(a['writer-model']), 'anthropic', ...usedMakers]);
+    if (m) {
+      const ans = await ask('openrouter', m, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
+      const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);
+      result.advisory = [{ provider: 'openrouter', model: m, maker: L.makerOf(m.replace(/:free$/, '')), ...v }];
+    }
   }
   if (skipped.length) result.note = 'skipped: ' + skipped.join('; ').slice(0, 600);
   const vs = result.reviewers.map(r => r.verdict);

@@ -111,19 +111,34 @@ export function pickReviewers(writerModel, env, want = 2) {
 
 // Usable writers in order (a pinned Provider: line gives just that one). Model: applies to the pinned or first writer.
 export function writerChoices(parsed, env) {
-  const order = parsed.provider ? [parsed.provider] : ['gemini', 'opencode-go', 'groq'];
+  // OpenRouter (free DeepSeek/GLM/Qwen) comes before Go and Groq so that Groq, a calibrated reviewer from another maker, stays free to review.
+  const order = parsed.provider ? [parsed.provider] : ['gemini', 'openrouter', 'opencode-go', 'groq'];
   const out = [];
   for (const id of order) {
     if (!PROVIDERS[id]) return { problem: 'unknown Provider: ' + id + ' (gemini, opencode-go, groq, openrouter)' };
     if (!usable(id, env)) { if (parsed.provider) return { problem: 'provider ' + id + ' has no key or no owner zero-spend confirmation' }; continue; }
     const model = (out.length === 0 && parsed.model) || PROVIDERS[id].defaultModel;
-    if (id === 'openrouter' && !/:free$/.test(model || '')) return { problem: 'OpenRouter needs a Model: line ending in :free' };
+    if (id === 'openrouter' && model && !/:free$/.test(model)) return { problem: 'OpenRouter Model: must end in :free' };
     if (model && !/^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,80}$/.test(model)) return { problem: 'bad Model: line' };
     out.push({ provider: id, model });
   }
   if (!out.length) return { problem: 'no writer provider is set up (needs GEMINI_API_KEY + GEMINI_FREE_TIER_CONFIRMED=yes, or another key)' };
   return { list: out };
 }
+// OpenRouter: choose a free model at run time from its /models list (ids change often). Only ids ending in ":free"
+// with prompt and completion price "0", at least 32k context, makers in the owner's preferred order, never excluded makers.
+export const OPENROUTER_PREFER = ['deepseek', 'zhipu', 'alibaba'];
+export function pickFreeModel(models, exclude = [], prefer = OPENROUTER_PREFER) {
+  const ok = (Array.isArray(models) ? models : []).filter(m => m && typeof m.id === 'string' && /^[A-Za-z0-9._/-]+:free$/.test(m.id)
+    && m.pricing && String(m.pricing.prompt) === '0' && String(m.pricing.completion) === '0' && (m.context_length || 0) >= 32000);
+  for (const maker of prefer) {
+    if (exclude.includes(maker)) continue;
+    const hit = ok.filter(m => makerOf(m.id.replace(/:free$/, '')) === maker).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+    if (hit) return hit.id;
+  }
+  return null;
+}
+
 export function writerChoice(parsed, env) {
   const c = writerChoices(parsed, env);
   return c.problem ? c : c.list[0];
