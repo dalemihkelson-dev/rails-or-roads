@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - Agent PRs log themselves (AI_HANDOFF + CHANGELOG)
+- AI: Claude (Opus). Game: Right of Way. Department: engineering (tools). Branch: claude/project-thread-h5mhpv.
+- What: Codex flagged agent PR 59 for missing the AGENTS.md rule 11 log lines. The publish job now runs `run.mjs log`, which adds an AI_HANDOFF.md entry and a CHANGELOG.md line (from the issue's optional `Changelog:` line, else its title; `Changelog: none` skips it). The words come from the owner's issue, never from a model.
+- Files: tools/agent/lib.mjs, run.mjs, test/lib.test.mjs, README.md, .github/workflows/agent-worker.yml, AI_HANDOFF.md.
+- Tests: node --test tools/agent/test/*.test.mjs 13/13; ci-guard and actionlint 1.7.12 clean; `run.mjs log` dry run on copies of the real files.
+- Limits: two agent PRs open at once both touch the top of the changelog and handoff, so the second to merge may need main merged in (Claude does that).
+- Review: needs Codex (non-Claude). Dale merges.
+
 ## 2026-12-19 - Agent job queue (PR 48) and its fallbacks (PR 58)
 - Date: 2026-12-19
 - AI responsible: Claude (Opus)

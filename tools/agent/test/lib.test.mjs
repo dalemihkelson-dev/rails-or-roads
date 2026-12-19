@@ -126,3 +126,22 @@ test('OpenRouter: free models only, preferred makers, writer order keeps Groq fr
   assert.equal(list[1].model, null);
   assert.ok(L.writerChoices({ provider: 'openrouter', model: 'x/y' }, env).problem);
 });
+
+test('logEntries adds the AGENTS.md handoff and changelog lines from the issue, never from a model', () => {
+  const handoff = '# AI_HANDOFF.md\n\n## Template\n```\nx\n```\n\n---\n\n## old entry\n';
+  const changelog = '# CHANGELOG.md\n\n## Unreleased\n- old line\n';
+  const base = { handoff, changelog, issue: 49, title: 'Agent job: original festival names', file: 'game/map/festivals.gd',
+    provider: 'gemini', model: 'gemini-x', tests: 'passed', date: '2026-12-19' };
+  let r = L.logEntries({ ...base, job: L.parseIssue('File: game/map/festivals.gd\nChangelog: Festivals use made-up names.\nDo it.') });
+  assert.equal(r.changelog, '# CHANGELOG.md\n\n## Unreleased\n- Festivals use made-up names. (agent job #49)\n- old line\n');
+  assert.match(r.handoff, /---\n\n## 2026-12-19 - Agent job #49: original festival names\n- AI: gemini\/gemini-x/);
+  assert.match(r.handoff, /Files: game\/map\/festivals.gd, CHANGELOG.md, AI_HANDOFF.md/);
+  assert.match(r.handoff, /\n\n## old entry\n$/);
+  r = L.logEntries({ ...base, job: L.parseIssue('File: game/map/festivals.gd\nDo it.') });
+  assert.match(r.changelog, /## Unreleased\n- Original festival names\. \(agent job #49\)\n/);
+  r = L.logEntries({ ...base, job: L.parseIssue('Changelog: none\nDo it.') });
+  assert.equal(r.changelog, changelog);
+  assert.doesNotMatch(r.handoff, /CHANGELOG.md, AI_HANDOFF/);
+  assert.equal(L.parseIssue('Changelog: x\nTask text').task, 'Task text');
+  assert.throws(() => L.logEntries({ ...base, changelog: 'no heading', job: L.parseIssue('x') }), /Unreleased/);
+});

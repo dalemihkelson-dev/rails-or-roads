@@ -39,14 +39,42 @@ export function pathProblem(p) {
 export function parseIssue(body) {
   const text = String(body || '').replace(/\r/g, '');
   const line = k => { const m = text.match(new RegExp('^\\s*' + k + ':\\s*(.+?)\\s*$', 'im')); return m ? m[1] : null; };
-  const out = { file: null, lines: null, provider: null, model: null, blockedBy: [], task: '' };
+  const out = { file: null, lines: null, provider: null, model: null, blockedBy: [], changelog: null, task: '' };
   const f = line('File'); if (f) out.file = f.replace(/^`|`$/g, '');
   const l = line('Lines');
   if (l) { const m = l.match(/^(\d+)\s*-\s*(\d+)$/); out.lines = m && +m[1] >= 1 && +m[2] >= +m[1] ? [+m[1], +m[2]] : 'bad'; }
   const p = line('Provider'); if (p) out.provider = p.toLowerCase();
   const mo = line('Model'); if (mo) out.model = mo;
+  const c = line('Changelog'); if (c) out.changelog = c.slice(0, 400);
   const b = line('Blocked-by'); if (b) out.blockedBy = [...b.matchAll(/#?(\d+)/g)].map(x => +x[1]).slice(0, 5);
-  out.task = text.split('\n').filter(s => !/^\s*(File|Lines|Provider|Model|Blocked-by):/i.test(s)).join('\n').trim().slice(0, 6000);
+  out.task = text.split('\n').filter(s => !/^\s*(File|Lines|Provider|Model|Blocked-by|Changelog):/i.test(s)).join('\n').trim().slice(0, 6000);
+  return out;
+}
+
+// AGENTS.md asks every finished unit of work to be logged in AI_HANDOFF.md and user-visible changes in
+// CHANGELOG.md. The words come from the owner's issue (a "Changelog:" line, or its title), never from a model.
+export function logEntries({ handoff, changelog, issue, title, job, file, provider, model, tests, date }) {
+  const one = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const name = one(title).replace(/^agent job:\s*/i, '').slice(0, 120) || `issue #${issue}`;
+  const note = one(job.changelog);
+  const out = { handoff, changelog };
+  if (!/^none\.?$/i.test(note)) {
+    const line = `- ${note || name.charAt(0).toUpperCase() + name.slice(1) + '.'} (agent job #${issue})\n`;
+    const at = changelog.indexOf('## Unreleased\n');
+    if (at < 0) throw new Error('CHANGELOG.md has no "## Unreleased" heading');
+    const cut = at + '## Unreleased\n'.length;
+    out.changelog = changelog.slice(0, cut) + line + changelog.slice(cut);
+  }
+  const entry = [
+    `## ${date} - Agent job #${issue}: ${name}`,
+    `- AI: ${one(provider)}/${one(model)} (agent worker, tools/agent). Game: Right of Way.`,
+    `- Task: issue #${issue}. Files: ${one(file)}${note && !/^none\.?$/i.test(note) ? ', CHANGELOG.md' : ''}, AI_HANDOFF.md.`,
+    `- Tests (simulated, agent test job): Godot check.gd + smoke.gd ${one(tests)}.`,
+    '- Review: agent panel verdict and any Codex review are on the PR; the owner merges.',
+    '', ''].join('\n');
+  const sep = handoff.indexOf('---\n\n');
+  if (sep < 0) throw new Error('AI_HANDOFF.md has no "---" line after its template');
+  out.handoff = handoff.slice(0, sep + 5) + entry + handoff.slice(sep + 5);
   return out;
 }
 
