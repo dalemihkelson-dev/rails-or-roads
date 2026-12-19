@@ -92,10 +92,15 @@ func _save_as_dialog() -> void:
 
 func _peek(path: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY or not d.has("st"):
+	if typeof(d) != TYPE_DICTIONARY or typeof(d.get("st")) != TYPE_DICTIONARY:
 		return {}
 	var st: Dictionary = d.st
-	var h: Dictionary = st.hist[-1] if st.get("hist", []).size() else {}
+	if st.has("hist") and typeof(st.hist) != TYPE_ARRAY:
+		return {}
+	var hist: Array = st.get("hist", [])
+	var h: Dictionary = {}
+	if not hist.is_empty() and typeof(hist[-1]) == TYPE_DICTIONARY:
+		h = hist[-1]
 	return {"year": int(st.get("year", 0)), "seed": int(st.get("seed", 0)), "share": h.get("share", 0.0), "appr": h.get("appr", 0.0)}
 
 
