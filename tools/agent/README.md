@@ -74,3 +74,23 @@ Keys stay in Actions secrets; the worker redacts them from every log, comment an
 node --test tools/agent/test/*.test.mjs
 node tools/ci-guard.mjs
 ```
+
+## Reviewer calibration (this repo's own suite)
+
+`tools/agent/calibration.json` holds 19 small changes of the kind the worker makes (10 with a planted problem, 9
+clean), simplified from this repo's code. It is public on purpose, so it may be sent to any provider, including ones
+that may train on what they are sent. The studio's main calibration suite lives in a private repo and is never sent
+to such providers.
+
+The owner scores a reviewer with Actions > agent-calibrate > Run workflow (provider, optional model). The job runs
+from main only, with a read-only token and only that provider's key, asks one request per case with the same prompt
+as a real review, and prints the score. Nothing is posted.
+
+A reviewer passes when it objects to at least 8 of the 10 planted problems, objects to at most 1 of the 9 clean
+changes, and answers every case (`calibrationGap` in `lib.mjs`). A score is good for 90 days and for this suite
+version only.
+
+A passing run does not make a reviewer count. That needs a reviewed pull request that adds its score line and adds
+it to the reviewer list. Until then the reviewer list above is unchanged. Limits: 19 cases is a small sample; the
+suite is public, so a model may one day have seen it (replace cases and raise `version` when that is suspected); it
+measures small one-file changes only, not workflow or security review.

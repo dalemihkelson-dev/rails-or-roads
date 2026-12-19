@@ -5,6 +5,7 @@
 //   node tools/agent/run.mjs review --issue issue.json --diff d.txt --tests passed|failed --writer-model m --out <dir>
 //   node tools/agent/run.mjs pick --issues issues.json --prs prs.json           (prints {"pick":n|null,"skipped":[...]})
 //   node tools/agent/run.mjs check-path <path>
+//   node tools/agent/run.mjs calibrate --provider gemini|groq|opencode-go [--model m] --out <dir>   (scores a reviewer on calibration.json)
 // Refuses before any request unless AGENT_STOP is exactly "off". Keys come from env and are never written.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -240,11 +241,49 @@ async function review(a) {
   return 0;
 }
 
+// Scores one reviewer on the public calibration suite: one request per case, the same prompt as a real review.
+// Prints ids, verdicts and counts only (never model text). Posts nothing and changes nothing.
+async function calibrate(a) {
+  const out = path.resolve(a.out);
+  fs.mkdirSync(out, { recursive: true });
+  const suite = JSON.parse(fs.readFileSync(new URL('./calibration.json', import.meta.url), 'utf8'));
+  const provider = String(a.provider || '');
+  const fail = why => { say('calibrate: ' + why); return 1; };
+  if (L.suiteProblem(suite)) return fail(L.suiteProblem(suite));
+  if (!L.CAL_PROVIDERS.includes(provider)) return fail('provider must be one of ' + L.CAL_PROVIDERS.join(', '));
+  if (stopProblem()) return fail(stopProblem());
+  if (!L.usable(provider, env)) return fail(provider + ' is not set up (key and the owner\'s zero-spend confirmation)');
+  const zs = await zeroSpend(provider);
+  if (zs) return fail(zs);
+  let model = a.model || L.PROVIDERS[provider].defaultModel;
+  if (provider === 'gemini' && !model) { try { model = await pickGemini(env[L.PROVIDERS.gemini.keyEnv]); } catch (e) { return fail(L.redact(e.message, SECRETS)); } }
+  if (!model || !/^[A-Za-z0-9][A-Za-z0-9._/:-]{0,80}$/.test(model)) return fail('bad or missing model id');
+  const pace = Number(env.AGENT_CAL_PACE_MS ?? L.CAL_PACE_MS[provider] ?? 1000);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const results = [];
+  for (const [i, c] of suite.cases.entries()) {
+    if (i) await wait(pace);
+    let ans = await ask(provider, model, L.REVIEWER_SYSTEM, L.casePrompt(c), 4000);
+    if (ans.problem && L.transient(ans.problem)) { await wait(Math.max(pace, 30_000)); ans = await ask(provider, model, L.REVIEWER_SYSTEM, L.casePrompt(c), 4000); }   // one bounded retry
+    const v = ans.problem ? { verdict: 'missing' } : L.parseVerdict(ans.text);
+    results.push({ id: c.id, verdict: v.verdict, status: ans.problem ? String(ans.problem).slice(0, 120) : 'answered' });
+    say('case ' + c.id + ': ' + v.verdict + (ans.problem ? ' (' + String(ans.problem).slice(0, 120) + ')' : ''));
+  }
+  const score = L.scoreCalibration(suite, results, { provider, model, date: new Date().toISOString().slice(0, 10) });
+  fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'score.json'), JSON.stringify(score) + '\n');
+  say('score: ' + JSON.stringify(score));
+  const gap = L.calibrationGap({ reviewers: { [provider + '/' + model]: score } }, suite, provider, model);
+  say(gap ? 'does not pass: ' + gap : 'passes the bar');
+  return 0;
+}
+
 const a = args(process.argv.slice(2));
 const cmd = a._[0];
 try {
   if (cmd === 'generate') process.exitCode = await generate(a);
   else if (cmd === 'review') process.exitCode = await review(a);
+  else if (cmd === 'calibrate') process.exitCode = await calibrate(a);
   else if (cmd === 'pick') {
     const r = L.pickNext(JSON.parse(fs.readFileSync(a.issues, 'utf8')), JSON.parse(fs.readFileSync(a.prs, 'utf8')), env.GITHUB_REPOSITORY_OWNER);
     console.log(JSON.stringify(r));
@@ -259,5 +298,5 @@ try {
     fs.writeFileSync('AI_HANDOFF.md', r.handoff);
     fs.writeFileSync('CHANGELOG.md', r.changelog);
   } else if (cmd === 'check-path') { const p = L.pathProblem(a._[1]); console.log(p || 'ok'); process.exitCode = p ? 1 : 0; }
-  else { console.error('usage: run.mjs generate|review|pick|log|check-path ...'); process.exitCode = 2; }
+  else { console.error('usage: run.mjs generate|review|calibrate|pick|log|check-path ...'); process.exitCode = 2; }
 } catch (e) { console.error(L.redact(e && e.stack || e, SECRETS)); process.exitCode = 2; }

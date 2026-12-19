@@ -1,0 +1,59 @@
+name: agent-calibrate
+
+# Scores one AI reviewer on the public calibration suite (tools/agent/calibration.json): one request per case,
+# the same prompt as a real review. Started by hand by the repo owner, from main only. Read-only token; it posts
+# nothing and changes nothing. The score is printed to the log and the run summary; a reviewer counts only after
+# a reviewed pull request adds its score line. Every model used is $0 (free tier or the owner's existing plan).
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider to score
+        required: true
+        type: choice
+        options: [gemini, groq, opencode-go]
+      model:
+        description: Model id (empty = the provider's default; Gemini = newest stable flash)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-calibrate
+  cancel-in-progress: false
+
+jobs:
+  calibrate:
+    # Only the owner, only main's code: a branch's copy of the tool never sees a key.
+    if: vars.AGENT_STOP == 'off' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Score the reviewer (one request per case, nothing posted)
+        env:
+          AGENT_STOP: ${{ vars.AGENT_STOP }}
+          AGENT_BUDGET_MS: '1500000'
+          PROVIDER: ${{ inputs.provider }}
+          IN_MODEL: ${{ inputs.model }}
+          GEMINI_API_KEY: ${{ inputs.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+          GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+          GROQ_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || '' }}
+          GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          OPENCODE_GO_API_KEY: ${{ inputs.provider == 'opencode-go' && secrets.OPENCODE_GO_API_KEY || '' }}
+          GO_USE_BALANCE_OFF: ${{ vars.GO_USE_BALANCE_OFF }}
+        run: |
+          [[ "$PROVIDER" =~ ^(gemini|groq|opencode-go)$ ]] || { echo "bad provider"; exit 1; }
+          [[ -z "$IN_MODEL" || "$IN_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._/:-]{0,80}$ ]] || { echo "bad model id"; exit 1; }
+          if [ -n "$IN_MODEL" ]; then
+            node tools/agent/run.mjs calibrate --provider "$PROVIDER" --model "$IN_MODEL" --out "$RUNNER_TEMP/cal"
+          else
+            node tools/agent/run.mjs calibrate --provider "$PROVIDER" --out "$RUNNER_TEMP/cal"
+          fi
+          {
+            echo "### Reviewer calibration"; echo; echo '```json'; cat "$RUNNER_TEMP/cal/score.json"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
