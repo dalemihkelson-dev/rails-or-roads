@@ -14,6 +14,7 @@ Lines: 10-40            (optional: only this window is sent and may change)
 Provider: gemini        (optional: gemini | opencode-go | groq | openrouter; default: first one set up)
 Model: kimi-k3          (optional)
 Blocked-by: #47         (optional: waits until those PRs are closed)
+Changelog: Festivals use made-up names.   (optional: the CHANGELOG.md line; "none" for no player-visible change; default: the title)
 
 What to change, in plain words. Say what must NOT change (ids, keys, save fields).
 ```
@@ -21,6 +22,7 @@ What to change, in plain words. Say what must NOT change (ids, keys, save fields
 Then add the label `agent:queued` (the queue starts it within 30 minutes) or `agent:ready` (starts now).
 
 Rules the worker enforces (`tools/agent/lib.mjs`):
+- every agent PR also adds its AGENTS.md log lines: an AI_HANDOFF.md entry and a CHANGELOG.md line, written from the issue (never by the model);
 - one existing, tracked file under `game/` or `docs/`, or the top-level README/ROADMAP/CHANGELOG;
   extensions `.gd .json .md .txt`; never AGENTS/CLAUDE/AI_HANDOFF/licence files, `game/tools/` (the test scripts that judge the edit, and save fixtures), workflows or tools;
 - a busy writer (HTTP 429/5xx) is tried once more after 20 s, then the next writer (Gemini, then OpenRouter's free DeepSeek/GLM/Qwen, then Go, then Groq) takes the job;

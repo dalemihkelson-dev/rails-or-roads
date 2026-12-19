@@ -11,7 +11,7 @@ const LIST := [
 	["rib_tor", "Toronto Ribfest", "Centennial Park, Etobicoke", [-79.587, 43.652], 244, 4, "ribs", ["Toronto Ribfest today, can't wait.", "Ribs and a band at Centennial Park."]],
 	["rib_pick", "Pickering Ribfest", "Esplanade Park", [-79.090, 43.836], 169, 3, "ribs", ["Father's Day ribs in Pickering!", "Taking Dad to Ribfest."]],
 	["rib_whit", "Whitby Ribfest", "Iroquois Park", [-78.945, 43.862], 194, 3, "ribs", ["Ribfest in Whitby tonight.", "Going for ribs and the beer tent."]],
-	["oktober", "Oktoberfest", "Kitchener-Waterloo", [-80.489, 43.451], 281, 9, "fair", ["Oktoberfest! Ein Prosit!", "Lederhosen are on, heading to the Festhallen.", "Taking the ION to Oktoberfest."]],
+	["oktober", "Oktoberfest", "Kitchener-Waterloo", [-80.489, 43.451], 281, 9, "fair", ["Oktoberfest! Ein Prosit!", "Lederhosen are on, heading to the Festhallen.", "Taking the light rail to Oktoberfest."]],
 	["supercrawl", "Supercrawl", "James Street North, Hamilton", [-79.867, 43.265], 253, 3, "music", ["Supercrawl on James North tonight.", "Art and bands at Supercrawl!"]],
 	["danforth", "Taste of the Danforth", "Danforth Avenue", [-79.352, 43.678], 219, 3, "food", ["Souvlaki on the Danforth!", "Taste of the Danforth, taking the subway in."]],
 	["hillside", "Hillside Festival", "Guelph Lake", [-80.245, 43.600], 199, 3, "music", ["Hillside this weekend, bringing the tent.", "Music at Guelph Lake!"]],
@@ -21,7 +21,7 @@ const LIST := [
 	["shuffle", "Southside Shuffle", "Port Credit, Mississauga", [-79.584, 43.551], 251, 3, "music", ["Blues in Port Credit tonight.", "Southside Shuffle down by the lake."]],
 	["markhamfair", "Markham Fair", "Markham Fairgrounds", [-79.291, 43.912], 274, 4, "fair", ["Markham Fair! Going to see the animals.", "Fair food and the demolition derby."]],
 	["nuit", "Nuit Blanche", "Downtown Toronto", [-79.384, 43.652], 276, 1, "lights", ["Nuit Blanche, out all night looking at art.", "Art installations until sunrise!"]],
-	["cne", "The Ex (CNE)", "Exhibition Place", [-79.418, 43.633], 228, 18, "fair", ["Going to the Ex! Tiny doughnuts.", "CNE today, taking the streetcar.", "The Ex, then the Air Show."]],
+	["cne", "The Lakeside Exhibition", "Exhibition Place", [-79.418, 43.633], 228, 18, "fair", ["Going to the Ex! Tiny doughnuts.", "The Lakeside Exhibition today, taking the streetcar.", "The Ex, then the Air Show."]],
 	["caribana", "Caribbean Carnival parade", "Lake Shore Boulevard", [-79.420, 43.632], 213, 1, "culture", ["Carnival parade day!", "Heading to the Caribana parade."]],
 	["pride", "Pride Parade", "Yonge Street", [-79.381, 43.660], 178, 1, "culture", ["Pride Parade today!", "Going down to Yonge for Pride."]],
 ]
