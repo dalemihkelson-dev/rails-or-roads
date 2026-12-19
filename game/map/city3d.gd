@@ -82,6 +82,7 @@ var buses: Array = []
 var bus_mm: MultiMesh
 var street: Node3D
 var ground_mat: ShaderMaterial
+var town_list := []   # Vector4(x, z, radius, density) per area, as the ground shader gets them
 var ground_snow = 0.0
 var road_wet = 0.0
 var weather = "clear"
@@ -447,6 +448,7 @@ func _ground() -> void:
 		towns.append(Vector4(c.x, c.y, sqrt(float(d.pop)) * 48.0, clampf(float(d.pop) * 0.9 + float(d.jobs) * 0.4, 0.25, 0.85)))
 	gm.set_shader_parameter("towns", towns)
 	gm.set_shader_parameter("n_towns", towns.size())
+	town_list = towns
 	ground_mat = gm
 	g.material_override = gm
 	root.add_child(g)
@@ -480,6 +482,8 @@ func _ground() -> void:
 			ic.append(Color("#7d9163"))
 	_flat_polys(lakes, wp, wc, 0.015, wt)
 	_mesh(lakes, water_mat)
+	_shores(wp, false)
+	_shores(ip, true)   # islands get beaches all round
 	_flat_polys(land, ip, ic, 0.02, it)
 	var pp = []
 	var pc = []
@@ -488,6 +492,51 @@ func _ground() -> void:
 		pc.append(Color("#6f9e57"))
 	_flat_polys(land, pp, pc, 0.03)
 	_mesh(land, _mat())
+
+
+## A strip where land meets water: concrete seawalls in town, sand and pebbles elsewhere,
+## so lakes don't end in a razor-sharp polygon edge.
+func _shores(polys: Array, beach_only: bool) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly: PackedVector2Array in polys:
+		if poly.size() < 3:
+			continue
+		var ring = poly.duplicate()
+		if not ring[0].is_equal_approx(ring[-1]):
+			ring.append(ring[0])
+		# split the ring into runs that are in town (seawall) or not (beach)
+		var run = PackedVector2Array()
+		var urban = not beach_only and _urban_at(ring[0]) > .45
+		for q in ring:
+			var u = not beach_only and _urban_at(q) > .45
+			if u != urban and run.size() > 1:
+				_shore_run(st, run, urban)
+				run = PackedVector2Array([run[-1]])
+				urban = u
+			run.append(q)
+		_shore_run(st, run, urban)
+	_mesh(st, _mat())
+
+
+func _shore_run(st: SurfaceTool, run: PackedVector2Array, urban: bool) -> void:
+	if run.size() < 2:
+		return
+	if urban:
+		ribbon(st, run, .035, .022, Color(0.62, 0.61, 0.58))     # concrete edge
+		ribbon(st, run, .012, .026, Color(0.48, 0.47, 0.45))     # kerb on top
+	else:
+		ribbon(st, run, .12, .021, Color(0.9, 0.84, 0.68))       # sand (above island land at .02, under parks)
+		ribbon(st, run, .03, .0215, Color(0.7, 0.66, 0.56))      # wet sand at the waterline
+
+
+## How built-up a spot is (0 countryside .. ~0.85 downtown), the same falloff the ground shader uses.
+func _urban_at(p: Vector2) -> float:
+	var u = 0.0
+	for t: Vector4 in town_list:
+		var d = p.distance_to(Vector2(t.x, t.y))
+		u = maxf(u, t.w * (1.0 - smoothstep(t.z * .35, t.z, d)))
+	return u
 
 
 func in_water(p: Vector2) -> bool:
@@ -524,9 +573,10 @@ static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float,
 		var b0 = V(pts[i] + off[i], y)
 		var b1 = V(pts[i] - off[i], y)
 		var run2 = run + pts[i].distance_to(pts[i - 1])
-		var uv = [Vector2(run, 1), Vector2(run2, 1), Vector2(run2, -1), Vector2(run, 1), Vector2(run2, -1), Vector2(run, -1)]
+		# wound to face up (counter-clockwise seen from above), so lit materials shade them as ground
+		var uv = [Vector2(run, 1), Vector2(run2, -1), Vector2(run2, 1), Vector2(run, 1), Vector2(run, -1), Vector2(run2, -1)]
 		var k = 0
-		for p in [a0, b0, b1, a0, b1, a1]:
+		for p in [a0, b1, b0, a0, a1, b1]:
 			if uvs:
 				st.set_uv(uv[k])
 			st.add_vertex(p)
@@ -555,8 +605,9 @@ func _roads() -> void:
 	var roads: Array = world.osm.roads.r
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# width, colour (alpha = night glow), height
-	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.55, 0.53, 0.50, 0.8), .044], [.06, Color(0.70, 0.68, 0.64, 0.25), .04]]
+	# width, colour (alpha = night glow), height (the ribbons now face up and catch sunlight, so
+	# local streets are a mid grey rather than the pale tone they had when they were lit from below)
+	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.45, 0.44, 0.42, 0.8), .044], [.06, Color(0.54, 0.53, 0.5, 0.25), .04]]
 	for c in roads.size():
 		for a in roads[c]:
 			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1], true)
