@@ -82,6 +82,7 @@ var buses: Array = []
 var bus_mm: MultiMesh
 var street: Node3D
 var ground_mat: ShaderMaterial
+var park_mat: ShaderMaterial
 var town_list := []   # Vector4(x, z, radius, density) per area, as the ground shader gets them
 var ground_snow = 0.0
 var road_wet = 0.0
@@ -511,13 +512,20 @@ func _ground() -> void:
 	_shores(wp, false)
 	_shores(ip, true)   # islands get beaches all round
 	_flat_polys(land, ip, ic, 0.02, it)
+	# islands and parks: the ground shader in park mode (mown lawn, groves of tree canopy)
+	park_mat = gm.duplicate()
+	park_mat.set_shader_parameter("park", 1.0)
+	night_mats.append(park_mat)
+	_mesh(land, park_mat)
 	var pp = []
 	var pc = []
 	for a in osm.parks:
 		pp.append(world._dec(a, 1, 10))
 		pc.append(Color("#6f9e57"))
-	_flat_polys(land, pp, pc, 0.03)
-	_mesh(land, _mat())
+	var parks = SurfaceTool.new()
+	parks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_flat_polys(parks, pp, pc, 0.03)
+	_mesh(parks, park_mat)
 
 
 ## A strip where land meets water: concrete seawalls in town, sand and pebbles elsewhere,
@@ -1828,8 +1836,12 @@ func _update_weather(delta: float) -> void:
 	# Rain leaves a glossy film on asphalt; roads dry gradually after a shower.
 	road_wet = move_toward(road_wet, 1.0 if weather == "rain" else 0.0, delta * .22)
 	road_mat.set_shader_parameter("wet", road_wet)
-	ground_mat.set_shader_parameter("autumn", sea.autumn)
-	ground_mat.set_shader_parameter("bare", sea.bare)
+	for gmat in [ground_mat, park_mat]:
+		if gmat == null:
+			continue
+		gmat.set_shader_parameter("autumn", sea.autumn)
+		gmat.set_shader_parameter("bare", sea.bare)
+		gmat.set_shader_parameter("snow", ground_snow)
 	for tm in tree_mats:
 		tm.set_shader_parameter("autumn", sea.autumn)
 		tm.set_shader_parameter("bare", sea.bare)
