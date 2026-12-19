@@ -32,6 +32,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Review: agent panel missing (Go allowance used up); Codex reviewed (asked for these log entries).
 - Next: remaining brand names (Caribana and others) in a later job.
 
+## 2026-12-19 - Agent job queue (PR 48) and its fallbacks (PR 58)
+- Date: 2026-12-19
+- AI responsible: Claude (Opus)
+- Game: Right of Way
+- Department: engineering
+- Task completed: Agent job queue for owner-written single-file jobs (tools/agent, agent-worker/agent-queue/agent-tools workflows; PR 48, merged). This PR adds the fallbacks the first live runs needed: a busy writer (HTTP 429/5xx/no answer) gets one more try after 20 s, then the next writer (Gemini, Go, Groq) takes the job; reviewers whose zero-spend check fails (Go weekly allowance used up) are skipped for the next maker; all requests share an 11-minute budget so the 15-minute job always writes its receipt. OpenRouter (owner's free-tier key, 50 requests a day): a writer after Gemini (free DeepSeek, then GLM, then Qwen, picked at run time from /models with price 0), so Groq stays free to review; and one advisory reviewer shown on the PR that never counts toward the verdict (not calibrated).
+- Branch and commit: claude/project-thread-h5mhpv
+- Pull request: 48 (merged), 58
+- Files modified: tools/agent/run.mjs, tools/agent/lib.mjs, tools/agent/test/lib.test.mjs, tools/agent/README.md, AI_HANDOFF.md
+- Tests actually performed: simulated only (mocked fetch): Gemini 503 twice then Groq writes; Go meter rate-limited then Groq reviews; time budget used up writes a receipt with the reason; Gemini busy then OpenRouter DeepSeek writes, Groq reviews, GLM advisory; unit tests 12/12; ci-guard OK.
+- Test results: all pass. First live runs (issues 49, 50; run 50444629454) failed on Gemini 503 "high demand" before this fix.
+- Known bugs or limitations: when Groq writes, Groq cannot also review (same maker), so until the Go plan resets those PRs get no agent verdict and need Codex or the owner. One accept alone never counts as "accept".
+- Financial or usage impact: $0 (public repo minutes; free tiers and the owner's existing Go plan).
+- Questions for the other AI: none.
+- Recommended next task: after PR 47's merge, queue the GTHA display-name jobs (tables.json, region.json, places.gd); keep sim "ev" keys unchanged.
+
 ## 2026-12-19 - 3D visual overhaul part 3 (lamps, shores, ribbon winding)
 - AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (restarted from main after PR 47).
 - Files: game/map/city3d.gd, game/map/shaders.gd, CHANGELOG.md.
