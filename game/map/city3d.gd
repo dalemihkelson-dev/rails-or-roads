@@ -523,12 +523,21 @@ func _ground() -> void:
 func _shores(polys: Array, beach_only: bool) -> void:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var surf = SurfaceTool.new()
+	surf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for poly: PackedVector2Array in polys:
 		if poly.size() < 3:
 			continue
 		var ring = poly.duplicate()
 		if not ring[0].is_equal_approx(ring[-1]):
 			ring.append(ring[0])
+		# surf: a strip on the water side of the shore (lakes: inside the ring, islands: outside),
+		# for shallow water and foam. Counter-clockwise rings have their inside on the left.
+		var area = 0.0
+		for i in ring.size() - 1:
+			area += ring[i].x * ring[i + 1].y - ring[i + 1].x * ring[i].y
+		var left = (area > 0.0) != beach_only
+		_surf_run(surf, ring, left, beach_only)
 		# split the ring into runs that are in town (seawall) or not (beach)
 		var run = PackedVector2Array()
 		var urban = not beach_only and _urban_at(ring[0]) > .45
@@ -541,6 +550,40 @@ func _shores(polys: Array, beach_only: bool) -> void:
 			run.append(q)
 		_shore_run(st, run, urban)
 	_mesh(st, _mat())
+	if surf_mat == null:
+		surf_mat = _shader_mat(Shaders.SURF)
+	var sm = surf.commit()
+	if sm.get_surface_count() > 0:
+		var mi = MeshInstance3D.new()
+		mi.mesh = sm
+		mi.material_override = surf_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+
+
+var surf_mat: ShaderMaterial
+const SURF_W := .25   # 25 m of shallows and breaking surf off each shore
+
+
+## The surf strip along one shore ring. COLOR.r: town seawall (1) or beach (0) per point;
+## COLOR.g: which UV.y edge is the shoreline (1: UV.y = -1).
+func _surf_run(st: SurfaceTool, ring: PackedVector2Array, left: bool, beach_only: bool) -> void:
+	var n = ring.size()
+	if n < 3:
+		return
+	var sh = PackedVector2Array()
+	sh.resize(n)
+	for i in n:
+		var d1: Vector2 = (ring[i] - ring[i - 1]).normalized() if i > 0 else (ring[1] - ring[0]).normalized()
+		var d2: Vector2 = (ring[i + 1] - ring[i]).normalized() if i < n - 1 else d1
+		var d: Vector2 = (d1 + d2).normalized()
+		if d == Vector2.ZERO:
+			d = d1
+		var nm = Vector2(-d.y, d.x)
+		var cosa = absf(nm.dot(Vector2(-d2.y, d2.x)))
+		sh[i] = ring[i] + nm * (SURF_W / 2.0) / maxf(cosa, .35) * (1.0 if left else -1.0)
+	var urban = 0.0 if beach_only else (1.0 if _urban_at(ring[0]) > .45 else 0.0)
+	ribbon(st, sh, SURF_W, .0162, Color(urban, 1.0 if left else 0.0, 0.0), true)
 
 
 func _shore_run(st: SurfaceTool, run: PackedVector2Array, urban: bool) -> void:
@@ -1767,6 +1810,8 @@ func _update_weather(delta: float) -> void:
 	# Rain leaves a glossy film on asphalt; roads dry gradually after a shower.
 	road_wet = move_toward(road_wet, 1.0 if weather == "rain" else 0.0, delta * .22)
 	road_mat.set_shader_parameter("wet", road_wet)
+	ground_mat.set_shader_parameter("autumn", sea.autumn)
+	ground_mat.set_shader_parameter("bare", sea.bare)
 	for tm in tree_mats:
 		tm.set_shader_parameter("autumn", sea.autumn)
 		tm.set_shader_parameter("bare", sea.bare)

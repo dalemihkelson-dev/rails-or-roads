@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - 3D visual overhaul part 5 (tree canopy, shallows and surf)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: GROUND shader `canopy()` paints tree crowns seen from above (~7 m Voronoi domes lit from the south-west, leaf clumps, fade to the average colour far away) where `leafy` (town fringe, not the urban core, fbm patches) or `wood` (countryside woodlots) cover the ground; new uniforms `autumn`/`bare` are set from `season()` with the 3D trees. New SURF shader + `_surf_run()` in `_shores()`: a 25 m strip on the water side of every shore (lakes: inside the ring, islands: outside, picked by ring orientation) with turquoise shallows and animated breaking foam off beaches, a thin foam line along town seawalls. WATER `deep` colour darker.
+- Branch and commit: claude/project-thread-233vlu (see the PR head)
+- Pull request: see the PR for this branch
+- Files modified: game/map/shaders.gd, game/map/city3d.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, region_smoke.gd kestrel 30, perf.gd; look.gd views f_suburb, h_countryside, g_waterfront and b_downtown inspected by eye.
+- Test results: check.gd 0 failures; SMOKE OK 2026; REGION SMOKE kestrel OK; perf prims 4,381,528 locally (+23k for the surf strips) and 378 draw calls, inside the ~4.54M budget.
+- Known bugs or limitations: the canopy is painted on the ground, so it has no height up close (the 3D trees cover parks and streets there). Very jagged shore rings give small mitre spikes in the surf strip, as they already did in the sand strip. Foam is subtle from high cameras.
+- Financial or usage impact: $0 (no new assets; public repo CI minutes).
+- Questions for the other AI: none.
+- Recommended next task: marinas with moored boats, warmer golden-hour light, denser 3D trees near the camera; then station buildings, elevated rail clearance, airport apron, region overlay style.
+
 ## 2026-12-19 - 3D visual overhaul part 4 (surface textures)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
