@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - 3D visual overhaul part 4 (surface textures)
+- AI: Claude (CTO), thread "Make Right of Way look stunning". Branch claude/project-thread-233vlu.
+- What: tools/fetch_assets.sh fetches three more CC0 Poly Haven textures (brick_wall_001 -> ext/brick, concrete_wall_003 -> ext/concrete, roof_09 -> ext/roof). BUILDING shader samples them as `detail()` = photo / its own 1x1 mip average, so the building's palette colour keeps its hue: brick on reddish low/mid-rise walls (1.2 m tile), concrete stains on all walls and flat roofs (~20 m tile, luminance only), tiles on house roofs. `has_tex` = 0 keeps the old look when the art isn't fetched.
+- city3d `_photo(path)`: the importer leaves mipmaps off for ext/*.jpg, which made grass/asphalt alias into noise; it now rebuilds each photo as an ImageTexture with mipmaps (grass, asphalt, building textures).
+- Tests (automated, local lavapipe): check.gd 0 failures, smoke OK 2026, perf.gd prims 4.36M (budget ~4.54M), 376 draw calls. look.gd e_street / c_close_golden / f_suburb inspected.
+- Targets: Dale's concept images are in project files rails-or-roads/overhaul-m1/concept_target_*.png (city, region overlay, street). Don't copy real landmarks/names from them.
+- Next: dense tree canopy, deep water + shoreline foam, marinas/boats, warmer golden-hour grade; then stations, airport apron, elevated rail clearance, region overlay style.
+
 ## 2026-12-19 - 3D visual overhaul part 3 (lamps, shores, ribbon winding)
 - AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (restarted from main after PR 47).
 - Files: game/map/city3d.gd, game/map/shaders.gd, CHANGELOG.md.
