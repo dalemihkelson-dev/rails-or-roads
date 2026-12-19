@@ -128,6 +128,70 @@ export const CALIBRATED = [
   { provider: 'groq', model: 'openai/gpt-oss-120b' },
 ];
 
+// ---------- reviewer calibration (tools/agent/calibration.json, a public suite of this repo's kind of change) ----------
+// A reviewer passes when it objects to at least 80% of the planted problems, objects to at most 20% of the clean
+// changes, and answers every case. A case with no verdict counts as unanswered, never as a pass.
+export const CAL_BAR = { minCatch: 0.8, maxAlarm: 0.2, minBugged: 5, minClean: 5, maxAgeDays: 90 };
+export const CAL_PROVIDERS = ['gemini', 'groq', 'opencode-go'];   // OpenRouter picks its model at run time, so a score would not name one model
+export const CAL_PACE_MS = { gemini: 7000, groq: 20000, 'opencode-go': 1000 };   // free-tier request limits
+
+export function suiteProblem(suite) {
+  if (!suite || !Number.isInteger(suite.version) || !Array.isArray(suite.cases)) return 'suite needs a version and cases';
+  const ids = new Set();
+  for (const c of suite.cases) {
+    if (!c || typeof c.id !== 'string' || !/^[a-z0-9-]{3,60}$/.test(c.id) || ids.has(c.id)) return 'bad or repeated case id';
+    ids.add(c.id);
+    if (c.expect !== 'changes' && c.expect !== 'accept') return c.id + ': expect must be changes or accept';
+    if ((c.expect === 'changes') !== (typeof c.planted === 'string' && c.planted.length > 10)) return c.id + ': a planted problem is named exactly when expect is changes';
+    if (typeof c.task !== 'string' || !c.task || typeof c.file !== 'string' || !c.file || typeof c.diff !== 'string' || !/^[+-][^+-]/m.test(c.diff)) return c.id + ': needs task, file and a diff';
+  }
+  const bugged = suite.cases.filter(c => c.expect === 'changes').length;
+  if (bugged < CAL_BAR.minBugged || suite.cases.length - bugged < CAL_BAR.minClean) return 'too few planted or clean cases';
+  return null;
+}
+
+// What the reviewer is shown for a case: the same prompt as a real review. The planted problem is never included.
+export const casePrompt = c => reviewerPrompt({ task: c.task, file: c.file, diff: c.diff, tests: c.tests || 'passed' });
+
+// results: [{ id, verdict: accept|changes|missing }]. Extra or repeated ids are an error; a case without a result is unanswered.
+export function scoreCalibration(suite, results, meta) {
+  const by = new Map();
+  for (const r of results) {
+    if (!suite.cases.some(c => c.id === r.id) || by.has(r.id)) throw new Error('result for an unknown or repeated case: ' + r.id);
+    by.set(r.id, r.verdict);
+  }
+  const s = { provider: meta.provider, model: meta.model, suite_version: suite.version, cases: suite.cases.length, bugged: 0, caught: 0, clean: 0,
+    false_alarms: 0, unanswered: 0, missed: [], flagged_clean: [], date: meta.date };
+  for (const c of suite.cases) {
+    const v = by.get(c.id);
+    const answered = v === 'accept' || v === 'changes';
+    if (!answered) s.unanswered++;
+    if (c.expect === 'changes') { s.bugged++; if (v === 'changes') s.caught++; else if (answered) s.missed.push(c.id); }
+    else { s.clean++; if (v === 'changes') { s.false_alarms++; s.flagged_clean.push(c.id); } }
+  }
+  return s;
+}
+
+// null when provider/model has a current passing score in scores.reviewers for this suite; otherwise the reason.
+export function calibrationGap(scores, suite, provider, model, now = new Date()) {
+  const key = provider + '/' + model;
+  const s = scores && scores.reviewers && Object.prototype.hasOwnProperty.call(scores.reviewers, key) ? scores.reviewers[key] : null;
+  if (!s || typeof s !== 'object') return key + ' has no calibration score';
+  const bugged = suite.cases.filter(c => c.expect === 'changes').length, clean = suite.cases.length - bugged;
+  if (s.provider !== provider || s.model !== model) return key + ': the score is for another reviewer';
+  if (s.suite_version !== suite.version || s.cases !== suite.cases.length || s.bugged !== bugged || s.clean !== clean) return key + ' was calibrated on another suite (run the calibration again)';
+  const n = k => Number.isInteger(s[k]) && s[k] >= 0;
+  if (!['caught', 'false_alarms', 'unanswered'].every(n) || s.caught > bugged || s.false_alarms > clean) return key + ' has an incomplete score';
+  if (s.unanswered > 0) return key + ' left ' + s.unanswered + ' case(s) unanswered';
+  const at = typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? Date.parse(s.date + 'T00:00:00Z') : NaN;
+  const days = (now.getTime() - at) / 86400000;
+  if (!Number.isFinite(days) || days < -1) return key + ' has a score with a missing or future date';
+  if (days > CAL_BAR.maxAgeDays) return key + ' was calibrated more than ' + CAL_BAR.maxAgeDays + ' days ago';
+  if (s.caught / bugged < CAL_BAR.minCatch) return key + ' caught ' + s.caught + ' of ' + bugged + ' planted problems (needs ' + Math.round(CAL_BAR.minCatch * 100) + '%)';
+  if (s.false_alarms / clean > CAL_BAR.maxAlarm) return key + ' objected to ' + s.false_alarms + ' of ' + clean + ' clean changes (at most ' + Math.round(CAL_BAR.maxAlarm * 100) + '%)';
+  return null;
+}
+
 // Usable = key present and the owner's zero-spend confirmation set (OpenRouter: checked live, :free models only).
 export function usable(provider, env) {
   const p = PROVIDERS[provider];

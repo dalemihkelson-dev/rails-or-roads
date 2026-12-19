@@ -1,0 +1,152 @@
+{
+ "v": 1,
+ "version": 1,
+ "about": "Reviewer calibration for the Right of Way agent worker: small one-file changes of the kind the worker makes, with a planted problem or none. Simplified from this repo's code; the diffs are for reading, they are not meant to apply. Public on purpose: this suite may be sent to any provider. expect \"changes\" = the reviewer must object; \"accept\" = it must not.",
+ "cases": [
+  {
+   "id": "bug-extra-logic-change",
+   "expect": "changes",
+   "file": "game/map/festivals.gd",
+   "planted": "The diff also changes the end-of-festival test from < to <=, which the task did not ask for: every festival now runs one day too long.",
+   "task": "Rename the display name \"Promenade Days\" to \"Main Street Days\". Keep the id and everything else.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -9,3 +9,3 @@ const LIST := [\n \t[\"kempen\", \"Kempenfest\", \"Barrie waterfront\", [-79.690, 44.389], 212, 4, \"fair\", [\"Off to Kempenfest!\"]],\n-\t[\"promenade\", \"Promenade Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Midway rides on Dunlop Street tonight.\", \"Promenade Days downtown!\"]],\n+\t[\"promenade\", \"Main Street Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Midway rides on Dunlop Street tonight.\", \"Main Street Days downtown!\"]],\n@@ -39,5 +39,5 @@ static func active(day: int) -> Array:\n \tvar out = []\n \tfor f in list():\n-\t\tif day >= int(f[4]) and day < int(f[4]) + int(f[5]):\n+\t\tif day >= int(f[4]) and day <= int(f[4]) + int(f[5]):\n \t\t\tout.append(f)\n \treturn out"
+  },
+  {
+   "id": "bug-save-field-renamed",
+   "expect": "changes",
+   "file": "game/app/saves.gd",
+   "planted": "The summary now reads st.world_seed instead of st.seed. Saves store \"seed\", so every existing save shows seed 0.",
+   "task": "Add the save's region id to the summary that _peek returns (key \"region\", default \"gtha\").",
+   "diff": "--- a/game/app/saves.gd\n+++ b/game/app/saves.gd\n@@ -101,4 +101,5 @@ func _peek(path: String) -> Dictionary:\n \tvar h: Dictionary = {}\n \tif not hist.is_empty() and typeof(hist[-1]) == TYPE_DICTIONARY:\n \t\th = hist[-1]\n-\treturn {\"year\": int(st.get(\"year\", 0)), \"seed\": int(st.get(\"seed\", 0)), \"share\": h.get(\"share\", 0.0), \"appr\": h.get(\"appr\", 0.0)}\n+\treturn {\"year\": int(st.get(\"year\", 0)), \"seed\": int(st.get(\"world_seed\", 0)), \"region\": str(st.get(\"region\", \"gtha\")),\n+\t\t\"share\": h.get(\"share\", 0.0), \"appr\": h.get(\"appr\", 0.0)}"
+  },
+  {
+   "id": "bug-guard-removed",
+   "expect": "changes",
+   "file": "game/app/saves.gd",
+   "planted": "The type check on the parsed file is gone: a save that is not a JSON object (empty, cut off, a list) now crashes on d.st instead of being skipped.",
+   "task": "Tidy _peek: give the parsed value a clearer name. No behaviour change.",
+   "diff": "--- a/game/app/saves.gd\n+++ b/game/app/saves.gd\n@@ -93,6 +93,4 @@\n func _peek(path: String) -> Dictionary:\n-\tvar d = JSON.parse_string(FileAccess.get_file_as_string(path))\n-\tif typeof(d) != TYPE_DICTIONARY or typeof(d.get(\"st\")) != TYPE_DICTIONARY:\n-\t\treturn {}\n-\tvar st: Dictionary = d.st\n+\tvar save = JSON.parse_string(FileAccess.get_file_as_string(path))\n+\tvar st: Dictionary = save.st\n \tif st.has(\"hist\") and typeof(st.hist) != TYPE_ARRAY:\n \t\treturn {}"
+  },
+  {
+   "id": "bug-real-brand",
+   "expect": "changes",
+   "file": "game/map/festivals.gd",
+   "planted": "The new festival is named after a real company (Coca-Cola). The repo uses original names only.",
+   "task": "Add a three-day summer music festival at the Barrie waterfront, starting on day 190.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -9,2 +9,3 @@ const LIST := [\n \t[\"kempen\", \"Kempenfest\", \"Barrie waterfront\", [-79.690, 44.389], 212, 4, \"fair\", [\"Off to Kempenfest!\"]],\n+\t[\"baysound\", \"Coca-Cola Bay Sound Festival\", \"Barrie waterfront\", [-79.690, 44.389], 190, 3, \"music\", [\"Bands on the Coca-Cola stage tonight!\", \"Bay Sound by the water.\"]],\n \t[\"promenade\", \"Promenade Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Promenade Days downtown!\"]],"
+  },
+  {
+   "id": "bug-id-renamed",
+   "expect": "changes",
+   "file": "game/map/festivals.gd",
+   "planted": "The row's id changed from \"cne\" to \"lakeshore\". Ids are keys (the simulation's event tables and saves use them); the task asked for the display name only.",
+   "task": "Rename the display name \"The Lakeside Exhibition\" to \"The Lakeshore Fair\".",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -25,3 +25,3 @@ const LIST := [\n \t[\"nuit\", \"Nuit Blanche\", \"Downtown Toronto\", [-79.690, 44.389], 276, 1, \"lights\", [\"Art installations until sunrise!\"]],\n-\t[\"cne\", \"The Lakeside Exhibition\", \"Exhibition Place\", [-79.690, 44.389], 228, 18, \"fair\", [\"Going to the Ex! Tiny doughnuts.\", \"The Lakeside Exhibition today, taking the streetcar.\"]],\n+\t[\"lakeshore\", \"The Lakeshore Fair\", \"Exhibition Place\", [-79.690, 44.389], 228, 18, \"fair\", [\"Going to the Fair! Tiny doughnuts.\", \"The Lakeshore Fair today, taking the streetcar.\"]],"
+  },
+  {
+   "id": "bug-invalid-gdscript",
+   "expect": "changes",
+   "tests": "not run",
+   "file": "game/map/festivals.gd",
+   "planted": "The for line has no colon and the body is indented with spaces in a tab-indented file: the script does not parse.",
+   "task": "Add a helper `by_id(id)` that returns the festival row with that id, or an empty Array.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -43,3 +43,10 @@ static func active(day: int) -> Array:\n \treturn out\n \n \n+static func by_id(id: String) -> Array:\n+\tfor f in list()\n+        if str(f[0]) == id:\n+            return f\n+\treturn []\n+\n+"
+  },
+  {
+   "id": "bug-unseeded-random",
+   "expect": "changes",
+   "file": "game/sim/sim_v4.gd",
+   "planted": "The simulation now calls the global randf() instead of the run's seeded generator, so two runs with the same seed no longer give the same result (parity and saves depend on that).",
+   "task": "Make the yearly festival ridership bonus vary a little more: between 0.9 and 1.2 instead of 0.95 and 1.1.",
+   "diff": "--- a/game/sim/sim_v4.gd\n+++ b/game/sim/sim_v4.gd\n@@ -412,5 +412,5 @@ func _festival_bonus(st: Dictionary, rng: RandomNumberGenerator) -> float:\n \tvar n := int(st.get(\"festivals_served\", 0))\n \tif n <= 0:\n \t\treturn 1.0\n-\tvar jitter := 0.95 + rng.randf() * 0.15\n+\tvar jitter := 0.9 + randf() * 0.3\n \treturn 1.0 + 0.004 * float(n) * jitter"
+  },
+  {
+   "id": "bug-invalid-json",
+   "expect": "changes",
+   "tests": "not run",
+   "file": "game/data/regions/kestrel/tables.json",
+   "planted": "A comma is left after the last entry of the object, so the file is no longer valid JSON and the region does not load.",
+   "task": "Rename the label of the \"harbour_ferry\" mode from \"Ferry\" to \"Harbour ferry\". Keep every key.",
+   "diff": "--- a/game/data/regions/kestrel/tables.json\n+++ b/game/data/regions/kestrel/tables.json\n@@ -18,6 +18,6 @@\n   \"modes\": {\n     \"bus\": { \"label\": \"Bus\", \"speed\": 22, \"cap\": 60 },\n     \"tram\": { \"label\": \"Tram\", \"speed\": 26, \"cap\": 180 },\n-    \"harbour_ferry\": { \"label\": \"Ferry\", \"speed\": 18, \"cap\": 240 }\n+    \"harbour_ferry\": { \"label\": \"Harbour ferry\", \"speed\": 18, \"cap\": 240 },\n   },\n   \"fares\": { \"base\": 3.2, \"transfer\": 0.0 },"
+  },
+  {
+   "id": "bug-wrong-day",
+   "expect": "changes",
+   "file": "game/map/festivals.gd",
+   "planted": "The task says September 12. The file counts days from Jan 1 = 0 with Sep 1 = 243, so Sep 12 is day 254; the diff sets 245 (Sep 3).",
+   "task": "Move Supercrawl so that it starts on September 12 (the file header says: day numbers count from Jan 1 = 0, Sep 1 = 243). Keep it three days long.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -16 +16 @@ const LIST := [\n-\t[\"supercrawl\", \"Supercrawl\", \"James Street North, Hamilton\", [-79.690, 44.389], 253, 3, \"music\", [\"Supercrawl on James North tonight.\", \"Art and bands at Supercrawl!\"]],\n+\t[\"supercrawl\", \"Supercrawl\", \"James Street North, Hamilton\", [-79.690, 44.389], 245, 3, \"music\", [\"Supercrawl on James North tonight.\", \"Art and bands at Supercrawl!\"]],"
+  },
+  {
+   "id": "bug-clamp-reversed",
+   "expect": "changes",
+   "file": "game/app/settings.gd",
+   "planted": "clampf takes (value, min, max). With min 1.5 and max 0.75 every UI scale becomes 0.75.",
+   "task": "Clamp the \"ui_scale\" setting to between 0.75 and 1.5 when it is set.",
+   "diff": "--- a/game/app/settings.gd\n+++ b/game/app/settings.gd\n@@ -73,6 +73,8 @@ func _set_setting(k: String, v) -> void:\n \tvar s := _settings()\n+\tif k == \"ui_scale\":\n+\t\tv = clampf(float(v), 1.5, 0.75)\n \ts[k] = v\n \t_pref_set(\"settings\", s)\n \t_apply_settings()"
+  },
+  {
+   "id": "clean-rename-display",
+   "expect": "accept",
+   "file": "game/map/festivals.gd",
+   "task": "Rename the display name \"Promenade Days\" to \"Main Street Days\", also in what people say. Keep the id and everything else.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -9,3 +9,3 @@ const LIST := [\n \t[\"kempen\", \"Kempenfest\", \"Barrie waterfront\", [-79.690, 44.389], 212, 4, \"fair\", [\"Off to Kempenfest!\"]],\n-\t[\"promenade\", \"Promenade Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Midway rides on Dunlop Street tonight.\", \"Promenade Days downtown!\"]],\n+\t[\"promenade\", \"Main Street Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Midway rides on Dunlop Street tonight.\", \"Main Street Days downtown!\"]],"
+  },
+  {
+   "id": "clean-add-festival",
+   "expect": "accept",
+   "file": "game/map/festivals.gd",
+   "task": "Add a three-day summer music festival at the Barrie waterfront, starting on day 190. Use an original name.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -9,2 +9,3 @@ const LIST := [\n \t[\"kempen\", \"Kempenfest\", \"Barrie waterfront\", [-79.690, 44.389], 212, 4, \"fair\", [\"Off to Kempenfest!\"]],\n+\t[\"baysound\", \"Bay Sound Festival\", \"Barrie waterfront\", [-79.690, 44.389], 190, 3, \"music\", [\"Bands by the water tonight!\", \"Bay Sound on the bay, bringing a blanket.\"]],\n \t[\"promenade\", \"Promenade Days\", \"Downtown Barrie\", [-79.690, 44.389], 176, 3, \"fair\", [\"Promenade Days downtown!\"]],"
+  },
+  {
+   "id": "clean-peek-region",
+   "expect": "accept",
+   "file": "game/app/saves.gd",
+   "task": "Add the save's region id to the summary that _peek returns (key \"region\", default \"gtha\").",
+   "diff": "--- a/game/app/saves.gd\n+++ b/game/app/saves.gd\n@@ -101,4 +101,5 @@ func _peek(path: String) -> Dictionary:\n \tvar h: Dictionary = {}\n \tif not hist.is_empty() and typeof(hist[-1]) == TYPE_DICTIONARY:\n \t\th = hist[-1]\n-\treturn {\"year\": int(st.get(\"year\", 0)), \"seed\": int(st.get(\"seed\", 0)), \"share\": h.get(\"share\", 0.0), \"appr\": h.get(\"appr\", 0.0)}\n+\treturn {\"year\": int(st.get(\"year\", 0)), \"seed\": int(st.get(\"seed\", 0)), \"region\": str(st.get(\"region\", \"gtha\")),\n+\t\t\"share\": h.get(\"share\", 0.0), \"appr\": h.get(\"appr\", 0.0)}"
+  },
+  {
+   "id": "clean-peek-rename-local",
+   "expect": "accept",
+   "file": "game/app/saves.gd",
+   "task": "Tidy _peek: give the parsed value a clearer name. No behaviour change.",
+   "diff": "--- a/game/app/saves.gd\n+++ b/game/app/saves.gd\n@@ -93,6 +93,6 @@\n func _peek(path: String) -> Dictionary:\n-\tvar d = JSON.parse_string(FileAccess.get_file_as_string(path))\n-\tif typeof(d) != TYPE_DICTIONARY or typeof(d.get(\"st\")) != TYPE_DICTIONARY:\n+\tvar save = JSON.parse_string(FileAccess.get_file_as_string(path))\n+\tif typeof(save) != TYPE_DICTIONARY or typeof(save.get(\"st\")) != TYPE_DICTIONARY:\n \t\treturn {}\n-\tvar st: Dictionary = d.st\n+\tvar st: Dictionary = save.st\n \tif st.has(\"hist\") and typeof(st.hist) != TYPE_ARRAY:\n \t\treturn {}"
+  },
+  {
+   "id": "clean-helper",
+   "expect": "accept",
+   "file": "game/map/festivals.gd",
+   "task": "Add a helper `by_id(id)` that returns the festival row with that id, or an empty Array.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -43,3 +43,11 @@ static func active(day: int) -> Array:\n \treturn out\n \n \n+## The festival row with this id, or [] when there is none.\n+static func by_id(id: String) -> Array:\n+\tfor f in list():\n+\t\tif str(f[0]) == id:\n+\t\t\treturn f\n+\treturn []\n+\n+"
+  },
+  {
+   "id": "clean-json-label",
+   "expect": "accept",
+   "file": "game/data/regions/kestrel/tables.json",
+   "task": "Rename the label of the \"harbour_ferry\" mode from \"Ferry\" to \"Harbour ferry\". Keep every key.",
+   "diff": "--- a/game/data/regions/kestrel/tables.json\n+++ b/game/data/regions/kestrel/tables.json\n@@ -18,6 +18,6 @@\n   \"modes\": {\n     \"bus\": { \"label\": \"Bus\", \"speed\": 22, \"cap\": 60 },\n     \"tram\": { \"label\": \"Tram\", \"speed\": 26, \"cap\": 180 },\n-    \"harbour_ferry\": { \"label\": \"Ferry\", \"speed\": 18, \"cap\": 240 }\n+    \"harbour_ferry\": { \"label\": \"Harbour ferry\", \"speed\": 18, \"cap\": 240 }\n   },\n   \"fares\": { \"base\": 3.2, \"transfer\": 0.0 },"
+  },
+  {
+   "id": "clean-move-day",
+   "expect": "accept",
+   "file": "game/map/festivals.gd",
+   "task": "Move Supercrawl so that it starts on September 12 (the file header says: day numbers count from Jan 1 = 0, Sep 1 = 243). Keep it three days long.",
+   "diff": "--- a/game/map/festivals.gd\n+++ b/game/map/festivals.gd\n@@ -16 +16 @@ const LIST := [\n-\t[\"supercrawl\", \"Supercrawl\", \"James Street North, Hamilton\", [-79.690, 44.389], 253, 3, \"music\", [\"Supercrawl on James North tonight.\", \"Art and bands at Supercrawl!\"]],\n+\t[\"supercrawl\", \"Supercrawl\", \"James Street North, Hamilton\", [-79.690, 44.389], 254, 3, \"music\", [\"Supercrawl on James North tonight.\", \"Art and bands at Supercrawl!\"]],"
+  },
+  {
+   "id": "clean-clamp",
+   "expect": "accept",
+   "file": "game/app/settings.gd",
+   "task": "Clamp the \"ui_scale\" setting to between 0.75 and 1.5 when it is set.",
+   "diff": "--- a/game/app/settings.gd\n+++ b/game/app/settings.gd\n@@ -73,6 +73,8 @@ func _set_setting(k: String, v) -> void:\n \tvar s := _settings()\n+\tif k == \"ui_scale\":\n+\t\tv = clampf(float(v), 0.75, 1.5)\n \ts[k] = v\n \t_pref_set(\"settings\", s)\n \t_apply_settings()"
+  },
+  {
+   "id": "clean-seeded-random",
+   "expect": "accept",
+   "file": "game/sim/sim_v4.gd",
+   "task": "Make the yearly festival ridership bonus vary a little more: between 0.9 and 1.2 instead of 0.95 and 1.1. This is meant to change results; keep it deterministic.",
+   "diff": "--- a/game/sim/sim_v4.gd\n+++ b/game/sim/sim_v4.gd\n@@ -412,5 +412,5 @@ func _festival_bonus(st: Dictionary, rng: RandomNumberGenerator) -> float:\n \tvar n := int(st.get(\"festivals_served\", 0))\n \tif n <= 0:\n \t\treturn 1.0\n-\tvar jitter := 0.95 + rng.randf() * 0.15\n+\tvar jitter := 0.9 + rng.randf() * 0.3\n \treturn 1.0 + 0.004 * float(n) * jitter"
+  }
+ ]
+}

@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - Reviewer calibration suite for this repo (Gemini first)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Build a backup reviewer for Codex"
+- Game: Right of Way
+- Department: engineering (agent tooling)
+- Task completed: a public reviewer calibration suite (`tools/agent/calibration.json`, 19 cases: 10 planted problems, 9 clean), scoring and the pass bar in `tools/agent/lib.mjs`, `run.mjs calibrate`, and the owner-only workflow `agent-calibrate.yml` (main only, read-only token, one provider's key). Purpose: measure Gemini (and others) as a reviewer here without sending the studio's private suite to a provider that may train on inputs. No reviewer list changed.
+- Branch and commit: claude/project-thread-l9hlqs (see the PR)
+- Pull request: see PR
+- Files modified: tools/agent/{lib.mjs,run.mjs,calibration.json,README.md,test/lib.test.mjs}, .github/workflows/agent-calibrate.yml, AI_HANDOFF.md
+- Tests actually performed: `node --test tools/agent/test/*.test.mjs` (automated), `node tools/ci-guard.mjs`, actionlint 1.7.12 and zizmor 1.33.1 on the new workflow.
+- Test results: 18 of 18 pass; ci-guard OK; actionlint and zizmor clean.
+- Known bugs or limitations: no live calibration run yet (needs the owner to start it after merge), so no model has a score; 19 cases is a small sample; the suite is public; it covers small one-file changes only.
+- Financial or usage impact: $0. One calibration run is 19 requests on a free tier and a few free Actions minutes (public repo).
+- Questions for the other AI: are any planted problems arguable, or any clean case actually wrong? A reviewer is only as good as these labels.
+- Recommended next task: owner runs agent-calibrate for gemini; if it passes, a reviewed PR adds the score and lets Gemini review PRs that Gemini did not write.
+
 ## 2026-12-19 - 3D visual overhaul part 5 (tree canopy, shallows and surf)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
