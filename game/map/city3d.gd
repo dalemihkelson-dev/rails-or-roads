@@ -310,7 +310,8 @@ func _apply_daylight() -> void:
 	var az = lerpf(-100.0, 100.0, clampf((h - 6.0) / 14.0, 0, 1))
 	sun.rotation_degrees = Vector3(-maxf(elev, 3.0), az + 180.0, 0)
 	var day = clampf((elev + 4.0) / 16.0, 0, 1)            # 0 night, 1 day
-	var golden = clampf(1.0 - absf(elev - 6.0) / 14.0, 0, 1) * day   # low warm sun
+	# low warm sun: builds from ~30 degrees down to the horizon (it used to start only below 20)
+	var golden = clampf(1.0 - (elev - 5.0) / 26.0, 0, 1) * day
 	night = 1.0 - day
 	sun.light_energy = 1.9 * day
 	sun.light_color = Color(1, 0.95, 0.86).lerp(Color(1, 0.6, 0.32), golden)
@@ -325,7 +326,8 @@ func _apply_daylight() -> void:
 	sky_mat.set_shader_parameter("ground_col", Vector3(gnd.r, gnd.g, gnd.b))
 	sky_mat.set_shader_parameter("glow_amt", golden * 1.2)
 	sky_mat.set_shader_parameter("night", night)
-	env.ambient_light_color = Color(0.62, 0.68, 0.78).lerp(Color(0.16, 0.2, 0.34), night)
+	# shade stays cool, but warms a little in the golden hour so the whole scene reads as evening
+	env.ambient_light_color = Color(0.62, 0.68, 0.78).lerp(Color(0.78, 0.66, 0.56), golden * 0.45).lerp(Color(0.16, 0.2, 0.34), night)
 	env.ambient_light_energy = lerpf(0.36, 0.1, night)
 	env.ambient_light_sky_contribution = lerpf(0.45, 0.1, night)
 	env.fog_light_color = hor
