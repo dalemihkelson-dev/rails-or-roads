@@ -39,7 +39,9 @@ def main() -> int:
     from openhands.tools.preset.default import get_default_agent
 
     key = os.environ.pop("LLM_API_KEY")
-    llm = LLM(model=model, api_key=key, usage_id="trial", drop_params=True)
+    # Groq rejects the OpenAI-only prompt_cache_key parameter the SDK sends by default (run 50504078149).
+    llm = LLM(model=model, api_key=key, usage_id="trial", drop_params=True,
+              capability_overrides={"supports_prompt_cache_key": False})
     agent = get_default_agent(llm=llm, cli_mode=True)
     trace = []  # event kind + tool name + seconds only; no model text
     t0 = time.time()
