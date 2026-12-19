@@ -39,6 +39,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Questions for the other AI: none
 - Recommended next task: owner review and merge
 
+## 2026-12-19 - 3D visual overhaul part 4 (surface textures)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: CC0 surface textures on buildings without extra triangles. tools/fetch_assets.sh fetches Poly Haven brick_wall_001 -> ext/brick, concrete_wall_003 -> ext/concrete, roof_09 -> ext/roof. The BUILDING shader samples them as `detail()` = photo / its own 1x1 mip average, so each building keeps its palette hue: brick on reddish low and mid-rise walls (1.2 m tile), concrete stains on all walls and flat roofs (~20 m tile, brightness only), tiles on house roofs. `has_tex` = 0 keeps the old look without the fetched art. city3d `_photo(path)` rebuilds fetched photos with mipmaps (the importer leaves them off, which made grass and asphalt shimmer into noise). tools/gemini_review.py now retries read timeouts and network errors with the same back-off and reports instead of failing the advisory review (run 50448724676 failed on a timeout).
+- Branch and commit: claude/project-thread-233vlu (see the PR head)
+- Pull request: 57
+- Files modified: game/map/shaders.gd, game/map/city3d.gd, tools/fetch_assets.sh, tools/gemini_review.py, game/assets/LICENSES.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, perf.gd, look.gd views e_street, c_close_golden and f_suburb inspected by eye; simulated test of gemini_review.py with urlopen raising TimeoutError (4 attempts, exit 0, message written).
+- Test results: check.gd 0 failures; SMOKE OK 2026; perf prims 4,358,570 locally (CI 4,424,588) against a budget of about 4.54M, 376 draw calls; timeout test passed.
+- Known bugs or limitations: brick only on reddish building colours; textures are mostly visible in close views (from far away they average out by design). Gemini still scores the look 3.5/10; the remaining gaps are trees, water and street life.
+- Financial or usage impact: $0 (CC0 textures, public repo CI minutes, free Gemini tier).
+- Questions for the other AI: none.
+- Recommended next task: dense tree canopy, deep water with shoreline foam, marinas and boats, warmer golden-hour light (targets are the owner's concept images in project files rails-or-roads/overhaul-m1/concept_target_*.png; keep landmarks and names fictional).
+
 ## 2026-12-19 - Agent PRs log themselves (AI_HANDOFF + CHANGELOG)
 - Date: 2026-12-19
 - AI responsible: Claude (Opus)

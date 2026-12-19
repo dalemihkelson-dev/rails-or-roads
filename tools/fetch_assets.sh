@@ -63,6 +63,10 @@ kenney city-kit-roads roads
 kenney train-kit trains
 polyhaven_tex aerial_grass_rock grass
 polyhaven_tex asphalt_02 asphalt
+# building surfaces (3-4 m tiles; sampled in the building shader)
+polyhaven_tex brick_wall_001 brick
+polyhaven_tex concrete_wall_003 concrete
+polyhaven_tex roof_09 roof
 
 mkdir -p "$OUT/font"
 curl -fsSL -A "$UA" -o "$OUT/font/Inter.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && echo "ASSET OK font Inter" || echo "ASSET MISS font Inter"

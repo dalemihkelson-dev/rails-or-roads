@@ -205,11 +205,35 @@ func _shader_mat(code: String) -> ShaderMaterial:
 	return m
 
 
+## A fetched photo texture with mipmaps (the importer leaves them off, and without them
+## fine detail shimmers into noise at a distance). Null when the build didn't fetch it.
+func _photo(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var t = load(path)
+	var img: Image = t.get_image() if t else null
+	if img == null:
+		return t
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 func _materials() -> void:
 	bld_mat = _shader_mat(Shaders.BUILDING)
+	# CC0 brick, stained concrete and roof-tile photos (Poly Haven, fetched by the build)
+	var tex_ok := true
+	for t in [["brick_tex", "brick"], ["stain_tex", "concrete"], ["tile_tex", "roof"]]:
+		var tex = _photo("res://assets/ext/%s/Diffuse.jpg" % t[1])
+		if tex:
+			bld_mat.set_shader_parameter(t[0], tex)
+		else:
+			tex_ok = false
+	bld_mat.set_shader_parameter("has_tex", 1.0 if tex_ok else 0.0)
 	road_mat = _shader_mat(Shaders.ROAD)
 	if ResourceLoader.exists("res://assets/ext/asphalt/Diffuse.jpg"):
-		road_mat.set_shader_parameter("asphalt", load("res://assets/ext/asphalt/Diffuse.jpg"))
+		road_mat.set_shader_parameter("asphalt", _photo("res://assets/ext/asphalt/Diffuse.jpg"))
 		road_mat.set_shader_parameter("has_tex", 1.0)
 	line_mat = _shader_mat(Shaders.LINE)
 	ghost_mat = _shader_mat(Shaders.LINE)
@@ -438,7 +462,7 @@ func _ground() -> void:
 	var gm = _shader_mat(Shaders.GROUND)
 	# CC0 grass texture from Poly Haven (fetched by the build) as fine detail
 	if ResourceLoader.exists("res://assets/ext/grass/Diffuse.jpg"):
-		gm.set_shader_parameter("tex", load("res://assets/ext/grass/Diffuse.jpg"))
+		gm.set_shader_parameter("tex", _photo("res://assets/ext/grass/Diffuse.jpg"))
 		gm.set_shader_parameter("has_tex", 1.0)
 	# town centres are greyer and more paved
 	var towns = []
