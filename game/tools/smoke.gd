@@ -308,7 +308,7 @@ func _run() -> void:
 		print("SMOKE FAIL commitments: borrow-and-fund or its undo is wrong")
 		quit(1)
 		return
-	# other budgets (Metrolinx, cities) stay oldest first: the second waits, a fully paid one is not ahead
+	# other budgets (the regional agency, cities) stay oldest first: the second waits, a fully paid one is not ahead
 	m.sim.newGame(7, 2050, {})
 	m.sim.startProject(big, "mx")
 	m.sim.startProject(small, "mx")

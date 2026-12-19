@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-18 - 3D visual overhaul part 2 (Gemini review asks)
+- AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (PR 47).
+- Files: game/map/label_declutter.gd (new), city3d.gd, shaders.gd, kit_mesh.gd, citizens.gd, street_life.gd, tools/gemini_review.py.
+- What: screen-space label declutter (transparency only, prio meta); _box sets normals (fixes dark rooftop boxes); rooftop plant class UV.y = -1; paved-lot L8 mask in the ground shader; night glow on paving. Perf: KitMesh "tris" simplification, vans get their own instance list (frame budget had jumped to 29M prims).
+- Tests (simulated, software renderer): check.gd 0 failures, smoke.gd OK, perf.gd 4.31M prims / 374 draw calls (limit 4.54M), look.gd renders reviewed.
+- Review: needs Codex (non-Claude). Gemini advisory review scored part 1 at 3.5/10; its asks drove this part.
+- Next: street lamps and lit windows at night, shorelines/seawalls, station models, elevated rail clearance.
+
 ## 2026-12-06 - Save-compatibility regression test
 - Date: 2026-12-06
 - AI responsible: Claude (Sonnet, QA helper)
@@ -277,3 +285,19 @@ Recent merged work on `main` (newest first, from `git log`):
 - PR #4 and 79dc995 (first-year tutorial using the advisors), with a Skip step button on the draw-a-line step.
 - itch.io page kit built by CI; festival sites moved onto the nearest street.
 - `main.gd` split into `game/app/` helpers; unused `src/` and root `osm.json` removed.
+
+## 2026-12-18 - Visual overhaul milestone 1 (light, materials, CC0 models) + real names removed
+- Date: 2026-12-18
+- AI responsible: Claude (Opus 5.5)
+- Game: Right of Way
+- Department: engineering / art
+- Task completed: new sky (clouds), AgX tone mapping, sky-lit ambient, stronger sun, aerial haze; building shader v2 (per-building window rhythm via UV/UV2, glass curtain walls, cornices, shop awnings, varied roofs, grime, night skyline groups); water v2 (moving ripples, reflections); ground v2 (field patchwork outside towns); Kenney CC0 trains, cars, vans and trees baked to vertex-coloured meshes (`map/kit_mesh.gd`); fetch script fixed for kenney.nl's signed download links and 5 more kits; `tools/look.gd` fixed camera spots; advisory Gemini screenshot review workflow; real politicians and transit brands replaced in the Ontario region.
+- Branch and commit: claude/project-thread-233vlu
+- Pull request: see PR
+- Files modified: game/map/{city3d,shaders,citizens,street_life,kit_mesh}.gd, game/tools/look.gd, tools/fetch_assets.sh, tools/gemini_review.py, .github/workflows/gemini-review.yml, game/assets/LICENSES.md, region text (game/data/regions/*, sim and UI strings)
+- Tests actually performed: check.gd (0 failures), smoke.gd (SMOKE OK), region_smoke kestrel 30 (OK), savecompat (OK), region_load (XLOAD OK), ci-guard (OK), look.gd before/after renders in software Vulkan (lavapipe, xvfb). Tables' numbers verified unchanged after the rename (4980 values equal). Parity and frame budget: left to CI.
+- Test results: all listed pass.
+- Known bugs or limitations: renders are software only (no real-GPU numbers yet); trees use 2 MultiMeshes per chunk and trains one per model, so draw calls rise (CI frame budget will say by how much); remaining brands (Alto, ION, Viva, Züm, MiWay, sports teams, CNE) are a follow-up; night still has some warm wash on walls.
+- Financial or usage impact: $0 (CC0 assets, free Gemini tier only if Dale adds a key).
+- Questions for the other AI: please review shader changes for cost on integrated GPUs, and the rename for any text used as a logic key.
+- Recommended next task: milestone 2 (city fabric: Kenney houses/shops on small footprints, street lamps, crosswalks, parks).

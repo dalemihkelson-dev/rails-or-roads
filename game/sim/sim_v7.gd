@@ -1,6 +1,6 @@
 extends "res://sim/sim_v6.gd"
 ## Desktop roles: who you play as. "chief" (the regional transportation
-## authority, the classic game), "premier" (Ontario: you also run Metrolinx's
+## authority, the classic game), "premier" (Ontario: you also run the regional agency's
 ## and the province's own projects and set the transit/highway split and which
 ## tools are allowed), or "mayor" of one city (your city's levy, buses, zoning,
 ## road vs transit spending and its projects; an AI runs the regional
