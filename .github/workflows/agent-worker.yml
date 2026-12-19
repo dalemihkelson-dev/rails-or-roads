@@ -195,10 +195,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add -- "$FILE"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          node tools/agent/run.mjs log --issue "$RUNNER_TEMP/issue.json" --file "$FILE" --provider "$PROVIDER" --model "$MODEL" --tests "$TESTS" --branch "$branch"
+          git add -- "$FILE" AI_HANDOFF.md CHANGELOG.md
           git commit -q -m "Agent: $title (#$ISSUE)" -m "Written by $PROVIDER/$MODEL from issue #$ISSUE; tests $TESTS."
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
-          body=$(printf 'Closes #%s\n\nAgent PR (tools/agent): one file, `%s`, written by `%s/%s`.\n\n- Godot check + smoke on the edit: **%s**\n- Full build: dispatched on this branch (see the commit checks)\n- Review: two calibrated reviewers from other model makers (comment below)\n\nThe owner reviews and merges; agents never merge.' "$ISSUE" "$FILE" "$PROVIDER" "$MODEL" "$TESTS")
+          body=$(printf 'Closes #%s\n\nAgent PR (tools/agent): one file, `%s`, written by `%s/%s` (plus its AI_HANDOFF.md and CHANGELOG.md lines, taken from the issue).\n\n- Godot check + smoke on the edit: **%s**\n- Full build: dispatched on this branch (see the commit checks)\n- Review: two calibrated reviewers from other model makers (comment below)\n\nThe owner reviews and merges; agents never merge.' "$ISSUE" "$FILE" "$PROVIDER" "$MODEL" "$TESTS")
           pr=$(jq -n --arg t "Agent: $title" --arg h "$branch" --arg b "$body" '{title:$t,head:$h,base:"main",body:$b}' \
             | gh api "repos/$GITHUB_REPOSITORY/pulls" --input - --jq '.number')
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
