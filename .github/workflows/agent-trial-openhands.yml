@@ -23,6 +23,12 @@ on:
         description: Commit to start from (blank = default branch head)
         required: false
         type: string
+      provider:
+        description: Model provider (free tiers only)
+        required: false
+        type: choice
+        options: [groq, gemini]
+        default: groq
 
 permissions:
   contents: read
@@ -36,12 +42,17 @@ env:
   # Trial defaults: replay issue 53 from the commit the existing worker started from (its PR is #64).
   TRIAL_ISSUE: ${{ inputs.issue || '53' }}
   TRIAL_BASE: ${{ inputs.base || (github.event_name == 'push' && '94200817e65bf5d2d269e2b59923290e29f6006b' || github.sha) }}
-  LLM_MODEL: gemini/gemini-3.8-flash
+  # An agent loop makes 10-40 requests per task (the worker makes 1). Gemini's free quota ran out after 3 (run 50503229375).
+  TRIAL_PROVIDER: ${{ inputs.provider || 'groq' }}
+  LLM_MODEL: ${{ (inputs.provider || 'groq') == 'gemini' && 'gemini/gemini-3.8-flash' || 'groq/openai/gpt-oss-120b' }}
   OPENHANDS_SUPPRESS_BANNER: '1'
 
 jobs:
   agent:
-    if: vars.AGENT_STOP == 'off' && vars.GEMINI_FREE_TIER_CONFIRMED == 'yes'
+    if: >-
+      vars.AGENT_STOP == 'off' && (
+      ((inputs.provider || 'groq') == 'groq' && vars.GROQ_FREE_PLAN_CONFIRMED == 'yes') ||
+      (inputs.provider == 'gemini' && vars.GEMINI_FREE_TIER_CONFIRMED == 'yes'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -74,7 +85,7 @@ jobs:
       - name: Run the agent (its log stays out of the Actions log)
         working-directory: work
         env:
-          LLM_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LLM_API_KEY: ${{ env.TRIAL_PROVIDER == 'gemini' && secrets.GEMINI_API_KEY || secrets.GROQ_API_KEY }}
           ISSUE_JSON: ${{ runner.temp }}/issue.json
           OUT_DIR: ${{ runner.temp }}/out
           MAX_STEPS: '40'
@@ -87,7 +98,7 @@ jobs:
         id: diff
         working-directory: work
         env:
-          KEY: ${{ secrets.GEMINI_API_KEY }}
+          KEY: ${{ env.TRIAL_PROVIDER == 'gemini' && secrets.GEMINI_API_KEY || secrets.GROQ_API_KEY }}
         run: |
           git add -A
           git diff --cached --binary > "$RUNNER_TEMP/out/change.patch"
