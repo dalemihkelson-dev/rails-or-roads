@@ -510,6 +510,8 @@ func _ground() -> void:
 	_flat_polys(lakes, wp, wc, 0.015, wt)
 	_mesh(lakes, water_mat)
 	marina_rng.seed = 11
+	marina_sites.clear()
+	marina_run = 0.0
 	_shores(wp, false)
 	_shores(ip, true)   # islands get beaches all round
 	_marinas()
@@ -638,7 +640,6 @@ func _marinas() -> void:
 				var yaw = atan2(out.x, out.y) + (PI if marina_rng.randf() < .5 else 0.0)
 				per[marina_rng.randi() % kinds.size()].append(Transform3D(Basis(Vector3.UP, yaw), V(q, .016)))
 			t += .05
-	deck.generate_normals()
 	_mesh(deck, _mat())
 	for ki in kinds.size():
 		var xs: Array = per[ki]
