@@ -23,6 +23,7 @@ Then add the label `agent:queued` (the queue starts it within 30 minutes) or `ag
 Rules the worker enforces (`tools/agent/lib.mjs`):
 - one existing, tracked file under `game/` or `docs/`, or the top-level README/ROADMAP/CHANGELOG;
   extensions `.gd .json .md .txt`; never AGENTS/CLAUDE/AI_HANDOFF/licence files, `game/tools/` (the test scripts that judge the edit, and save fixtures), workflows or tools;
+- a busy writer (HTTP 429/5xx) is tried once more after 20 s, then the next writer (Gemini, then OpenRouter's free DeepSeek/GLM/Qwen, then Go, then Groq) takes the job;
 - a cut-off model answer is never applied, even if part of it parses (one retry asks for shorter blocks);
 - the queue skips a job while any open PR changes the same file, so agent PRs never clash with other branches;
 - the edit must apply exactly (each SEARCH matches once); edited JSON must parse; one retry with the error.
@@ -55,7 +56,8 @@ owner's OpenCode Go plan, and Groq's gpt-oss-120b (routine PRs). "accept" needs 
 | `GO_USE_BALANCE_OFF` | variable | `yes` = Use balance is OFF; each call also checks every plan meter is ok |
 | `GROQ_API_KEY` | secret | optional; Groq Free plan |
 | `GROQ_FREE_PLAN_CONFIRMED` | variable | `yes` = Groq org on the Free plan, no card |
-| `OPENROUTER_API_KEY` | secret | optional; only `:free` models, key must report `is_free_tier` |
+| `OPENROUTER_API_KEY` | secret | optional; only `:free` models (price 0, chosen at run time: DeepSeek, then GLM, then Qwen), key must report `is_free_tier`; free tier = 50 requests a day. A writer, and an advisory reviewer that never counts toward the verdict (not calibrated) |
+| `OPENROUTER_MODEL` | variable | optional; pin one `:free` model id |
 | `AGENT_QUEUE_DAILY_MAX` | variable | optional, default 24 runs a day |
 | `GEMINI_MODEL` | variable | optional; default is the newest stable Gemini flash model |
 

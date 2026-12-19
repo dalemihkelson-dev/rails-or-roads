@@ -23,8 +23,12 @@ function args(argv) {
   return a;
 }
 
+// One shared deadline for every request in this process (the generate job has 15 minutes; keep 3 for setup and upload).
+const DEADLINE = Date.now() + Number(env.AGENT_BUDGET_MS ?? 11 * 60_000);
 async function http(url, opts, ms = 240_000) {
   let r, text;
+  ms = Math.min(ms, DEADLINE - Date.now());
+  if (ms < 5_000) return { problem: 'time budget for this run is used up' };
   try {
     r = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(ms) });
     text = await r.text();
@@ -51,6 +55,20 @@ async function zeroSpend(provider) {
     if (!(k.json && k.json.data && k.json.data.is_free_tier === true)) return 'OpenRouter key is not on the free tier (credits were bought)';
   }
   return null;
+}
+
+let orModels = null;
+async function freeOpenRouter(exclude) {
+  if (env.OPENROUTER_MODEL) {   // pinned: still free-only, and never a maker that is excluded (e.g. the writer's own)
+    const m = env.OPENROUTER_MODEL;
+    if (!/:free$/.test(m) || exclude.includes(L.makerOf(m.replace(/:free$/, '')))) return null;
+    return m;
+  }
+  if (!orModels) {
+    const r = await http('https://openrouter.ai/api/v1/models', { headers: { authorization: 'Bearer ' + env.OPENROUTER_API_KEY } }, 30_000);
+    orModels = r.problem ? [] : (r.json.data || []);
+  }
+  return L.pickFreeModel(orModels, exclude);
 }
 
 let geminiModel = null;
@@ -121,39 +139,59 @@ async function generate(a) {
   if (fs.lstatSync(job.file).isSymbolicLink()) return done({ error: 'symlinks are not edited' });
   const content = fs.readFileSync(job.file, 'utf8');
   if (Buffer.byteLength(content) > L.MAX_FILE_BYTES) return done({ error: 'file is over ' + L.MAX_FILE_BYTES + ' bytes' });
-  const w = L.writerChoice(job, env); if (w.problem) return done({ error: w.problem });
-  Object.assign(receipt, { provider: w.provider, model: w.model });
+  const choice = L.writerChoices(job, env); if (choice.problem) return done({ error: choice.problem });
   const lines = content.split('\n').length;
   const win = job.lines ? [job.lines[0], Math.min(job.lines[1], lines)] : null;
   if (win && win[0] > lines) return done({ error: 'Lines: window starts past the end of the file (' + lines + ' lines)' });
   const part = win ? L.windowOf(content, win) : content;
-  if (part.length > L.PROVIDERS[w.provider].maxChars) return done({ error: 'too big for ' + w.provider + ': add a Lines: window or use Provider: gemini' });
-  const zs = await zeroSpend(w.provider); if (zs) return done({ error: zs });
 
+  // Writers in order: a busy or rate-limited writer gets one more try after a pause, then the next writer is used.
+  // A writer whose answer arrived but could not be applied gets one retry with the error (2 requests at most).
   const sys = L.WRITER_SYSTEM;
-  let user = L.writerPrompt({ task: job.task, file: job.file, content: part, window: win });
+  const base = L.writerPrompt({ task: job.task, file: job.file, content: part, window: win });
   let edited = null, lastErr = null;
-  for (let attempt = 1; attempt <= 2 && !edited; attempt++) {
-    const r = await ask(w.provider, w.model, sys, user, L.PROVIDERS[w.provider].outTokens);
-    receipt.requests.push({ attempt, model: r.model || w.model, ok: !r.problem, usage: r.usage || null, problem: r.problem || null });
-    if (r.model) receipt.model = r.model;
-    // Any provider problem (including a cut-off answer) means the answer is not used, even if part of it parses.
-    const pb = r.problem ? { error: r.problem } : L.parseBlocks(r.text);
-    if (r.problem && !/cut off/.test(r.problem)) { lastErr = r.problem; break; }
-    if (pb.error) { lastErr = pb.error; if (pb.error.startsWith('model declined')) break; }
-    else {
-      const ap = L.applyBlocks(part, pb.blocks);
-      if (ap.error) lastErr = ap.error;
-      else {
-        const whole = win ? L.splice(content, win, ap.text) : ap.text;
-        let bad = null;
-        if (job.file.endsWith('.json')) { try { JSON.parse(whole); } catch (e) { bad = 'edited JSON does not parse: ' + e.message.slice(0, 200); } }
-        if (bad) lastErr = bad; else { edited = whole; lastErr = null; }
-      }
+  const tried = [];
+  for (const w of choice.list) {
+    if (edited) break;
+    if (part.length > L.PROVIDERS[w.provider].maxChars) { tried.push(w.provider + ': file too big (add a Lines: window)'); continue; }
+    if (DEADLINE - Date.now() < 30_000) { tried.push(w.provider + ': not tried, time budget used up'); break; }
+    const zs = await zeroSpend(w.provider); if (zs) { tried.push(w.provider + ': ' + zs); continue; }
+    if (w.provider === 'openrouter' && !w.model) {
+      w.model = await freeOpenRouter([]);
+      if (!w.model) { tried.push('openrouter: no free model found'); continue; }
     }
-    if (!edited && attempt === 1) user += `\n\nYour previous answer could not be applied: ${lastErr}\nAnswer again with corrected edit blocks only` + (/cut off/.test(lastErr) ? ' (it was too long: use fewer, shorter blocks).' : '.');
+    Object.assign(receipt, { provider: w.provider, model: w.model });
+    let user = base, waited = false;
+    for (let attempt = 1; attempt <= 2 && !edited; attempt++) {
+      const r = await ask(w.provider, w.model, sys, user, L.PROVIDERS[w.provider].outTokens);
+      receipt.requests.push({ provider: w.provider, attempt, model: r.model || w.model, ok: !r.problem, usage: r.usage || null, problem: r.problem || null });
+      if (r.model) receipt.model = r.model;
+      if (r.problem && L.transient(r.problem)) {
+        lastErr = r.problem;
+        if (!waited && DEADLINE - Date.now() > 120_000) { waited = true; attempt--; await new Promise(res => setTimeout(res, Number(env.AGENT_BUSY_WAIT_MS ?? 20000))); continue; }
+        break;   // still busy: next writer
+      }
+      // Any other provider problem (including a cut-off answer) means the answer is not used, even if part of it parses.
+      const pb = r.problem ? { error: r.problem } : L.parseBlocks(r.text);
+      if (r.problem && !/cut off/.test(r.problem)) { lastErr = r.problem; break; }
+      if (pb.error) { lastErr = pb.error; if (pb.error.startsWith('model declined')) break; }
+      else {
+        const ap = L.applyBlocks(part, pb.blocks);
+        if (ap.error) lastErr = ap.error;
+        else {
+          const whole = win ? L.splice(content, win, ap.text) : ap.text;
+          let bad = null;
+          if (job.file.endsWith('.json')) { try { JSON.parse(whole); } catch (e) { bad = 'edited JSON does not parse: ' + e.message.slice(0, 200); } }
+          if (bad) lastErr = bad; else { edited = whole; lastErr = null; }
+        }
+      }
+      if (!edited && attempt === 1) user = base + `\n\nYour previous answer could not be applied: ${lastErr}\nAnswer again with corrected edit blocks only` + (/cut off/.test(lastErr) ? ' (it was too long: use fewer, shorter blocks).' : '.');
+    }
+    if (!edited && lastErr) tried.push(w.provider + ': ' + lastErr.slice(0, 200));
+    if (!edited && lastErr && !L.transient(lastErr)) break;   // a real answer that failed: don't spend another writer on it
   }
-  if (!edited) return done({ error: lastErr || 'no edit' });
+  if (tried.length) receipt.tried = tried;
+  if (!edited) return done({ error: lastErr || tried.join('; ').slice(0, 400) || 'no edit' });
   fs.writeFileSync(path.join(out, 'edited.txt'), edited);
   return done({ status: 'edited', error: null, sha256: (await import('node:crypto')).createHash('sha256').update(edited).digest('hex') });
 }
@@ -168,16 +206,33 @@ async function review(a) {
   const write = () => { fs.writeFileSync(path.join(out, 'review.json'), JSON.stringify(result, null, 2) + '\n'); say('review: ' + JSON.stringify(result)); };
   if (stopProblem()) { result.note = stopProblem(); write(); return 0; }
   if (diff.length > 60_000) { result.note = 'diff is over 60,000 characters: too big for an agent review; the owner reviews it'; write(); return 0; }
-  const panel = L.pickReviewers(a['writer-model'], env, 2);
-  if (!panel.length) { result.note = 'no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)'; write(); return 0; }
+  // Every usable calibrated reviewer from another maker, in order; one whose zero-spend check fails (e.g. the Go plan's
+  // weekly allowance is used up) is recorded and skipped, and the next maker is tried, until two have answered.
+  const panel = L.pickReviewers(a['writer-model'], env, 99);
+  const usedMakers = new Set(), skipped = [];
   for (const r of panel) {
+    if (result.reviewers.length >= 2) break;
+    if (usedMakers.has(r.maker)) continue;
     const zs = await zeroSpend(r.provider);
-    if (zs) { result.reviewers.push({ ...r, verdict: 'missing', summary: zs, findings: [] }); continue; }
-    if (diff.length > L.PROVIDERS[r.provider].maxChars) { result.reviewers.push({ ...r, verdict: 'missing', summary: 'diff too big for this reviewer', findings: [] }); continue; }
+    if (zs) { skipped.push(r.provider + '/' + r.model + ': ' + zs); continue; }
+    if (diff.length > L.PROVIDERS[r.provider].maxChars) { skipped.push(r.provider + '/' + r.model + ': diff too big for this reviewer'); continue; }
     const ans = await ask(r.provider, r.model, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
     const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);  // any provider problem (e.g. cut off) = no verdict
+    usedMakers.add(r.maker);
     result.reviewers.push({ ...r, ...v });
   }
+  // Fewer than two calibrated reviews: one advisory review from a free OpenRouter model of another maker. It is shown
+  // on the PR but never counts toward the verdict (not calibrated).
+  if (result.reviewers.length < 2 && L.usable('openrouter', env) && !(await zeroSpend('openrouter'))) {
+    const m = await freeOpenRouter([L.makerOf(a['writer-model']), 'anthropic', ...usedMakers]);
+    if (m) {
+      const ans = await ask('openrouter', m, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
+      const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);
+      result.advisory = [{ provider: 'openrouter', model: m, maker: L.makerOf(m.replace(/:free$/, '')), ...v }];
+    }
+  }
+  if (!panel.length) skipped.push('no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)');
+  if (skipped.length) result.note = 'skipped: ' + skipped.join('; ').slice(0, 600);
   const vs = result.reviewers.map(r => r.verdict);
   result.overall = vs.includes('changes') ? 'changes' : (vs.length >= 2 && vs.every(v => v === 'accept')) ? 'accept' : 'missing';
   write();
