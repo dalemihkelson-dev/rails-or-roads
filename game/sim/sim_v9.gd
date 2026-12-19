@@ -229,13 +229,17 @@ func deal_income(side: String, by: String = "you") -> float:
 	return sum
 
 
-## Deal money that will arrive this year but was not in last year's capital (so "what fits"
-## is right in the same year you sign). `by` is the budget: "you", or "mx" for city
+## Deal money for construction that will arrive this year but was not in last year's capital
+## (so "what fits" is right in the same year you sign). `by` is the budget: "you", or "mx" for city
 ## co-funding of a project a premier builds from the agency's budget.
 func deal_pot_delta(side: String, by: String = "you") -> float:
 	if not _deals_on() or (by != "you" and by != "mx"):
 		return 0.0
-	return deal_income(side, by) - float(_deals().inpots.get(side if by == "you" else by + ":" + side, 0.0))
+	var gap: float = deal_income(side, by) - float(_deals().inpots.get(side if by == "you" else by + ":" + side, 0.0))
+	# the authority's transit pot is stored after the bike program took its share
+	if by == "you" and side == "t":
+		gap *= 1.0 - clampf(float(st.pol.bike) / 100.0, 0.0, 1.0)
+	return gap
 
 
 func _deals_pay() -> void:

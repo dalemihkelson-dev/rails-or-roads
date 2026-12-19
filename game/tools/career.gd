@@ -258,10 +258,15 @@ func _deal_rules(rid: String) -> void:
 	_year(s)
 	var base_t: float = s.st.pots.you.t
 	var d := _hold(s, "fare", {"fare": float(s.st.pol.fare)})
-	if absf(s.deal_income("t") - float(d.pay)) > 1e-9 or absf(s.deal_pot_delta("t") - float(d.pay)) > 1e-9:
+	if absf(s.deal_income("t") - float(d.pay)) > 1e-9 or absf(s.deal_pot_delta("t") - float(d.pay) * (1.0 - float(s.st.pol.bike) / 100.0)) > 1e-9:
 		_fail(tag + ": a signed pledge does not show in this year's capital")
-	if absf(CQ.pot(s, "you", "t") - (base_t + float(d.pay))) > 1e-9:
-		_fail(tag + ": capital forecast ignores the deal")
+	# the forecast is what reaches construction: the bike program takes its share first
+	for bike in [float(s.st.pol.bike), 30.0]:
+		var keep_bike: float = s.st.pol.bike
+		s.st.pol.bike = bike
+		if absf(CQ.pot(s, "you", "t") - (base_t + float(d.pay) * (1.0 - bike / 100.0))) > 1e-9:
+			_fail(tag + ": capital forecast is off for a new deal at a %d%% bike share" % roundi(bike))
+		s.st.pol.bike = keep_bike
 	_year(s)
 	if absf(float(d.paid) - float(d.pay)) > 1e-9 or s.deals_active().size() != 1:
 		_fail(tag + ": pledge did not pay once")
