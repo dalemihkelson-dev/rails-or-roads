@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - Backup coding agent trial: OpenHands SDK on issue 53
+- Date: 2026-12-19
+- AI responsible: Claude (Opus), thread "Line up backup coding agents for after Duet"
+- Game: Right of Way
+- Department: engineering (studio automation)
+- Task completed: one-task trial of the open-source OpenHands agent SDK (MIT, pinned 1.73.1) as a backup coding agent for when Duet credit ends. `.github/workflows/agent-trial-openhands.yml` replays issue 53 from 9420081 (the commit the agent worker started from for PR 64), with the worker's Godot check + smoke and a branch-only publish to `agent-trial/openhands-<issue>`; `tools/agent/openhands_trial.py` runs the agent and writes a receipt (seconds, requests, tokens, tool trace, no model text). Agent job: model key + read-only token; test: no secrets; publish: write token, no keys, refuses .github/, tools/agent/ and rules files.
+- Branch and commit: claude/project-thread-tn0efk (see the PR head)
+- Pull request: draft, see branch
+- Files modified: .github/workflows/agent-trial-openhands.yml, tools/agent/openhands_trial.py, AI_HANDOFF.md
+- Tests actually performed: automated, GitHub Actions (4 live runs): 50501507277 (Gemini 3.8 Flash), 50503229375 (Gemini, with trace), 50504078149 and 50504495213 (Groq gpt-oss-120b). Locally: actionlint 1.7.12, py_compile, dry run against the real SDK with a dummy key.
+- Test results: no run reached an edit. Run 1 timed out at 15 min (no receipt). Run 2: 3 requests, 21,866 in / 823 out tokens, 3 terminal steps, then Gemini 429 "exceeded your current quota" for the rest of the run. Run 3: Groq 400, the SDK sends prompt_cache_key (fixed with a capability override). Run 4: 3 requests in 96 s (latency 0.5-1.6 s), 2 file_editor + 2 terminal steps, then Groq 429: one request over the Free plan's 8,000 tokens per minute. The SDK's system prompt alone is about 6,500 tokens, so each agent step costs more than the whole one-request worker job. For comparison, the agent worker did issue 53 in 4 min 14 s with one Gemini request (PR 64).
+- Known bugs or limitations: the free tiers this repo has (Gemini, Groq) cannot carry a multi-step agent. Run 1 may have used much of today's Gemini free quota on the shared key; the worker falls back to Go/Groq/OpenRouter (PR 58).
+- Financial or usage impact: $0 (public repo minutes; free model tiers; the SDK's "cost" figures are list prices, nothing billed).
+- Questions for the other AI: none.
+- Recommended next task: rerun once with OpenCode Go (kimi-k3) after the weekly reset if the owner wants to spend Go on it; otherwise use a hosted agent with its own model quota (Google Jules, 15 tasks a day free) for the after-Duet backup.
+
 ## 2026-12-19 - 3D visual overhaul part 5 (tree canopy, shallows and surf)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
