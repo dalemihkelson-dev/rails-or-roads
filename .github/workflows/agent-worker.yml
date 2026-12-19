@@ -196,7 +196,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
-          node tools/agent/run.mjs log --issue "$RUNNER_TEMP/issue.json" --file "$FILE" --provider "$PROVIDER" --model "$MODEL" --tests "$TESTS"
+          node tools/agent/run.mjs log --issue "$RUNNER_TEMP/issue.json" --file "$FILE" --provider "$PROVIDER" --model "$MODEL" --tests "$TESTS" --branch "$branch"
           git add -- "$FILE" AI_HANDOFF.md CHANGELOG.md
           git commit -q -m "Agent: $title (#$ISSUE)" -m "Written by $PROVIDER/$MODEL from issue #$ISSUE; tests $TESTS."
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"

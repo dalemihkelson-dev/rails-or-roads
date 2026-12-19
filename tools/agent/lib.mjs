@@ -53,7 +53,7 @@ export function parseIssue(body) {
 
 // AGENTS.md asks every finished unit of work to be logged in AI_HANDOFF.md and user-visible changes in
 // CHANGELOG.md. The words come from the owner's issue (a "Changelog:" line, or its title), never from a model.
-export function logEntries({ handoff, changelog, issue, title, job, file, provider, model, tests, date }) {
+export function logEntries({ handoff, changelog, issue, title, job, file, provider, model, tests, date, branch }) {
   const one = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const name = one(title).replace(/^agent job:\s*/i, '').slice(0, 120) || `issue #${issue}`;
   const note = one(job.changelog);
@@ -65,12 +65,24 @@ export function logEntries({ handoff, changelog, issue, title, job, file, provid
     const cut = at + '## Unreleased\n'.length;
     out.changelog = changelog.slice(0, cut) + line + changelog.slice(cut);
   }
+  const logged = note && !/^none\.?$/i.test(note);
+  // Every field of the AI_HANDOFF.md template; what the worker can't know yet is said plainly.
   const entry = [
     `## ${date} - Agent job #${issue}: ${name}`,
-    `- AI: ${one(provider)}/${one(model)} (agent worker, tools/agent). Game: Right of Way.`,
-    `- Task: issue #${issue}. Files: ${one(file)}${note && !/^none\.?$/i.test(note) ? ', CHANGELOG.md' : ''}, AI_HANDOFF.md.`,
-    `- Tests (simulated, agent test job): Godot check.gd + smoke.gd ${one(tests)}.`,
-    '- Review: agent panel verdict and any Codex review are on the PR; the owner merges.',
+    `- Date: ${date}`,
+    `- AI responsible: ${one(provider)}/${one(model)} (agent worker, tools/agent)`,
+    '- Game: Right of Way',
+    '- Department: engineering (agent job)',
+    `- Task completed: issue #${issue}: ${name}`,
+    `- Branch and commit: ${one(branch) || 'agent branch'}, this entry's own commit`,
+    `- Pull request: the agent PR that closes #${issue}`,
+    `- Files modified: ${one(file)}${logged || !note ? ', CHANGELOG.md' : ''}, AI_HANDOFF.md`,
+    `- Tests actually performed: Godot check.gd + smoke.gd on the edit (simulated, agent test job)`,
+    `- Test results: ${one(tests)}`,
+    '- Known bugs or limitations: none known to the worker; review verdicts are on the PR',
+    '- Financial or usage impact: $0 (free tier or plan allowance; the worker stops before anything could bill)',
+    '- Questions for the other AI: none',
+    '- Recommended next task: owner review and merge',
     '', ''].join('\n');
   const sep = handoff.indexOf('---\n\n');
   if (sep < 0) throw new Error('AI_HANDOFF.md has no "---" line after its template');

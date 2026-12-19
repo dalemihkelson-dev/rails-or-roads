@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Agent worker CLI for Right of Way. See tools/agent/README.md.
 //   node tools/agent/run.mjs generate --issue issue.json --out <new dir>        (needs a provider key; never runs code)
-//   node tools/agent/run.mjs log --issue issue.json --file f --provider p --model m --tests passed   (AGENTS.md log lines)
+//   node tools/agent/run.mjs log --issue issue.json --file f --provider p --model m --tests passed --branch b   (AGENTS.md log lines)
 //   node tools/agent/run.mjs review --issue issue.json --diff d.txt --tests passed|failed --writer-model m --out <dir>
 //   node tools/agent/run.mjs pick --issues issues.json --prs prs.json           (prints {"pick":n|null,"skipped":[...]})
 //   node tools/agent/run.mjs check-path <path>
@@ -254,7 +254,7 @@ try {
     const job = L.parseIssue(issue.body);
     if (a.file === 'CHANGELOG.md') job.changelog = 'none';  // the job edits the changelog itself
     const r = L.logEntries({ handoff: fs.readFileSync('AI_HANDOFF.md', 'utf8'), changelog: fs.readFileSync('CHANGELOG.md', 'utf8'),
-      issue: issue.number, title: issue.title, job, file: a.file, provider: a.provider, model: a.model, tests: a.tests,
+      issue: issue.number, title: issue.title, job, file: a.file, provider: a.provider, model: a.model, tests: a.tests, branch: a.branch,
       date: new Date().toISOString().slice(0, 10) });
     fs.writeFileSync('AI_HANDOFF.md', r.handoff);
     fs.writeFileSync('CHANGELOG.md', r.changelog);

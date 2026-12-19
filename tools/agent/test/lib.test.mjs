@@ -131,11 +131,14 @@ test('logEntries adds the AGENTS.md handoff and changelog lines from the issue, 
   const handoff = '# AI_HANDOFF.md\n\n## Template\n```\nx\n```\n\n---\n\n## old entry\n';
   const changelog = '# CHANGELOG.md\n\n## Unreleased\n- old line\n';
   const base = { handoff, changelog, issue: 49, title: 'Agent job: original festival names', file: 'game/map/festivals.gd',
-    provider: 'gemini', model: 'gemini-x', tests: 'passed', date: '2026-12-19' };
+    provider: 'gemini', model: 'gemini-x', tests: 'passed', date: '2026-12-19', branch: 'agent/row-49-1' };
   let r = L.logEntries({ ...base, job: L.parseIssue('File: game/map/festivals.gd\nChangelog: Festivals use made-up names.\nDo it.') });
   assert.equal(r.changelog, '# CHANGELOG.md\n\n## Unreleased\n- Festivals use made-up names. (agent job #49)\n- old line\n');
-  assert.match(r.handoff, /---\n\n## 2026-12-19 - Agent job #49: original festival names\n- AI: gemini\/gemini-x/);
-  assert.match(r.handoff, /Files: game\/map\/festivals.gd, CHANGELOG.md, AI_HANDOFF.md/);
+  assert.match(r.handoff, /---\n\n## 2026-12-19 - Agent job #49: original festival names\n- Date: 2026-12-19\n- AI responsible: gemini\/gemini-x/);
+  assert.match(r.handoff, /Files modified: game\/map\/festivals.gd, CHANGELOG.md, AI_HANDOFF.md/);
+  for (const f of ['Game', 'Department', 'Task completed', 'Branch and commit: agent/row-49-1', 'Pull request', 'Tests actually performed',
+    'Test results: passed', 'Known bugs or limitations', 'Financial or usage impact', 'Questions for the other AI', 'Recommended next task'])
+    assert.ok(r.handoff.includes('\n- ' + f), f);
   assert.match(r.handoff, /\n\n## old entry\n$/);
   r = L.logEntries({ ...base, job: L.parseIssue('File: game/map/festivals.gd\nDo it.') });
   assert.match(r.changelog, /## Unreleased\n- Original festival names\. \(agent job #49\)\n/);
