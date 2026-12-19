@@ -11,6 +11,7 @@ Env: LLM_API_KEY, LLM_MODEL (e.g. gemini/gemini-3.8-flash), ISSUE_JSON, OUT_DIR,
 import json
 import os
 import sys
+import threading
 import time
 
 RULES = """You are working in a checkout of the Right of Way repository (Godot 4.7.2 game).
@@ -40,21 +41,47 @@ def main() -> int:
     key = os.environ.pop("LLM_API_KEY")
     llm = LLM(model=model, api_key=key, usage_id="trial", drop_params=True)
     agent = get_default_agent(llm=llm, cli_mode=True)
-    conv = Conversation(agent=agent, workspace=os.getcwd(), visualizer=None,
-                        max_iteration_per_run=int(os.environ.get("MAX_STEPS", "40")))
+    trace = []  # event kind + tool name + seconds only; no model text
     t0 = time.time()
-    try:
-        conv.send_message(prompt)
-        conv.run()
-        receipt["status"] = "finished"
-    except Exception as e:  # noqa: BLE001 - recorded, not re-raised
-        receipt["error"] = type(e).__name__ + ": " + str(e).replace(key, "***").replace("\n", " ")[:300]
-    receipt["seconds"] = round(time.time() - t0, 1)
-    m = llm.metrics
-    u = m.accumulated_token_usage
-    receipt.update(requests=len(m.token_usages), prompt_tokens=u.prompt_tokens,
-                   completion_tokens=u.completion_tokens, cost_usd_reported=m.accumulated_cost)
-    json.dump(receipt, open(os.path.join(out, "receipt.json"), "w"), indent=1)
+    path = os.path.join(out, "receipt.json")
+
+    def save():
+        m = llm.metrics
+        u = m.accumulated_token_usage
+        lat = [round(getattr(x, "latency", 0), 1) for x in m.response_latencies]
+        receipt.update(seconds=round(time.time() - t0, 1), requests=len(m.token_usages),
+                       prompt_tokens=u.prompt_tokens, completion_tokens=u.completion_tokens,
+                       cost_usd_reported=m.accumulated_cost, llm_latencies_s=lat[-60:], trace=trace[-80:])
+        json.dump(receipt, open(path, "w"), indent=1)
+
+    def on_event(ev):
+        trace.append([round(time.time() - t0, 1), type(ev).__name__, getattr(ev, "tool_name", None) or ""])
+        save()
+
+    conv = Conversation(agent=agent, workspace=os.getcwd(), visualizer=None, callbacks=[on_event],
+                        max_iteration_per_run=int(os.environ.get("MAX_STEPS", "40")))
+    deadline = float(os.environ.get("DEADLINE_S", "720"))
+
+    def work():
+        try:
+            conv.send_message(prompt)
+            conv.run()
+            receipt["status"] = "finished"
+        except Exception as e:  # noqa: BLE001 - recorded, not re-raised
+            receipt["error"] = type(e).__name__ + ": " + str(e).replace(key, "***").replace("\n", " ")[:300]
+
+    th = threading.Thread(target=work, daemon=True)
+    th.start()
+    th.join(deadline)
+    if th.is_alive():
+        receipt["status"] = "deadline"
+        try:
+            conv.pause()
+        except Exception:  # noqa: BLE001
+            pass
+        th.join(30)
+    save()
+    os._exit(0)  # do not wait for a stuck tool thread
     return 0
 
 

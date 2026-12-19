@@ -80,7 +80,7 @@ jobs:
           MAX_STEPS: '40'
         run: |
           set +e
-          timeout 900 python "$GITHUB_WORKSPACE/tools-src/tools/agent/openhands_trial.py" > "$RUNNER_TEMP/agent.log" 2>&1
+          timeout 840 python "$GITHUB_WORKSPACE/tools-src/tools/agent/openhands_trial.py" > "$RUNNER_TEMP/agent.log" 2>&1
           echo "agent exit $?"
           mv "$RUNNER_TEMP/agent.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
       - name: Turn the diff into a patch
@@ -96,7 +96,7 @@ jobs:
           if [ -n "$KEY" ] && grep -qF "$KEY" "$RUNNER_TEMP/out/change.patch"; then : > "$RUNNER_TEMP/out/change.patch"; echo "key found in patch, dropped"; fi
           if [ -s "$RUNNER_TEMP/out/change.patch" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
           { echo "### OpenHands trial: issue #$TRIAL_ISSUE from ${TRIAL_BASE:0:7}"; echo '```'; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || echo "no receipt"; echo; git diff --cached --name-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null; cat "$RUNNER_TEMP/out/stat.txt"; echo "::$t::"
+          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || true; cat "$RUNNER_TEMP/out/stat.txt"; tail -c 6000 "$RUNNER_TEMP/out/agent.log" 2>/dev/null || true; echo "::$t::"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
