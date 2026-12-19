@@ -178,7 +178,17 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.9, 0.55, snow), 0.16, wet);
 	SPECULAR = mix(0.3, 0.85, wet);
 	METALLIC = wet * 0.08;
-	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * 0.55;
+	// street lamps every ~35 m on both kerbs (UV.x = distance along, UV.y = -1..1 across;
+	// surfaces without UVs, like markings and sidewalks, keep the plain glow)
+	float lit = 0.55;
+	if (UV != vec2(0.0)) {
+		float sp = 0.25;
+		float a = fract(UV.x / sp + step(0.0, UV.y) * 0.5) - 0.5;   // lamps staggered side to side
+		float pool = exp(-a * a * 28.0) * smoothstep(-0.2, 1.0, abs(UV.y));
+		float head = (1.0 - smoothstep(0.015, 0.03, abs(a) * sp)) * smoothstep(0.82, 0.95, abs(UV.y));
+		lit = 0.12 + 0.9 * pool + 6.0 * head;
+	}
+	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * lit;
 }
 """
 

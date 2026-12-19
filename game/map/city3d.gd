@@ -498,7 +498,8 @@ func in_water(p: Vector2) -> bool:
 
 
 ## A flat strip along a polyline (mitred joins), for roads and lines.
-static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float, col: Color) -> void:
+## uvs: UV.x = distance along the line (map units), UV.y = -1 on one edge to 1 on the other (for street lamps).
+static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float, col: Color, uvs := false) -> void:
 	var n = pts.size()
 	if n < 2:
 		return
@@ -516,13 +517,21 @@ static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float,
 		off[i] = nm * (w / 2.0) / maxf(cosa, .35)
 	st.set_color(col)
 	st.set_normal(Vector3.UP)
+	var run = 0.0
 	for i in range(1, n):
 		var a0 = V(pts[i - 1] + off[i - 1], y)
 		var a1 = V(pts[i - 1] - off[i - 1], y)
 		var b0 = V(pts[i] + off[i], y)
 		var b1 = V(pts[i] - off[i], y)
+		var run2 = run + pts[i].distance_to(pts[i - 1])
+		var uv = [Vector2(run, 1), Vector2(run2, 1), Vector2(run2, -1), Vector2(run, 1), Vector2(run2, -1), Vector2(run, -1)]
+		var k = 0
 		for p in [a0, b0, b1, a0, b1, a1]:
+			if uvs:
+				st.set_uv(uv[k])
 			st.add_vertex(p)
+			k += 1
+		run = run2
 
 
 ## A raised box-section beam along a polyline (for elevated lines).
@@ -550,7 +559,7 @@ func _roads() -> void:
 	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.55, 0.53, 0.50, 0.8), .044], [.06, Color(0.70, 0.68, 0.64, 0.25), .04]]
 	for c in roads.size():
 		for a in roads[c]:
-			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1])
+			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1], true)
 	_mesh(st, road_mat)
 	# sidewalks along city streets, and a yellow centre line on main streets
 	var sw = SurfaceTool.new()
