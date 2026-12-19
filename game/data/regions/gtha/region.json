@@ -12,24 +12,24 @@
   "nation": "Ottawa",
   "nation_long": "Canada",
   "nation_gov": "Government of Canada",
-  "agency": "Metrolinx",
+  "agency": "Horseshoe Transit",
   "sub_adj": "Provincial",
   "sub_adj_lc": "provincial",
   "sub_noun": "province",
   "leader_title": "Premier",
   "fed_title": "Prime Minister",
-  "commuter": "GO",
-  "commuter_trains": "GO train",
-  "fare_systems": "TTC, GO and 905 systems",
+  "commuter": "Horseshoe Rail",
+  "commuter_trains": "Horseshoe Rail train",
+  "fare_systems": "City Transit, Horseshoe Rail and 905 systems",
   "hsr": "Alto high-speed rail",
   "hsr_desc": "Federal project, $60–90B in total. Toronto–Peterborough–Ottawa–Montréal.",
   "airport": "Pearson"
  },
  "start": {
   "prov_party": "PC",
-  "prov_leader": "Premier Doug Ford",
+  "prov_leader": "PC Premier",
   "fed_party": "LIB",
-  "fed_leader": "Prime Minister Mark Carney"
+  "fed_leader": "Liberal Prime Minister"
  },
  "paper": {
   "masthead": "The Horseshoe Herald",
@@ -37,7 +37,7 @@
   "reader_town": "Toronto",
   "classifieds": [
    "FOR RENT: parking spot near Union. $450/month. Serious inquiries only.",
-   "LOST: one Presto card, sentimental value.",
+   "LOST: one fare card, sentimental value.",
    "WANTED: roommate who does not mind the streetcar bell at 5 AM.",
    "FOR SALE: winter tires, used once (the city plowed that year).",
    "FREE: couch on the curb. You will need a truck. Good luck.",
@@ -97,19 +97,19 @@
    "The share of all trips taken by bus, streetcar or train."
   ],
   [
-   "GO",
-   "GO",
-   "GO Transit: the regional trains and buses run by Metrolinx, linking the GTA's cities and towns."
+   "Horseshoe Rail",
+   "Horseshoe Rail",
+   "Horseshoe Rail: the regional trains and buses run by Horseshoe Transit, linking the GTA's cities and towns."
   ],
   [
-   "UP Express",
-   "UP Express",
+   "Airport Express",
+   "Airport Express",
    "The airport train between Union Station and Pearson Airport."
   ],
   [
-   "Metrolinx",
-   "Metrolinx",
-   "The Ontario government agency that plans and runs regional transit, including GO and the new LRT and subway projects."
+   "Horseshoe Transit",
+   "Horseshoe Transit",
+   "The Ontario government agency that plans and runs regional transit, including Horseshoe Rail and the new LRT and subway projects."
   ],
   [
    "Queen's Park",
@@ -174,7 +174,7 @@
   [
    "fare integration",
    "fare integration",
-   "One fare across the region: no paying twice when you switch from a local bus to GO or the subway."
+   "One fare across the region: no paying twice when you switch from a local bus to Horseshoe Rail or the subway."
   ],
   [
    "induced demand",

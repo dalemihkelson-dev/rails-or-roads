@@ -379,7 +379,7 @@ func evText(id: String, c: Dictionary) -> String:
 		"heat": return "Day after day over 35°C. Rails are kinking, and trains are crawling through slow orders."
 		"olympics": return "City council wants to bid for the Summer Olympics. Supporters say it would fast-track transit. Critics point to Montreal's 30-year stadium debt."
 		"robotaxi": return "A robotaxi company wants permission to run driverless cars across the region. It offers cheap rides at first."
-		"cyber": return "Fare gates and Presto readers are down across the region. The hackers want payment in crypto."
+		"cyber": return "Fare gates and fare card readers are down across the region. The hackers want payment in crypto."
 		"widen": return "%s council says gridlock is strangling local business and wants the highway widened." % zn(c.i)
 		"storm": return "Three big storms in a row. The winter maintenance budget is gone before February."
 		"shelter": return "With shelters full, more people are sleeping in stations. Riders are uneasy and outreach groups say they need help."

@@ -426,7 +426,7 @@ func v3Year(m: Dictionary) -> void:
 			V.outTot += V.outages
 			st.shareShock -= .08 * mini(5, V.outages)
 			st.buzz -= mini(6, V.outages)
-			news("Rolling blackouts on %d hot day%s: subways and electric GO trains stall, factories lose shifts." % [V.outages, "s" if V.outages > 1 else ""])
+			news("Rolling blackouts on %d hot day%s: subways and electric Horseshoe Rail trains stall, factories lose shifts." % [V.outages, "s" if V.outages > 1 else ""])
 	# ---- water and sewer ----
 	for i in N:
 		var z: Dictionary = st.z[i]

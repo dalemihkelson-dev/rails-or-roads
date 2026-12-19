@@ -204,7 +204,7 @@ func _street_news(a: Dictionary, b: Dictionary) -> void:
 	elif absf(b.cordon - a.cordon) >= 1:
 		lines.append("🚦 Downtown charge now $%d a day: %s cars in the core." % [roundi(b.cordon), "fewer" if b.cordon > a.cordon else "more"])
 	if b.toll > 0 and a.toll <= 0:
-		lines.append("🛣 Highway tolls start: blue gantries over the 400-series highways. Long trips shift to GO trains.")
+		lines.append("🛣 Highway tolls start: blue gantries over the 400-series highways. Long trips shift to Horseshoe Rail trains.")
 	elif b.toll <= 0 and a.toll > 0:
 		lines.append("🛣 Highway tolls are gone: the gantries came down and the highways fill up again.")
 	if b.lanes > a.lanes:
@@ -221,7 +221,7 @@ func _street_news(a: Dictionary, b: Dictionary) -> void:
 
 const CHATTER := {
 	"car": ["Stuck on the 401 again. Forty minutes to go six kilometres.", "Gas went up again. Thinking about the train.", "Found parking downtown! Only $28.", "Highway's moving today, for once."],
-	"transit": ["The new line saves me 15 minutes each way!", "Packed train again this morning.", "Reading a whole book a week on the GO.", "Bus came on time. Small miracles."],
+	"transit": ["The new line saves me 15 minutes each way!", "Packed train again this morning.", "Reading a whole book a week on the Horseshoe Rail.", "Bus came on time. Small miracles."],
 	"walk": ["Walked to the bakery and the library this morning.", "The new sidewalks are great.", "Love being able to walk to school."],
 	"bike": ["Protected bike lanes all the way to work now!", "Biked past a two-kilometre traffic jam.", "Need more bike parking at the station."],
 	"wfh": ["Working from home, the café downstairs knows my order.", "Three days at home, two downtown."],

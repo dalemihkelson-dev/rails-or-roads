@@ -220,8 +220,8 @@ func newGame(seed: int, horizon: int, opt: Dictionary = {}) -> void:
 		"fx": {"rec": 0, "oil": 0, "imm": 0, "immSign": 0, "grantT": 0.0, "grantR": 0.0, "storm": 0.0},
 		"farmland": 0.0, "unmet": 0.0, "lastDP": .13, "buzz": 0.0, "reform": 0.0, "flags": {"goex": [], "sc": 1.0, "u407": .55, "hsr": []},
 		"city": city,
-		"prov": {"party": Region.start("prov_party", "PC"), "leader": Region.start("prov_leader", "Premier Doug Ford"), "split": .45, "cap": 1.1, "bans": PROV_PARTIES[Region.start("prov_party", "PC")].bans.duplicate(), "statement": "", "src": "personality", "next": 2029 + (0 if r.n() < .4 else 1), "due": false},
-		"fed": {"party": Region.start("fed_party", "LIB"), "leader": Region.start("fed_leader", "Prime Minister Mark Carney"), "transit": 1.0, "road": .35, "alto": 1, "statement": "", "src": "personality", "next": 2029, "due": false},
+		"prov": {"party": Region.start("prov_party", "PC"), "leader": Region.start("prov_leader", "PC Premier"), "split": .45, "cap": 1.1, "bans": PROV_PARTIES[Region.start("prov_party", "PC")].bans.duplicate(), "statement": "", "src": "personality", "next": 2029 + (0 if r.n() < .4 else 1), "due": false},
+		"fed": {"party": Region.start("fed_party", "LIB"), "leader": Region.start("fed_leader", "Liberal Prime Minister"), "transit": 1.0, "road": .35, "alto": 1, "statement": "", "src": "personality", "next": 2029, "due": false},
 		"mx": {"priorities": PROV_PARTIES[Region.start("prov_party", "PC")].mx.duplicate(), "reformInvest": 1, "statement": "", "src": "personality", "due": false},
 		"pots": {}, "life": null, "events": [], "aust": 0.0, "alert": null, "justOpened": [], "toasts": []}
 	for p in PJ:
@@ -854,7 +854,7 @@ func elections(y: int) -> void:
 				if x <= 0:
 					party = p
 					break
-		var leader: String = Region.start("prov_leader", "Premier Doug Ford") if party == Region.start("prov_party", "PC") and inc == party and y < 2031 else ("%s " % PROV_PARTIES[party].name) + Region.n("leader_title")
+		var leader: String = Region.start("prov_leader", "PC Premier") if party == Region.start("prov_party", "PC") and inc == party and y < 2031 else ("%s " % PROV_PARTIES[party].name) + Region.n("leader_title")
 		if party != inc:
 			provApply(party, leader)
 			news(Region.f("{province} election: a %s government takes power. %s") % [PROV_PARTIES[party].name, PROV_PARTIES[party].blurb])
@@ -889,7 +889,7 @@ func elections(y: int) -> void:
 		fedApply(party)
 		if debate:
 			st.fed.imm *= .9
-		st.fed.leader = Region.start("fed_leader", "Prime Minister Mark Carney") if party == Region.start("fed_party", "LIB") and inc == party and y < 2031 else ("%s " % F.name) + Region.n("fed_title")
+		st.fed.leader = Region.start("fed_leader", "Liberal Prime Minister") if party == Region.start("fed_party", "LIB") and inc == party and y < 2031 else ("%s " % F.name) + Region.n("fed_title")
 		news(("Federal election: a %s government wins. %s" % [F.name, F.blurb]) if party != inc else ("Federal election: the %s government is re-elected." % F.name))
 		if not F.alto:
 			for id in ["f_alto1", "f_alto2", "f_altow"]:
@@ -1075,7 +1075,7 @@ func macro(y: int) -> void:
 				st.remote = clamp_(st.remote + .05, .8, 1.05)
 				news("Return-to-office mandates spread: more daily commuters.")
 			"strike":
-				var who: String = "TTC" if e.r < .5 else ("GO Transit" if e.r < .8 else "905 transit")
+				var who: String = "City Transit" if e.r < .5 else ("Horseshoe Rail" if e.r < .8 else "905 transit")
 				st.shareShock -= .5
 				st.strikes = st.get("strikes", 0) + 1
 				st.buzz -= 4
@@ -1283,7 +1283,7 @@ func genProject(by: String, side: String) -> String:
 				kind = "brt" if r.n() < .6 else "lrt"
 			var rate: float = {"subway": 1.0, "lrt": .28, "brt": .045, "go": .06}[kind]
 			var yrs: int = {"subway": 11, "lrt": 8, "brt": 4, "go": 6}[kind]
-			var suffix: String = {"subway": "subway", "lrt": "LRT", "brt": "BRT", "go": "GO rail line"}[kind]
+			var suffix: String = {"subway": "subway", "lrt": "LRT", "brt": "BRT", "go": "Horseshoe Rail line"}[kind]
 			var col: String = {"subway": "#00838f", "lrt": "#2b8a86", "brt": "#7a4b2a", "go": "#5b6e7a"}[kind]
 			var nmx = "%s–%s %s" % [nm.call(i), nm.call(j), suffix]
 			g = {"p": {"id": id, "name": nmx, "side": "t", "by": by, "cost": R.fixed(L * rate, 2), "yrs": yrs, "opex": R.fixed(L * rate * .012, 3), "risk": 1.1 if kind == "subway" else .8, "line": id, "desc": "A new %s idea from %s, about %d km." % [suffix, byName(by), R.jround(L)], "gen": 1},
@@ -2073,7 +2073,7 @@ func agentsYear() -> void:
 			a.mode = "none"
 			if a.cars > 1:
 				a.cars = 1
-			say(a, "Retired! Sold the second car and got a seniors' Presto card.")
+			say(a, "Retired! Sold the second car and got a seniors' fare card.")
 			continue
 		if a.mode == "transit" and (st.crowd > 1.05 or strike) and x < .07:
 			a.bad.transit = 3
@@ -2159,7 +2159,7 @@ func agentsYear() -> void:
 			say(a, "Bought an EV. Charging for $8 a week feels illegal.")
 			ev = true
 		if not ev and a.t.odd > .9 and r.n() < .05:
-			var q = ["commute by canoe on the Humber every summer", "rollerblade the Martin Goodman Trail to work, even in October", "drive to the subway, then ride it exactly one stop", "ride the 501 Queen end to end on Sundays, just for fun", "walk 12 km to work to train for the Toronto Marathon", "take the UP Express \"for the Wi-Fi\" though they live nowhere near it", "still drive even with a station next door: \"it's my thinking time\""]
+			var q = ["commute by canoe on the Humber every summer", "rollerblade the Martin Goodman Trail to work, even in October", "drive to the subway, then ride it exactly one stop", "ride the 501 Queen end to end on Sundays, just for fun", "walk 12 km to work to train for the Toronto Marathon", "take the Airport Express \"for the Wi-Fi\" though they live nowhere near it", "still drive even with a station next door: \"it's my thinking time\""]
 			say(a, "Neighbours say they " + q[int(floor(r.n() * q.size()))] + ".")
 			ev = true
 		if not ev and a.t.car > .85 and st.z[a.h].bike > a.bk0 + 250 and r.n() < .08:
@@ -2195,7 +2195,7 @@ func agentsYear() -> void:
 		st.agents.append(a)
 		if a.newc and k < 2:
 			var trm: bool = a.mode == "transit" or a.mode == "walk"
-			say(a, "Landed at Pearson in March. %s in %s. %s" % ["Took the UP Express and two buses to my cousin's place" if trm else "Moved in with family", zname(a.h), "I know the bus map by heart now." if trm else "Already looking for my own place."], true)
+			say(a, "Landed at Pearson in March. %s in %s. %s" % ["Took the Airport Express and two buses to my cousin's place" if trm else "Moved in with family", zname(a.h), "I know the bus map by heart now." if trm else "Already looking for my own place."], true)
 	while st.agents.size() > 300:
 		st.agents.pop_front()
 	# citizen voices
