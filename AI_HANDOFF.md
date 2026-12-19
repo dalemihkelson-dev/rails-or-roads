@@ -23,6 +23,15 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - Agent job #49: original festival names
+- AI: Gemini (gemini-3.8-flash, agent worker) wrote the edit; Claude (CTO) added this entry and the changelog line after Codex asked for them.
+- Game: Right of Way. Branch: agent/row-49-50445429029 (PR 59).
+- Files: game/map/festivals.gd, CHANGELOG.md, AI_HANDOFF.md.
+- What: display name "The Ex (CNE)" -> "The Lakeside Exhibition" and one ION mention -> "the light rail". Festival ids ("cne", "oktober") and all numbers unchanged, so saves and sim keys are untouched.
+- Tests (simulated, agent test job): Godot check.gd 0 failures, smoke.gd OK.
+- Review: agent panel missing (Go allowance used up); Codex reviewed (asked for these log entries).
+- Next: remaining brand names (Caribana and others) in a later job.
+
 ## 2026-12-19 - Agent job queue (PR 48) and its fallbacks (PR 58)
 - Date: 2026-12-19
 - AI responsible: Claude (Opus)
