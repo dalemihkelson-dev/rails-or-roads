@@ -509,8 +509,10 @@ func _ground() -> void:
 			ic.append(Color("#7d9163"))
 	_flat_polys(lakes, wp, wc, 0.015, wt)
 	_mesh(lakes, water_mat)
+	marina_rng.seed = 11
 	_shores(wp, false)
 	_shores(ip, true)   # islands get beaches all round
+	_marinas()
 	_flat_polys(land, ip, ic, 0.02, it)
 	# islands and parks: the ground shader in park mode (mown lawn, groves of tree canopy)
 	park_mat = gm.duplicate()
@@ -576,6 +578,85 @@ func _shores(polys: Array, beach_only: bool) -> void:
 
 var surf_mat: ShaderMaterial
 var surf_runs := 0
+
+# ---------------------------------------------------------------- marinas
+## Town waterfronts get small marinas: a pontoon reaching out from the seawall with
+## sailing and motor boats moored along both sides (Kenney's CC0 watercraft kit).
+const MARINA_MAX := 16
+const MARINA_EVERY := 1.8      # map units of seawall between chances of a marina
+var marina_sites: Array = []   # [shore point, direction out over the water]
+var marina_run := 0.0
+var marina_rng := RandomNumberGenerator.new()
+
+
+func _marina_spot(a: Vector2, b: Vector2, out: Vector2) -> void:
+	marina_run += a.distance_to(b)
+	if marina_run < MARINA_EVERY or out == Vector2.ZERO:
+		return
+	marina_run = 0.0
+	if marina_rng.randf() > .55:
+		return
+	var p = (a + b) * .5
+	# the whole pontoon must be over open water, clear of other marinas
+	for k in [.05, .18, .36]:
+		if not in_water(p + out * k):
+			return
+	for ms in marina_sites:
+		if ms[0].distance_to(p) < 1.0:
+			return
+	marina_sites.append([p, out])
+
+
+func _marinas() -> void:
+	if marina_sites.is_empty():
+		return
+	var kinds = []
+	for spec in [["boat-sail-a", .12], ["boat-sail-b", .11], ["boat-speed-a", .085], ["boat-speed-b", .08], ["boat-fishing-small", .075]]:
+		var mesh = KitMesh.bake("res://assets/ext/boats/%s.glb" % spec[0], {"length": spec[1], "tris": 70})
+		if mesh:
+			kinds.append(mesh)
+	var deck = SurfaceTool.new()
+	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var per: Array = []
+	for k in kinds:
+		per.append([])
+	for ms in marina_sites:
+		var p: Vector2 = ms[0]
+		var out: Vector2 = ms[1]
+		var side = Vector2(-out.y, out.x)
+		var L = .34
+		# a timber pontoon on short piles, with a walkway back to the seawall
+		_box(deck, p + out * (L * .5 + .02), side, .016, L, .006, .016, Color(0.52, 0.42, 0.32))
+		if kinds.is_empty():
+			continue
+		var t = .06
+		while t < L:
+			for sg in [1.0, -1.0]:
+				if marina_rng.randf() < .2:
+					continue   # an empty berth now and then
+				var q = p + out * (t + .02) + side * sg * .04
+				var yaw = atan2(out.x, out.y) + (PI if marina_rng.randf() < .5 else 0.0)
+				per[marina_rng.randi() % kinds.size()].append(Transform3D(Basis(Vector3.UP, yaw), V(q, .016)))
+			t += .05
+	deck.generate_normals()
+	_mesh(deck, _mat())
+	for ki in kinds.size():
+		var xs: Array = per[ki]
+		if xs.is_empty():
+			continue
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = kinds[ki]
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+			mm.set_instance_color(i, Color(1, 1, 1))
+		var mmi = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = veh_mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # small at any zoom; saves the shadow passes
+		root.add_child(mmi)
 const SURF_W := .25   # 25 m of shallows and breaking surf off each shore
 
 
@@ -601,6 +682,8 @@ func _surf_run(st: SurfaceTool, ring: PackedVector2Array, left: bool, beach_only
 	var urban = not beach_only and _urban_at(ring[0]) > .45
 	for i in n:
 		var u = not beach_only and _urban_at(ring[i]) > .45
+		if u and i > 0 and marina_sites.size() < MARINA_MAX:
+			_marina_spot(ring[i - 1], ring[i], (sh[i] - ring[i]).normalized())
 		if u != urban and run.size() > 1:
 			ribbon(st, run, SURF_W, .0162, Color(1.0 if urban else 0.0, 1.0 if left else 0.0, 0.0), true)
 			surf_runs += 1
@@ -2507,7 +2590,7 @@ func _harbour() -> void:
 	var m = _mat()
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh(bx, m, true, hb)
-	for lb in [["✈ Billy Bishop Toronto City Airport", term + Vector2(0, -.4), .5], ["🚶 Airport tunnel", _hp(Harbour.TUNNEL[0]) + Vector2(0, -.2), .35], ["⛴ Jack Layton Ferry Terminal", fterm + Vector2(0, -.3), .35], ["🏖 Toronto Island Park", _hp(Harbour.ISLAND_LABEL), .6]]:
+	for lb in [["✈ Island Airport", term + Vector2(0, -.4), .5], ["🚶 Airport tunnel", _hp(Harbour.TUNNEL[0]) + Vector2(0, -.2), .35], ["⛴ Harbour Ferry Terminal", fterm + Vector2(0, -.3), .35], ["🏖 Island Park", _hp(Harbour.ISLAND_LABEL), .6]]:
 		var l3 = Label3D.new()
 		l3.text = lb[0]
 		l3.billboard = BaseMaterial3D.BILLBOARD_ENABLED
