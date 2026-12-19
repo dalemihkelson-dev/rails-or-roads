@@ -30,7 +30,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Department: engineering (graphics)
 - Task completed: GROUND shader `canopy()` paints tree crowns seen from above (~7 m Voronoi domes lit from the south-west, leaf clumps, fade to the average colour far away) where `leafy` (town fringe, not the urban core, fbm patches) or `wood` (countryside woodlots) cover the ground; new uniforms `autumn`/`bare` are set from `season()` with the 3D trees. New SURF shader + `_surf_run()` in `_shores()`: a 25 m strip on the water side of every shore (lakes: inside the ring, islands: outside, picked by ring orientation) with turquoise shallows and animated breaking foam off beaches, a thin foam line along town seawalls. WATER `deep` colour darker.
 - Branch and commit: claude/project-thread-233vlu (see the PR head)
-- Pull request: see the PR for this branch
+- Pull request: 65
 - Files modified: game/map/shaders.gd, game/map/city3d.gd, CHANGELOG.md, AI_HANDOFF.md
 - Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, region_smoke.gd kestrel 30, perf.gd; look.gd views f_suburb, h_countryside, g_waterfront and b_downtown inspected by eye.
 - Test results: check.gd 0 failures; SMOKE OK 2026; REGION SMOKE kestrel OK; perf prims 4,381,528 locally (+23k for the surf strips) and 378 draw calls, inside the ~4.54M budget.
