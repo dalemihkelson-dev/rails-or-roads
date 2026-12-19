@@ -94,3 +94,35 @@ test('queue skips files open PRs touch, blocked jobs and strangers', () => {
 test('redact', () => {
   assert.equal(L.redact('key sk-abcdefghij here', ['sk-abcdefghij']), 'key [redacted] here');
 });
+
+test('writer fallback order and transient errors', () => {
+  const env = { GEMINI_API_KEY: 'x'.repeat(20), GEMINI_FREE_TIER_CONFIRMED: 'yes', GROQ_API_KEY: 'g'.repeat(20), GROQ_FREE_PLAN_CONFIRMED: 'yes' };
+  assert.deepEqual(L.writerChoices({}, env).list.map(w => w.provider), ['gemini', 'groq']);
+  assert.deepEqual(L.writerChoices({ provider: 'groq' }, env).list.map(w => w.provider), ['groq']);
+  assert.equal(L.writerChoices({ model: 'gemini-x' }, env).list[1].model, 'openai/gpt-oss-120b');
+  assert.ok(L.transient('generativelanguage.googleapis.com answered 503: busy'));
+  assert.ok(L.transient('api.groq.com answered 429: slow down'));
+  assert.ok(!L.transient('api.groq.com answered 401: bad key'));
+  assert.ok(!L.transient('no edit blocks in the answer'));
+});
+
+test('OpenRouter: free models only, preferred makers, writer order keeps Groq free to review', () => {
+  const free = (id, extra = {}) => ({ id, pricing: { prompt: '0', completion: '0' }, context_length: 131072, created: 2, ...extra });
+  const models = [
+    free('openai/gpt-oss-120b:free'),
+    free('z-ai/glm-5.3:free'),
+    free('deepseek/deepseek-v4:free', { created: 1 }),
+    free('deepseek/deepseek-v5:free', { created: 3 }),
+    { id: 'deepseek/deepseek-v6', pricing: { prompt: '0.1', completion: '0.2' }, context_length: 131072 },
+    free('deepseek/deepseek-tiny:free', { context_length: 4096, created: 9 }),
+    free('qwen/qwen4-max:free', { pricing: { prompt: '0', completion: '0.01' } }),
+  ];
+  assert.equal(L.pickFreeModel(models), 'deepseek/deepseek-v5:free');
+  assert.equal(L.pickFreeModel(models, ['deepseek']), 'z-ai/glm-5.3:free');
+  assert.equal(L.pickFreeModel(models, ['deepseek', 'zhipu']), null);
+  const env = { GEMINI_API_KEY: 'x'.repeat(20), GEMINI_FREE_TIER_CONFIRMED: 'yes', OPENROUTER_API_KEY: 'o'.repeat(20), GROQ_API_KEY: 'g'.repeat(20), GROQ_FREE_PLAN_CONFIRMED: 'yes' };
+  const list = L.writerChoices({}, env).list;
+  assert.deepEqual(list.map(w => w.provider), ['gemini', 'openrouter', 'groq']);
+  assert.equal(list[1].model, null);
+  assert.ok(L.writerChoices({ provider: 'openrouter', model: 'x/y' }, env).problem);
+});
