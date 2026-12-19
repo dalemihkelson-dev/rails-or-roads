@@ -13,6 +13,11 @@ uniform float snow = 0.0;
 uniform float late = 0.0;
 uniform float bay_w = 0.028;
 uniform vec3 sky_tint = vec3(0.55, 0.68, 0.82);
+// CC0 surface photos (Poly Haven, fetched by the build); has_tex = 0 keeps the plain look
+uniform sampler2D brick_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stain_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tile_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float has_tex = 0.0;
 // UV.x: a random number per building; UV.y: 0 house or low-rise, 0.5 mid-rise, 1 tower, -1 rooftop plant.
 // UV2.x: height of the building's roof (map units).
 varying vec3 wpos;
@@ -22,6 +27,12 @@ varying float roof_y;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n21(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+// a photo's colour relative to its own average: multiplies a building's colour without changing its hue
+vec3 detail(sampler2D t, vec2 uv) {
+	vec3 avg = textureLod(t, vec2(0.5), 12.0).rgb;
+	return clamp(texture(t, uv).rgb / max(avg, vec3(0.02)), vec3(0.0), vec3(2.2));
+}
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -68,6 +79,16 @@ void fragment() {
 		float streak = n21(vec2(along * 40.0, wpos.y * 3.0 + seed * 9.0));
 		float ao = mix(0.5, 1.0, smoothstep(0.0, 0.045, wpos.y));
 		vec3 wall = base * (0.9 + 0.12 * streak);
+		if (has_tex > 0.5) {
+			// 1 map unit = 100 m: brick photo tiles every 1.2 m, weather stains every ~20 m
+			vec2 wuv = vec2(along, wpos.y);
+			bool brick = cls < 0.75 && base.r > base.g * 1.12 && base.r > base.b * 1.2;
+			if (brick) {
+				wall *= mix(vec3(1.0), detail(brick_tex, wuv / 0.012 + seed * 7.0), 0.8);
+			}
+			float st = lum(detail(stain_tex, wuv / vec2(0.2, 0.14) + seed * 3.0));
+			wall *= mix(1.0, st, brick ? 0.25 : 0.4);
+		}
 		float win;
 		if (curtain) {
 			// glass curtain wall: thin mullions, a spandrel band at each floor
@@ -139,6 +160,14 @@ void fragment() {
 		float seam = 1.0 - 0.12 * smoothstep(0.92, 1.0, fract(dot(wpos.xz, vec2(0.7, 0.7)) * 70.0 + seed));
 		float g = n21(wpos.xz * 600.0) * 0.4 + n21(wpos.xz * 90.0) * 0.6;
 		rc *= (0.82 + 0.3 * g) * seam;
+		if (has_tex > 0.5) {
+			if (cls < 0.2 && k >= 0.3) {
+				// houses: clay or slate tiles (4 m tile photo), hue kept from the house's palette
+				rc *= mix(vec3(1.0), detail(tile_tex, wpos.xz / 0.04 + seed * 5.0), 0.8);
+			}
+			// flat roofs and all roofs from afar: weathering
+			rc *= mix(1.0, lum(detail(stain_tex, wpos.xz / 0.15 + seed * 2.0)), 0.45);
+		}
 		ALBEDO = mix(rc, vec3(0.9, 0.92, 0.95), snow * 0.92);
 		ROUGHNESS = 0.95;
 		// a few small rooftop lights (points, not whole patches of roof)

@@ -121,9 +121,18 @@ def main() -> int:
                 if e.code not in (429, 503) or attempt == 3:
                     raise
                 time.sleep(30 * 2 ** attempt)
-    except urllib.error.HTTPError as e:
-        # quota or model errors: report, don't fail the build (the review is advisory)
-        msg = f"Gemini review failed: HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
+            except (TimeoutError, urllib.error.URLError) as e:
+                # a slow or dropped connection: same back-off
+                if attempt == 3:
+                    raise
+                print(f"Gemini request attempt {attempt + 1} failed ({e}); retrying")
+                time.sleep(30 * 2 ** attempt)
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+        # quota, model or network errors: report, don't fail the build (the review is advisory)
+        if isinstance(e, urllib.error.HTTPError):
+            msg = f"Gemini review failed: HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
+        else:
+            msg = f"Gemini review failed: {e}"
         print(msg)
         if out:
             open(out, "w").write(msg + "\n")

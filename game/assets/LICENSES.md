@@ -7,6 +7,9 @@ The game runs without them and falls back to its own simple shapes and the built
 |---|---|---|
 | Grass ground texture (`aerial_grass_rock`) | Poly Haven, https://polyhaven.com/a/aerial_grass_rock | CC0 1.0 (public domain) |
 | Asphalt road texture (`asphalt_02`) | Poly Haven, https://polyhaven.com/a/asphalt_02 | CC0 1.0 (public domain) |
+| Brick wall texture (`brick_wall_001`) | Poly Haven, https://polyhaven.com/a/brick_wall_001 | CC0 1.0 (public domain) |
+| Stained concrete texture (`concrete_wall_003`), used as wall and roof weathering | Poly Haven, https://polyhaven.com/a/concrete_wall_003 | CC0 1.0 (public domain) |
+| Roof tile texture (`roof_09`) | Poly Haven, https://polyhaven.com/a/roof_09 | CC0 1.0 (public domain) |
 | Delivery truck and city models | Kenney, Starter Kit Racing and Starter Kit City Builder, https://github.com/KenneyNL | Models CC0 1.0 (public domain); kit code MIT |
 | Trains (subway, double-deck, tram, high-speed) | Kenney, Train Kit, https://kenney.nl/assets/train-kit | CC0 1.0 (public domain) |
 | Cars and delivery vans | Kenney, Car Kit, https://kenney.nl/assets/car-kit | CC0 1.0 (public domain) |
