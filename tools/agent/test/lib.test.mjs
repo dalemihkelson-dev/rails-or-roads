@@ -94,3 +94,14 @@ test('queue skips files open PRs touch, blocked jobs and strangers', () => {
 test('redact', () => {
   assert.equal(L.redact('key sk-abcdefghij here', ['sk-abcdefghij']), 'key [redacted] here');
 });
+
+test('writer fallback order and transient errors', () => {
+  const env = { GEMINI_API_KEY: 'x'.repeat(20), GEMINI_FREE_TIER_CONFIRMED: 'yes', GROQ_API_KEY: 'g'.repeat(20), GROQ_FREE_PLAN_CONFIRMED: 'yes' };
+  assert.deepEqual(L.writerChoices({}, env).list.map(w => w.provider), ['gemini', 'groq']);
+  assert.deepEqual(L.writerChoices({ provider: 'groq' }, env).list.map(w => w.provider), ['groq']);
+  assert.equal(L.writerChoices({ model: 'gemini-x' }, env).list[1].model, 'openai/gpt-oss-120b');
+  assert.ok(L.transient('generativelanguage.googleapis.com answered 503: busy'));
+  assert.ok(L.transient('api.groq.com answered 429: slow down'));
+  assert.ok(!L.transient('api.groq.com answered 401: bad key'));
+  assert.ok(!L.transient('no edit blocks in the answer'));
+});

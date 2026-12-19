@@ -109,18 +109,28 @@ export function pickReviewers(writerModel, env, want = 2) {
   return out;
 }
 
-export function writerChoice(parsed, env) {
+// Usable writers in order (a pinned Provider: line gives just that one). Model: applies to the pinned or first writer.
+export function writerChoices(parsed, env) {
   const order = parsed.provider ? [parsed.provider] : ['gemini', 'opencode-go', 'groq'];
+  const out = [];
   for (const id of order) {
     if (!PROVIDERS[id]) return { problem: 'unknown Provider: ' + id + ' (gemini, opencode-go, groq, openrouter)' };
     if (!usable(id, env)) { if (parsed.provider) return { problem: 'provider ' + id + ' has no key or no owner zero-spend confirmation' }; continue; }
-    const model = parsed.model || PROVIDERS[id].defaultModel;
+    const model = (out.length === 0 && parsed.model) || PROVIDERS[id].defaultModel;
     if (id === 'openrouter' && !/:free$/.test(model || '')) return { problem: 'OpenRouter needs a Model: line ending in :free' };
     if (model && !/^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,80}$/.test(model)) return { problem: 'bad Model: line' };
-    return { provider: id, model };
+    out.push({ provider: id, model });
   }
-  return { problem: 'no writer provider is set up (needs GEMINI_API_KEY + GEMINI_FREE_TIER_CONFIRMED=yes, or another key)' };
+  if (!out.length) return { problem: 'no writer provider is set up (needs GEMINI_API_KEY + GEMINI_FREE_TIER_CONFIRMED=yes, or another key)' };
+  return { list: out };
 }
+export function writerChoice(parsed, env) {
+  const c = writerChoices(parsed, env);
+  return c.problem ? c : c.list[0];
+}
+
+// Busy or rate-limited answers (worth waiting once, then trying the next writer).
+export const transient = problem => /answered (429|500|502|503|504)\b|no answer from/.test(String(problem || ''));
 
 // ---------- prompts ----------
 export const WRITER_SYSTEM = `You are a careful game developer working on "Right of Way", an original Godot 4.7 (GDScript) transit and city-planning sim.
