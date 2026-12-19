@@ -209,7 +209,6 @@ async function review(a) {
   // Every usable calibrated reviewer from another maker, in order; one whose zero-spend check fails (e.g. the Go plan's
   // weekly allowance is used up) is recorded and skipped, and the next maker is tried, until two have answered.
   const panel = L.pickReviewers(a['writer-model'], env, 99);
-  if (!panel.length) { result.note = 'no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)'; write(); return 0; }
   const usedMakers = new Set(), skipped = [];
   for (const r of panel) {
     if (result.reviewers.length >= 2) break;
@@ -232,6 +231,7 @@ async function review(a) {
       result.advisory = [{ provider: 'openrouter', model: m, maker: L.makerOf(m.replace(/:free$/, '')), ...v }];
     }
   }
+  if (!panel.length) skipped.push('no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)');
   if (skipped.length) result.note = 'skipped: ' + skipped.join('; ').slice(0, 600);
   const vs = result.reviewers.map(r => r.verdict);
   result.overall = vs.includes('changes') ? 'changes' : (vs.length >= 2 && vs.every(v => v === 'accept')) ? 'accept' : 'missing';
