@@ -168,16 +168,23 @@ async function review(a) {
   const write = () => { fs.writeFileSync(path.join(out, 'review.json'), JSON.stringify(result, null, 2) + '\n'); say('review: ' + JSON.stringify(result)); };
   if (stopProblem()) { result.note = stopProblem(); write(); return 0; }
   if (diff.length > 60_000) { result.note = 'diff is over 60,000 characters: too big for an agent review; the owner reviews it'; write(); return 0; }
-  const panel = L.pickReviewers(a['writer-model'], env, 2);
+  // Every usable calibrated reviewer from another maker, in order; one whose zero-spend check fails (e.g. the Go plan's
+  // weekly allowance is used up) is recorded and skipped, and the next maker is tried, until two have answered.
+  const panel = L.pickReviewers(a['writer-model'], env, 99);
   if (!panel.length) { result.note = 'no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)'; write(); return 0; }
+  const usedMakers = new Set(), skipped = [];
   for (const r of panel) {
+    if (result.reviewers.length >= 2) break;
+    if (usedMakers.has(r.maker)) continue;
     const zs = await zeroSpend(r.provider);
-    if (zs) { result.reviewers.push({ ...r, verdict: 'missing', summary: zs, findings: [] }); continue; }
-    if (diff.length > L.PROVIDERS[r.provider].maxChars) { result.reviewers.push({ ...r, verdict: 'missing', summary: 'diff too big for this reviewer', findings: [] }); continue; }
+    if (zs) { skipped.push(r.provider + '/' + r.model + ': ' + zs); continue; }
+    if (diff.length > L.PROVIDERS[r.provider].maxChars) { skipped.push(r.provider + '/' + r.model + ': diff too big for this reviewer'); continue; }
     const ans = await ask(r.provider, r.model, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
     const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);  // any provider problem (e.g. cut off) = no verdict
+    usedMakers.add(r.maker);
     result.reviewers.push({ ...r, ...v });
   }
+  if (skipped.length) result.note = 'skipped: ' + skipped.join('; ').slice(0, 600);
   const vs = result.reviewers.map(r => r.verdict);
   result.overall = vs.includes('changes') ? 'changes' : (vs.length >= 2 && vs.every(v => v === 'accept')) ? 'accept' : 'missing';
   write();
