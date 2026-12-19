@@ -1,0 +1,182 @@
+name: agent-trial-openhands
+
+# One-task trial of the open-source OpenHands agent SDK as a backup coding agent (studio thread
+# "Line up backup coding agents for after Duet"). Same model, same issue, same checks as agent-worker.yml,
+# so the two can be compared. Branch-only: it pushes an agent-trial/ branch and never opens, merges or
+# publishes anything. Public repo: Actions minutes are free; the model is the free-tier Gemini key.
+# Jobs, so agent-edited code never runs where a key or write token exists... except the agent job itself,
+# which must run tools to work: it gets the model key and a read-only token, no other secrets.
+#   agent    model key, read-only token. Agent edits the checkout; the diff becomes a patch artifact.
+#   test     no secrets, read-only. Patch path rules + Godot check and smoke (as agent-worker.yml).
+#   publish  write token, no keys. Applies the patch on the base commit, pushes agent-trial/openhands-<issue>.
+on:
+  push:
+    branches: [claude/project-thread-tn0efk]
+    paths: [.github/workflows/agent-trial-openhands.yml, tools/agent/openhands_trial.py]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number (open, opened by the owner)
+        required: true
+        type: string
+      base:
+        description: Commit to start from (blank = default branch head)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-trial-openhands
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+  # Trial defaults: replay issue 53 from the commit the existing worker started from (its PR is #64).
+  TRIAL_ISSUE: ${{ inputs.issue || '53' }}
+  TRIAL_BASE: ${{ inputs.base || (github.event_name == 'push' && '94200817e65bf5d2d269e2b59923290e29f6006b' || github.sha) }}
+  LLM_MODEL: gemini/gemini-3.8-flash
+  OPENHANDS_SUPPRESS_BANNER: '1'
+
+jobs:
+  agent:
+    if: vars.AGENT_STOP == 'off' && vars.GEMINI_FREE_TIER_CONFIRMED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: tools-src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TRIAL_BASE }}
+          persist-credentials: false
+          path: work
+      - name: Read the issue (owner-opened only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TRIAL_ISSUE" =~ ^[0-9]{1,7}$ ]] || { echo "bad issue number"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TRIAL_ISSUE" > "$RUNNER_TEMP/issue.json"
+          [ "$(jq -r .user.login "$RUNNER_TEMP/issue.json")" = "$GITHUB_REPOSITORY_OWNER" ] || { echo "issue not opened by the owner"; exit 1; }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Install the OpenHands SDK (pinned)
+        run: pip install -q openhands-sdk==1.73.1 openhands-tools==1.73.1
+      - name: Run the agent (its log stays out of the Actions log)
+        working-directory: work
+        env:
+          LLM_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ISSUE_JSON: ${{ runner.temp }}/issue.json
+          OUT_DIR: ${{ runner.temp }}/out
+          MAX_STEPS: '40'
+        run: |
+          set +e
+          timeout 900 python "$GITHUB_WORKSPACE/tools-src/tools/agent/openhands_trial.py" > "$RUNNER_TEMP/agent.log" 2>&1
+          echo "agent exit $?"
+          mv "$RUNNER_TEMP/agent.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
+      - name: Turn the diff into a patch
+        id: diff
+        working-directory: work
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/out/change.patch"
+          git diff --cached --stat > "$RUNNER_TEMP/out/stat.txt"
+          # a patch that contains the key is never kept
+          if [ -n "$KEY" ] && grep -qF "$KEY" "$RUNNER_TEMP/out/change.patch"; then : > "$RUNNER_TEMP/out/change.patch"; echo "key found in patch, dropped"; fi
+          if [ -s "$RUNNER_TEMP/out/change.patch" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
+          { echo "### OpenHands trial: issue #$TRIAL_ISSUE from ${TRIAL_BASE:0:7}"; echo '```'; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || echo "no receipt"; echo; git diff --cached --name-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null; cat "$RUNNER_TEMP/out/stat.txt"; echo "::$t::"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: trial-out
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+
+  test:
+    needs: agent
+    if: needs.agent.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.t.outputs.result }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TRIAL_BASE }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: trial-out
+          path: ${{ runner.temp }}/out
+      - name: Apply the patch (no workflow, agent-tool or protected files)
+        run: |
+          git apply --numstat "$RUNNER_TEMP/out/change.patch" | cut -f3 > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+          if grep -E '^(\.github/|tools/agent/)|(^|/)(AGENTS|CLAUDE|GEMINI|LICENSES|LICENSE)\.md$' "$RUNNER_TEMP/files.txt"; then echo "patch touches a protected path"; exit 1; fi
+          git apply "$RUNNER_TEMP/out/change.patch"
+          git diff --stat
+      - name: Install Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Check scripts and smoke test (no secrets here)
+        id: t
+        run: |
+          set +e
+          timeout 300 godot --headless --path game --import > /dev/null 2>&1
+          XDG_DATA_HOME=$(mktemp -d) timeout 300 godot --headless --path game -s res://tools/check.gd > check.log 2>&1
+          c=$?
+          XDG_DATA_HOME=$(mktemp -d) timeout 600 godot --headless --path game -s res://tools/smoke.gd > smoke.log 2>&1
+          s=$?
+          ok=1
+          [ "$c" = 0 ] && [ "$s" = 0 ] || ok=0
+          grep -q "CHECK DONE, failures: 0" check.log || ok=0
+          grep -q FAILED check.log && ok=0
+          grep -q "SMOKE OK" smoke.log || ok=0
+          grep -qE "SCRIPT ERROR|Parse Error" check.log smoke.log && ok=0
+          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; tail -30 check.log; tail -30 smoke.log; echo "::$t::"
+          if [ "$ok" = 1 ]; then echo "result=passed" >> "$GITHUB_OUTPUT"; else echo "result=failed" >> "$GITHUB_OUTPUT"; fi
+          echo "check exit $c, smoke exit $s, result ok=$ok" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [agent, test]
+    if: needs.test.outputs.result == 'passed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TRIAL_BASE }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: trial-out
+          path: ${{ runner.temp }}/out
+      - name: Push the trial branch (no PR, no merge)
+        run: |
+          if git apply --numstat "$RUNNER_TEMP/out/change.patch" | cut -f3 | grep -E '^(\.github/|tools/agent/)|(^|/)(AGENTS|CLAUDE|GEMINI|LICENSES|LICENSE)\.md$'; then exit 1; fi
+          git apply "$RUNNER_TEMP/out/change.patch"
+          git config user.name "agent-trial[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Agent trial (OpenHands SDK, $LLM_MODEL): issue #$TRIAL_ISSUE"
+          git push origin "HEAD:refs/heads/agent-trial/openhands-$TRIAL_ISSUE"
+          echo "pushed agent-trial/openhands-$TRIAL_ISSUE" >> "$GITHUB_STEP_SUMMARY"
