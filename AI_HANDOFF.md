@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - 3D visual overhaul part 3 (lamps, shores, ribbon winding)
+- AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (restarted from main after PR 47).
+- Files: game/map/city3d.gd, game/map/shaders.gd, CHANGELOG.md.
+- What: ribbon() can write UVs (distance along, -1..1 across) and now winds triangles to face up (they faced down, so lit materials shaded them as if lit from below); road shader draws street-lamp pools and heads from those UVs; _shores() adds beaches (islands, countryside lakes) and seawalls (in town, by the ground shader's town falloff); local street colours toned for the now-lit ribbons.
+- Tests (simulated, software renderer): check.gd 0 failures, smoke.gd OK, region_smoke kestrel 30 OK, perf.gd 4.36M prims / 376 draw calls (limit 4.54M), look.gd renders reviewed.
+- Review: needs Codex (non-Claude).
+- Next: station buildings, elevated rail clearance, lit windows that read at distance.
+
 ## 2026-12-18 - 3D visual overhaul part 2 (Gemini review asks)
 - AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (PR 47).
 - Files: game/map/label_declutter.gd (new), city3d.gd, shaders.gd, kit_mesh.gd, citizens.gd, street_life.gd, tools/gemini_review.py.
