@@ -59,7 +59,11 @@ async function zeroSpend(provider) {
 
 let orModels = null;
 async function freeOpenRouter(exclude) {
-  if (env.OPENROUTER_MODEL) return /:free$/.test(env.OPENROUTER_MODEL) ? env.OPENROUTER_MODEL : null;
+  if (env.OPENROUTER_MODEL) {   // pinned: still free-only, and never a maker that is excluded (e.g. the writer's own)
+    const m = env.OPENROUTER_MODEL;
+    if (!/:free$/.test(m) || exclude.includes(L.makerOf(m.replace(/:free$/, '')))) return null;
+    return m;
+  }
   if (!orModels) {
     const r = await http('https://openrouter.ai/api/v1/models', { headers: { authorization: 'Bearer ' + env.OPENROUTER_API_KEY } }, 30_000);
     orModels = r.problem ? [] : (r.json.data || []);
