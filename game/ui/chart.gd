@@ -66,7 +66,7 @@ func _draw() -> void:
 		for i in ov.size():
 			pts.append(Vector2(X.call(i), Y.call(ov[i])))
 		if pts.size() > 1:
-			draw_polyline(pts, palette[oi % palette.size()], 1.5, true)
+			draw_polyline(pts, others[oi].get("color", palette[oi % palette.size()]), 1.5, true)
 	var pts2 = PackedVector2Array()
 	for i in values.size():
 		pts2.append(Vector2(X.call(i), Y.call(values[i])))

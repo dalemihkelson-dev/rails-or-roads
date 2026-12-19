@@ -6,6 +6,7 @@ const Region := preload("res://ui/region.gd")
 ## Pure code move out of main.gd; `app` is the main node (state lives there).
 
 const ADV := preload("res://ui/advisors.gd")
+const ImpactView := preload("res://app/impact.gd")
 
 var app
 
@@ -371,6 +372,12 @@ func _report() -> void:
 		var met = app.sim.goals().filter(func(gl): return gl.met).size()
 		v.add_child(UI.heading("⭐ Final score %d / 1000 · %s" % [sc.total, "★".repeat(met) + "☆".repeat(3 - met)], 28))
 		v.add_child(UI.label("%s Goals met: %d of 3." % [why, met], 16, UI.INK, true))
+	var changed := ImpactView.summary(app.sim)
+	if changed != "":
+		var cl = UI.label(changed, 15, UI.HEAD_INK, true)
+		cl.tooltip_text = ImpactView.FORECAST_HELP
+		cl.mouse_filter = Control.MOUSE_FILTER_PASS
+		v.add_child(cl)
 	v.add_child(UI.heading("%d: what it meant for the average person" % st.year, 26))
 	var avg: float = st.get("splitSum", 0.0) / maxf(1, st.get("splitN", 0))
 	var lines = ["On average you sent %d%% of regional capital to transit." % roundi(avg)]
@@ -382,12 +389,15 @@ func _report() -> void:
 	var sc = ScrollContainer.new()
 	sc.custom_minimum_size.y = 420
 	var g = GridContainer.new()
-	g.columns = 4 if oh else 3
+	var fb: Dictionary = app.sim.handsoff()   # the do-nothing forecast for this year
+	g.columns = (4 if oh else 3) + (1 if fb.size() else 0)
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 4)
 	g.add_child(UI.label("", 13))
 	g.add_child(UI.label("2026", 13, UI.MUT))
 	g.add_child(UI.label(str(st.year), 13, UI.MUT))
+	if fb.size():
+		g.add_child(UI.label("Do nothing", 13, UI.MUT))
 	if oh:
 		g.add_child(UI.label(other.label.split(" ·")[0], 13, UI.MUT))
 	for r in OUTCOME:
@@ -399,7 +409,7 @@ func _report() -> void:
 			continue
 		var key: String = r[1]
 		var nm = UI.label(Region.f(r[0]), 14, UI.MUT, true)
-		nm.custom_minimum_size.x = 260
+		nm.custom_minimum_size.x = 215 if fb.size() else 260
 		g.add_child(nm)
 		g.add_child(UI.label(_fmt(r[3], h0[key]) if h0.has(key) else "", 14))
 		var cur = UI.label(_fmt(r[3], h[key]) if h.has(key) else "", 14)
@@ -408,21 +418,33 @@ func _report() -> void:
 			if absf(diff) / (absf(oh[key]) + 1e-9) >= .02:
 				cur.add_theme_color_override("font_color", UI.GOOD if diff * r[2] > 0 else UI.BAD)
 		g.add_child(cur)
+		if fb.size():
+			g.add_child(UI.label(_fmt(r[3], fb[key]) if fb.has(key) else "", 14, UI.MUT))
+			# without another game to compare, green and red compare you with the forecast
+			if not oh and h.has(key) and fb.has(key) and absf(float(h[key]) - float(fb[key])) / (absf(float(fb[key])) + 1e-9) >= .005:
+				cur.add_theme_color_override("font_color", UI.GOOD if (float(h[key]) - float(fb[key])) * r[2] > 0 else UI.BAD)
 		if oh:
 			g.add_child(UI.label(_fmt(r[3], oh[key]) if oh.has(key) else "", 14))
 	sc.add_child(g)
 	v.add_child(sc)
-	v.add_child(UI.note(("Green and red compare this game with the other one." if oh else "Play the same seed again with a different plan to see the two side by side.") + " Every finished game is kept in Trends."))
+	v.add_child(UI.note(("Green and red compare this game with the other one." if oh else ("Green and red compare your game with the do-nothing forecast. " if fb.size() else "") + "Play the same seed again with a different plan to see the two side by side.") + " Every finished game is kept in Trends."))
 	var hb = HBoxContainer.new()
 	hb.add_child(UI.button("Replay same seed", func():
-		app.sim.newGame(int(st.seed), int(st.horizon), {"scn": st.get("scn", "free"), "wi": st.get("whatIf", "today")})
+		# the same job again: role and stakes carry over (they used to be dropped, which silently
+		# turned a career replay into a no-stakes game)
+		var rl := {"kind": app.sim.role_kind(), "stakes": app.sim.stakes()}
+		if app.sim.role_city() >= 0:
+			rl.city = app.sim.role_city()
+		app.sim.newGame(int(st.seed), int(st.horizon), {"scn": st.get("scn", "free"), "wi": st.get("whatIf", "today"), "role": rl})
+		app._clear_rollback()
+		app._undo_clear()
 		app._close_modal()
 		app._save()
 		app.render()))
 	hb.add_child(UI.button("New game…", _new_game_dialog))
 	hb.add_child(UI.button("Look around", app._close_modal))
 	v.add_child(hb)
-	app._modal(v, 820)
+	app._modal(v, 900 if fb.size() else 820)
 
 
 func _check_milestones() -> void:
