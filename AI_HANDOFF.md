@@ -24,12 +24,29 @@ Append a new entry at the top for every finished unit of work. Copy the template
 ---
 
 ## 2026-12-19 - Agent PRs log themselves (AI_HANDOFF + CHANGELOG)
-- AI: Claude (Opus). Game: Right of Way. Department: engineering (tools). Branch: claude/project-thread-h5mhpv.
-- What: Codex flagged agent PR 59 for missing the AGENTS.md rule 11 log lines. The publish job now runs `run.mjs log`, which adds an AI_HANDOFF.md entry and a CHANGELOG.md line (from the issue's optional `Changelog:` line, else its title; `Changelog: none` skips it). The words come from the owner's issue, never from a model.
-- Files: tools/agent/lib.mjs, run.mjs, test/lib.test.mjs, README.md, .github/workflows/agent-worker.yml, AI_HANDOFF.md.
-- Tests: node --test tools/agent/test/*.test.mjs 13/13; ci-guard and actionlint 1.7.12 clean; `run.mjs log` dry run on copies of the real files.
-- Limits: two agent PRs open at once both touch the top of the changelog and handoff, so the second to merge may need main merged in (Claude does that).
-- Review: needs Codex (non-Claude). Dale merges.
+- Date: 2026-12-19
+- AI responsible: Claude (Opus)
+- Game: Right of Way
+- Department: engineering (tools)
+- Task completed: Codex flagged agent PR 59 for missing the AGENTS.md rule 11 log lines. The publish job now runs `run.mjs log`, which adds an AI_HANDOFF.md entry (every template field) and a CHANGELOG.md line, from the issue's optional `Changelog:` line or its title (`Changelog: none` skips it). A model never writes them.
+- Branch and commit: claude/project-thread-h5mhpv, see the PR head
+- Pull request: 61
+- Files modified: tools/agent/lib.mjs, tools/agent/run.mjs, tools/agent/test/lib.test.mjs, tools/agent/README.md, .github/workflows/agent-worker.yml, AI_HANDOFF.md
+- Tests actually performed: node --test tools/agent/test/*.test.mjs; tools/ci-guard.mjs; actionlint 1.7.12; `run.mjs log` dry run on copies of the real files
+- Test results: 13/13 pass, lint clean, dry run output as expected
+- Known bugs or limitations: two agent PRs open at once both touch the top of the changelog and handoff, so the second to merge may need main merged in
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: owner review and merge; then queue the GTHA display-name jobs
+
+## 2026-12-19 - Agent job #49: original festival names
+- AI: Gemini (gemini-3.8-flash, agent worker) wrote the edit; Claude (CTO) added this entry and the changelog line after Codex asked for them.
+- Game: Right of Way. Branch: agent/row-49-50445429029 (PR 59).
+- Files: game/map/festivals.gd, CHANGELOG.md, AI_HANDOFF.md.
+- What: display name "The Ex (CNE)" -> "The Lakeside Exhibition" and one ION mention -> "the light rail". Festival ids ("cne", "oktober") and all numbers unchanged, so saves and sim keys are untouched.
+- Tests (simulated, agent test job): Godot check.gd 0 failures, smoke.gd OK.
+- Review: agent panel missing (Go allowance used up); Codex reviewed (asked for these log entries).
+- Next: remaining brand names (Caribana and others) in a later job.
 
 ## 2026-12-19 - Agent job queue (PR 48) and its fallbacks (PR 58)
 - Date: 2026-12-19
