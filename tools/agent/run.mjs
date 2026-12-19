@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// Agent worker CLI for Right of Way. See tools/agent/README.md.
+//   node tools/agent/run.mjs generate --issue issue.json --out <new dir>        (needs a provider key; never runs code)
+//   node tools/agent/run.mjs review --issue issue.json --diff d.txt --tests passed|failed --writer-model m --out <dir>
+//   node tools/agent/run.mjs pick --issues issues.json --prs prs.json           (prints {"pick":n|null,"skipped":[...]})
+//   node tools/agent/run.mjs check-path <path>
+// Refuses before any request unless AGENT_STOP is exactly "off". Keys come from env and are never written.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import * as L from './lib.mjs';
+
+const env = process.env;
+const SECRETS = Object.values(L.PROVIDERS).map(p => env[p.keyEnv]).filter(Boolean);
+const say = s => console.log(L.redact(s, SECRETS));
+
+function args(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[i + 1] ?? ''; else { a._.push(argv[i]); continue; }
+    i++;
+  }
+  return a;
+}
+
+async function http(url, opts, ms = 240_000) {
+  let r, text;
+  try {
+    r = await fetch(url, { ...opts, redirect: 'manual', signal: AbortSignal.timeout(ms) });
+    text = await r.text();
+  } catch (e) { return { problem: 'no answer from ' + new URL(url).host + ' (' + (e.name || 'error') + ')' }; }
+  if (r.status !== 200) return { problem: L.redact(new URL(url).host + ' answered ' + r.status + ': ' + text.slice(0, 300), SECRETS), status: r.status };
+  try { return { json: JSON.parse(text) }; } catch { return { problem: 'answer is not JSON' }; }
+}
+
+// Zero-spend checks before any request (the owner's confirmation variables are checked in L.usable).
+async function zeroSpend(provider) {
+  const p = L.PROVIDERS[provider];
+  const key = env[p.keyEnv];
+  if (provider === 'opencode-go') {
+    const u = await http(p.usage, { headers: { authorization: 'Bearer ' + key } }, 15_000);
+    if (u.problem) return u.problem;
+    for (const m of ['rolling', 'weekly', 'monthly']) {
+      const v = u.json && u.json.usage && u.json.usage[m];
+      if (!v || v.status !== 'ok') return 'Go plan meter ' + m + ' is not ok (stop before Use balance could bill)';
+    }
+  }
+  if (provider === 'openrouter') {
+    const k = await http(p.keyInfo, { headers: { authorization: 'Bearer ' + key } }, 15_000);
+    if (k.problem) return k.problem;
+    if (!(k.json && k.json.data && k.json.data.is_free_tier === true)) return 'OpenRouter key is not on the free tier (credits were bought)';
+  }
+  return null;
+}
+
+let geminiModel = null;
+async function pickGemini(key) {
+  if (env.GEMINI_MODEL) return env.GEMINI_MODEL.replace(/^models\//, '');
+  if (geminiModel) return geminiModel;
+  const names = [];
+  let page = '';
+  for (let i = 0; i < 10; i++) {
+    const r = await http('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100' + (page ? '&pageToken=' + page : ''), { headers: { 'x-goog-api-key': key } }, 30_000);
+    if (r.problem) throw new Error(r.problem);
+    for (const m of r.json.models || []) if ((m.supportedGenerationMethods || []).includes('generateContent')) names.push(m.name.replace(/^models\//, ''));
+    page = r.json.nextPageToken || ''; if (!page) break;
+  }
+  const flash = names.filter(n => n.includes('flash') && !/lite|image|tts|live|audio|exp/.test(n));
+  const stable = flash.filter(n => !n.includes('preview'));
+  const pool = stable.length ? stable : flash;
+  if (!pool.length) throw new Error('no Gemini flash model available to this key');
+  const ver = n => parseFloat((n.match(/\d+(?:\.\d+)?/) || ['0'])[0]);
+  geminiModel = pool.sort((a, b) => ver(b) - ver(a) || (b.includes('latest') - a.includes('latest')))[0];
+  return geminiModel;
+}
+
+// One chat request. Returns { text, model } or { problem }.
+async function ask(provider, model, system, user, outTokens) {
+  const p = L.PROVIDERS[provider];
+  const key = env[p.keyEnv];
+  if (provider === 'gemini') {
+    let m;
+    try { m = model || await pickGemini(key); } catch (e) { return { problem: L.redact(e.message, SECRETS) }; }
+    const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: outTokens } };
+    const r = await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.problem) return { problem: r.problem, model: m };
+    const c = (r.json.candidates || [])[0] || {};
+    const text = ((c.content || {}).parts || []).map(x => x.text || '').join('');
+    if (c.finishReason && c.finishReason !== 'STOP') return { problem: 'answer cut off (finishReason ' + c.finishReason + ')', model: m, text };
+    return { text, model: m, usage: r.json.usageMetadata || null };
+  }
+  const body = { model, temperature: 0.2, max_tokens: outTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+  const r = await http(p.base + '/chat/completions', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.problem) return { problem: r.problem, model };
+  const ch = (r.json.choices || [])[0] || {};
+  const text = (ch.message && ch.message.content) || '';
+  if (ch.finish_reason === 'length') return { problem: 'answer cut off (length)', model, text };
+  return { text, model, usage: r.json.usage || null };
+}
+
+function stopProblem() {
+  if (env.AGENT_STOP !== 'off') return 'AGENT_STOP is not "off" (owner stop switch)';
+  return null;
+}
+
+async function generate(a) {
+  const out = path.resolve(a.out);
+  fs.mkdirSync(out, { recursive: true });
+  const issue = JSON.parse(fs.readFileSync(a.issue, 'utf8'));
+  const receipt = { v: 1, issue: issue.number, status: 'failed', requests: [] };
+  const done = (extra) => { Object.assign(receipt, extra); fs.writeFileSync(path.join(out, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n'); say('receipt: ' + JSON.stringify(receipt)); return receipt.status === 'edited' ? 0 : 1; };
+  const stop = stopProblem(); if (stop) return done({ error: stop });
+  const ip = L.issueProblem(issue, env.GITHUB_REPOSITORY_OWNER); if (ip) return done({ error: ip });
+  const job = L.parseIssue(issue.body);
+  receipt.file = job.file;
+  const pp = L.pathProblem(job.file); if (pp) return done({ error: pp });
+  if (job.lines === 'bad') return done({ error: 'Lines: must look like 120-180' });
+  try { execFileSync('git', ['ls-files', '--error-unmatch', '--', job.file], { stdio: 'ignore' }); } catch { return done({ error: job.file + ' is not a tracked file' }); }
+  if (fs.lstatSync(job.file).isSymbolicLink()) return done({ error: 'symlinks are not edited' });
+  const content = fs.readFileSync(job.file, 'utf8');
+  if (Buffer.byteLength(content) > L.MAX_FILE_BYTES) return done({ error: 'file is over ' + L.MAX_FILE_BYTES + ' bytes' });
+  const w = L.writerChoice(job, env); if (w.problem) return done({ error: w.problem });
+  Object.assign(receipt, { provider: w.provider, model: w.model });
+  const lines = content.split('\n').length;
+  const win = job.lines ? [job.lines[0], Math.min(job.lines[1], lines)] : null;
+  if (win && win[0] > lines) return done({ error: 'Lines: window starts past the end of the file (' + lines + ' lines)' });
+  const part = win ? L.windowOf(content, win) : content;
+  if (part.length > L.PROVIDERS[w.provider].maxChars) return done({ error: 'too big for ' + w.provider + ': add a Lines: window or use Provider: gemini' });
+  const zs = await zeroSpend(w.provider); if (zs) return done({ error: zs });
+
+  const sys = L.WRITER_SYSTEM;
+  let user = L.writerPrompt({ task: job.task, file: job.file, content: part, window: win });
+  let edited = null, lastErr = null;
+  for (let attempt = 1; attempt <= 2 && !edited; attempt++) {
+    const r = await ask(w.provider, w.model, sys, user, L.PROVIDERS[w.provider].outTokens);
+    receipt.requests.push({ attempt, model: r.model || w.model, ok: !r.problem, usage: r.usage || null, problem: r.problem || null });
+    if (r.model) receipt.model = r.model;
+    // Any provider problem (including a cut-off answer) means the answer is not used, even if part of it parses.
+    const pb = r.problem ? { error: r.problem } : L.parseBlocks(r.text);
+    if (r.problem && !/cut off/.test(r.problem)) { lastErr = r.problem; break; }
+    if (pb.error) { lastErr = pb.error; if (pb.error.startsWith('model declined')) break; }
+    else {
+      const ap = L.applyBlocks(part, pb.blocks);
+      if (ap.error) lastErr = ap.error;
+      else {
+        const whole = win ? L.splice(content, win, ap.text) : ap.text;
+        let bad = null;
+        if (job.file.endsWith('.json')) { try { JSON.parse(whole); } catch (e) { bad = 'edited JSON does not parse: ' + e.message.slice(0, 200); } }
+        if (bad) lastErr = bad; else { edited = whole; lastErr = null; }
+      }
+    }
+    if (!edited && attempt === 1) user += `\n\nYour previous answer could not be applied: ${lastErr}\nAnswer again with corrected edit blocks only` + (/cut off/.test(lastErr) ? ' (it was too long: use fewer, shorter blocks).' : '.');
+  }
+  if (!edited) return done({ error: lastErr || 'no edit' });
+  fs.writeFileSync(path.join(out, 'edited.txt'), edited);
+  return done({ status: 'edited', error: null, sha256: (await import('node:crypto')).createHash('sha256').update(edited).digest('hex') });
+}
+
+async function review(a) {
+  const out = path.resolve(a.out);
+  fs.mkdirSync(out, { recursive: true });
+  const issue = JSON.parse(fs.readFileSync(a.issue, 'utf8'));
+  const job = L.parseIssue(issue.body);
+  const diff = fs.readFileSync(a.diff, 'utf8');  // never truncated: a reviewer must see the whole change
+  const result = { v: 1, issue: issue.number, writer: a['writer-model'] || null, reviewers: [], overall: 'missing' };
+  const write = () => { fs.writeFileSync(path.join(out, 'review.json'), JSON.stringify(result, null, 2) + '\n'); say('review: ' + JSON.stringify(result)); };
+  if (stopProblem()) { result.note = stopProblem(); write(); return 0; }
+  if (diff.length > 60_000) { result.note = 'diff is over 60,000 characters: too big for an agent review; the owner reviews it'; write(); return 0; }
+  const panel = L.pickReviewers(a['writer-model'], env, 2);
+  if (!panel.length) { result.note = 'no calibrated reviewer from another maker is set up (needs OPENCODE_GO_API_KEY + GO_USE_BALANCE_OFF=yes, or GROQ_API_KEY + GROQ_FREE_PLAN_CONFIRMED=yes)'; write(); return 0; }
+  for (const r of panel) {
+    const zs = await zeroSpend(r.provider);
+    if (zs) { result.reviewers.push({ ...r, verdict: 'missing', summary: zs, findings: [] }); continue; }
+    if (diff.length > L.PROVIDERS[r.provider].maxChars) { result.reviewers.push({ ...r, verdict: 'missing', summary: 'diff too big for this reviewer', findings: [] }); continue; }
+    const ans = await ask(r.provider, r.model, L.REVIEWER_SYSTEM, L.reviewerPrompt({ task: job.task, file: job.file, diff, tests: a.tests || 'unknown' }), 4000);
+    const v = ans.problem ? { verdict: 'missing', summary: ans.problem, findings: [] } : L.parseVerdict(ans.text);  // any provider problem (e.g. cut off) = no verdict
+    result.reviewers.push({ ...r, ...v });
+  }
+  const vs = result.reviewers.map(r => r.verdict);
+  result.overall = vs.includes('changes') ? 'changes' : (vs.length >= 2 && vs.every(v => v === 'accept')) ? 'accept' : 'missing';
+  write();
+  return 0;
+}
+
+const a = args(process.argv.slice(2));
+const cmd = a._[0];
+try {
+  if (cmd === 'generate') process.exitCode = await generate(a);
+  else if (cmd === 'review') process.exitCode = await review(a);
+  else if (cmd === 'pick') {
+    const r = L.pickNext(JSON.parse(fs.readFileSync(a.issues, 'utf8')), JSON.parse(fs.readFileSync(a.prs, 'utf8')), env.GITHUB_REPOSITORY_OWNER);
+    console.log(JSON.stringify(r));
+  } else if (cmd === 'check-path') { const p = L.pathProblem(a._[1]); console.log(p || 'ok'); process.exitCode = p ? 1 : 0; }
+  else { console.error('usage: run.mjs generate|review|pick|check-path ...'); process.exitCode = 2; }
+} catch (e) { console.error(L.redact(e && e.stack || e, SECRETS)); process.exitCode = 2; }
