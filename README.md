@@ -15,9 +15,10 @@ Install Godot 4.7.2 and run these from the repository root:
 ```sh
 godot --headless --path game -s res://tools/check.gd
 godot --headless --path game -s res://tools/smoke.gd
+godot --headless --path game -s res://tools/career.gd
 ```
 
-The script check loads every game script. The smoke test opens the desktop scene, advances simulation years, exercises the panels and settings, and checks the 3D city systems.
+The script check loads every game script. The smoke test opens the desktop scene, advances simulation years, exercises the panels and settings, and checks the 3D city systems. The career run plays scripted careers on several seeds in both regions and checks the do-nothing forecast, career goals, funding deals and saving mid-game; it writes nothing.
 
 ## Simulation parity checks
 
