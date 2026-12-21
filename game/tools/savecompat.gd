@@ -29,7 +29,8 @@ func _fixtures() -> Array:
 
 
 ## Why this profile is not safe to write to, or "" when it is disposable.
-func _unsafe_profile() -> String:
+## Static so perf.gd can use the same check before it plants a start save.
+static func unsafe_profile() -> String:
 	if OS.get_environment("RR_TEST_PROFILE") != "1":
 		return "RR_TEST_PROFILE=1 is not set"
 	for f in DirAccess.get_files_at("user://"):
@@ -39,7 +40,7 @@ func _unsafe_profile() -> String:
 
 
 func _run() -> void:
-	var why := _unsafe_profile()
+	var why := unsafe_profile()
 	if why != "":
 		print("SAVECOMPAT REFUSED: %s. Run it in a disposable profile (see the header); nothing was written." % why)
 		quit(2)

@@ -1,18 +1,38 @@
 extends SceneTree
 ## Frame budget: sweeps the 3D city camera, reports frame time, draw calls and primitives.
-## xvfb-run godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- <out dir>
+## xvfb-run godot --path game --rendering-method forward_plus -s res://tools/perf.gd -- <out dir> [region]
 ## Gate: draw calls and primitives against perf_budget.json (deterministic); frame time only
 ## fails past time_factor x baseline since CI is software-rendered. "calibrate": true = report only.
+## Every region is held to the same budget. Region 1 (gtha, the default) opens as before.
+## Another region (e.g. kestrel) needs a start save in user://autosave.json, so it only runs in a
+## DISPOSABLE profile, with the same rule as savecompat.gd:
+##   XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 xvfb-run -a godot --path game -s res://tools/perf.gd -- <out dir> kestrel
+## Otherwise it refuses before writing anything ("PERF REFUSED", exit 2).
 
+const Region = preload("res://ui/region.gd")
+const GameSim = preload("res://sim/sim.gd")
+const SaveCompat = preload("res://tools/savecompat.gd")
+const SAVE_PATH := "user://autosave.json"  # the save main.tscn opens (main.gd SAVE_PATH)
 const FRAMES_PER_VIEW := 8  # CI renders in software (~1 s a frame): keep the sweep short
-# lo, la, dist, yaw, pitch, tod
-const VIEWS := [
-	[-79.60, 43.75, 420, -20, 52, 13.0],
-	[-79.385, 43.645, 30, -25, 40, 15.0],
-	[-79.385, 43.648, 6, -40, 30, 17.5],
-	[-79.385, 43.648, 22, -30, 38, 22.0],
-	[-79.398, 43.706, 5, -30, 40, 7.0],
-]
+# lo, la, dist, yaw, pitch, tod: an overview, downtown from 30 / 6 / 22 (night), a second dense spot
+const VIEWS := {
+	"gtha": [
+		[-79.60, 43.75, 420, -20, 52, 13.0],
+		[-79.385, 43.645, 30, -25, 40, 15.0],
+		[-79.385, 43.648, 6, -40, 30, 17.5],
+		[-79.385, 43.648, 22, -30, 38, 22.0],
+		[-79.398, 43.706, 5, -30, 40, 7.0],
+	],
+	# Kestrel Bay: region overview and town view from its region.json, downtown at the city hall
+	# landmark, the second spot at the dome landmark (both inside the downtown cordon)
+	"kestrel": [
+		[-79.33781, 43.88489, 300, -20, 52, 13.0],
+		[-79.396, 43.834, 30, -25, 40, 15.0],
+		[-79.396, 43.836, 6, -40, 30, 17.5],
+		[-79.396, 43.836, 22, -30, 38, 22.0],
+		[-79.405, 43.852, 5, -30, 40, 7.0],
+	],
+}
 
 
 func _initialize() -> void:
@@ -40,7 +60,33 @@ func _place(m, v: Array) -> void:
 	c._apply_daylight()
 
 
+## Plants a fresh start save for region rid, so main.tscn opens in that region.
+## Returns why the profile is unsafe (nothing written), or "" once the save is written.
+func _plant_start(rid: String) -> String:
+	var why: String = SaveCompat.unsafe_profile()
+	if why != "":
+		return why
+	Region.use(rid)
+	var s := GameSim.new()
+	s.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
+	s.save_to(SAVE_PATH)
+	return ""
+
+
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0] if args.size() else "/tmp"
+	var rid: String = args[1] if args.size() > 1 else Region.DEFAULT
+	if not VIEWS.has(rid):
+		print("PERF FAIL: no camera views for region '%s' (add them to VIEWS)" % rid)
+		quit(1)
+		return
+	if rid != Region.DEFAULT:
+		var why := _plant_start(rid)
+		if why != "":
+			print("PERF REFUSED: %s. Run it in a disposable profile (see the header); nothing was written." % why)
+			quit(2)
+			return
 	root.size = Vector2i(1600, 900)
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -59,7 +105,11 @@ func _run() -> void:
 	var times: Array = []
 	var calls := 0.0
 	var prims := 0.0
-	for v in VIEWS:
+	if Region.id != rid:
+		print("PERF FAIL: the game opened region %s, not %s" % [Region.id, rid])
+		quit(1)
+		return
+	for v in VIEWS[rid]:
 		_place(m, v)
 		await _wait(4)  # let streaming and shaders settle
 		for i in FRAMES_PER_VIEW:
@@ -80,10 +130,9 @@ func _run() -> void:
 		"draw_calls": int(calls / n),
 		"prims": int(prims / n),
 	}
-	print("PERF avg_ms=%s p95_ms=%s draw_calls=%s prims=%s" % [res.avg_ms, res.p95_ms, res.draw_calls, res.prims])
-	var args := OS.get_cmdline_user_args()
-	var out: String = args[0] if args.size() else "/tmp"
-	var f := FileAccess.open(out + "/perf.json", FileAccess.WRITE)
+	print("PERF avg_ms=%s p95_ms=%s draw_calls=%s prims=%s region=%s" % [res.avg_ms, res.p95_ms, res.draw_calls, res.prims, rid])
+	var fname := "perf.json" if rid == Region.DEFAULT else "perf-%s.json" % rid
+	var f := FileAccess.open(out + "/" + fname, FileAccess.WRITE)
 	f.store_string(JSON.stringify(res, "\t"))
 	f.close()
 	quit(_gate(res))

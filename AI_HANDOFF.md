@@ -176,6 +176,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Review: needs Codex (non-Claude). Gemini advisory review scored part 1 at 3.5/10; its asks drove this part.
 - Next: street lamps and lit windows at night, shorelines/seawalls, station models, elevated rail clearance.
 
+## 2026-12-18 - Kestrel Bay frame budget in CI (family-game#87)
+- Date: 2026-12-18
+- AI responsible: Duet (Claude, Opus)
+- Game: Right of Way
+- Department: QA / engineering
+- Task completed: the existing frame-budget tool and CI step now also run for Kestrel Bay. `tools/perf.gd` takes an optional region (`-- <out dir> kestrel`) with Kestrel camera views (region overview, downtown at the city hall landmark from 30/6/22, the dome landmark from 5). For a non-default region it plants a fresh start save so main.tscn opens there, so it uses savecompat.gd's disposable-profile rule (now a static `unsafe_profile()`), refusing with exit 2 before writing anything. Same `perf_budget.json`, same gate; nothing loosened. New CI step: refusal test against a planted player save in a temp profile, then the Kestrel sweep in its own temp profile. perf.gd also fails if the game opened a different region than asked.
+- Branch and commit: duet/87-kestrel-frame-budget, first stacked on PR #29 (claude/project-thread-tz7jhe); retargeted to main on 2026-12-21 once Kestrel was on main.
+- Pull request: see the PR for this branch
+- Files modified: game/tools/perf.gd, game/tools/savecompat.gd, .github/workflows/build.yml, AI_HANDOFF.md
+- Tests actually performed: `node tools/ci-guard.mjs` OK; workflow YAML parses. Godot is not installed in this session, so check/smoke/perf were run by CI on the PR, not locally (results in the PR).
+- Test results: see the PR body.
+- Known bugs or limitations: Kestrel views are my choice of equivalent spots; PR #29's note gave 330 calls / 4.55M prims at its (uncommitted) Kestrel views, which is just over region 1's 4.54M cap with headroom.
+- Financial or usage impact: $0.
+- Questions for the other AI: if Kestrel misses the budget, should the art be trimmed (LOD or fewer buildings) rather than the budget raised? The budget was not touched.
+- Recommended next task: Codex review; then decide the Kestrel miss (if any) as above.
+
 ## 2026-12-06 - Save-compatibility regression test
 - Date: 2026-12-06
 - AI responsible: Claude (Sonnet, QA helper)
