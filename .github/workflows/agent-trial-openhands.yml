@@ -99,7 +99,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/out"
           # The agent log holds model text and tool output: it is never uploaded (shell tools can read the
-          # parent's /proc environ, so a key could land there); it stays in private/. A short tail goes to the masked job log only.
+          # parent's /proc environ, so a key could land there in any encoding); it stays in private/ and is never printed.
           git add -A
           git diff --cached --binary > "$out/change.patch"
           git diff --cached --stat > "$out/stat.txt"
@@ -112,7 +112,7 @@ jobs:
           fi
           if [ -s "$out/change.patch" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
           { echo "### OpenHands trial: issue #$TRIAL_ISSUE from ${TRIAL_BASE:0:7}"; echo '```'; cat "$out/receipt.json" 2>/dev/null || echo "no receipt"; echo; git diff --cached --name-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$out/receipt.json" 2>/dev/null || true; cat "$out/stat.txt" 2>/dev/null || true; tail -c 3000 "$RUNNER_TEMP/private/agent.log" 2>/dev/null || true; echo "::$t::"
+          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$out/receipt.json" 2>/dev/null || true; cat "$out/stat.txt" 2>/dev/null || true; echo "::$t::"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
@@ -148,7 +148,7 @@ jobs:
           # only game/ content, never game/tools/ (the test scripts), no symlinks, no mode changes
           if grep -Ev '^game/' "$RUNNER_TEMP/files.txt" | grep -q . || grep -E '^game/tools/' "$RUNNER_TEMP/files.txt" | grep -q .; then echo "patch touches a path outside the allow-list"; exit 1; fi
           if grep -E '^:[0-7]{6} 120000|^:120000' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch adds or changes a symlink"; exit 1; fi
-          if grep -E '^:100644 100755|^:100755 100644' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
+          if grep -E '^:100644 100755|^:100755 100644|^:000000 100755' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
       - name: Install Godot
         run: |
           base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
@@ -200,7 +200,7 @@ jobs:
           # only game/ content, never game/tools/ (the test scripts), no symlinks, no mode changes
           if grep -Ev '^game/' "$RUNNER_TEMP/files.txt" | grep -q . || grep -E '^game/tools/' "$RUNNER_TEMP/files.txt" | grep -q .; then echo "patch touches a path outside the allow-list"; exit 1; fi
           if grep -E '^:[0-7]{6} 120000|^:120000' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch adds or changes a symlink"; exit 1; fi
-          if grep -E '^:100644 100755|^:100755 100644' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
+          if grep -E '^:100644 100755|^:100755 100644|^:000000 100755' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
           git config user.name "agent-trial[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
