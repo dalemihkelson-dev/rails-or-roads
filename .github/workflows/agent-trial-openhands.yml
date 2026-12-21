@@ -2,17 +2,15 @@ name: agent-trial-openhands
 
 # One-task trial of the open-source OpenHands agent SDK as a backup coding agent (studio thread
 # "Line up backup coding agents for after Duet"). Same model, same issue, same checks as agent-worker.yml,
-# so the two can be compared. Branch-only: it pushes an agent-trial/ branch and never opens, merges or
+# so the two can be compared (replay of #53: issue 53, base 94200817e65bf5d2d269e2b59923290e29f6006b). Branch-only: it pushes an agent-trial/ branch and never opens, merges or
 # publishes anything. Public repo: Actions minutes are free; the model is the free-tier Gemini key.
 # Jobs, so agent-edited code never runs where a key or write token exists... except the agent job itself,
 # which must run tools to work: it gets the model key and a read-only token, no other secrets.
 #   agent    model key, read-only token. Agent edits the checkout; the diff becomes a patch artifact.
 #   test     no secrets, read-only. Patch path rules + Godot check and smoke (as agent-worker.yml).
 #   publish  write token, no keys. Applies the patch on the base commit, pushes agent-trial/openhands-<issue>.
+# Owner dispatch only: every run spends shared free model quota (Grok review of PR 68).
 on:
-  push:
-    branches: [claude/project-thread-tn0efk]
-    paths: [.github/workflows/agent-trial-openhands.yml, tools/agent/openhands_trial.py]
   workflow_dispatch:
     inputs:
       issue:
@@ -39,9 +37,8 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.7.2
-  # Trial defaults: replay issue 53 from the commit the existing worker started from (its PR is #64).
-  TRIAL_ISSUE: ${{ inputs.issue || '53' }}
-  TRIAL_BASE: ${{ inputs.base || (github.event_name == 'push' && '94200817e65bf5d2d269e2b59923290e29f6006b' || github.sha) }}
+  TRIAL_ISSUE: ${{ inputs.issue }}
+  TRIAL_BASE: ${{ inputs.base || github.sha }}
   # An agent loop makes 10-40 requests per task (the worker makes 1). Gemini's free quota ran out after 3 (run 50503229375).
   TRIAL_PROVIDER: ${{ inputs.provider || 'groq' }}
   LLM_MODEL: ${{ (inputs.provider || 'groq') == 'gemini' && 'gemini/gemini-3.8-flash' || 'groq/openai/gpt-oss-120b' }}
@@ -91,23 +88,31 @@ jobs:
           MAX_STEPS: '40'
         run: |
           set +e
-          timeout 840 python "$GITHUB_WORKSPACE/tools-src/tools/agent/openhands_trial.py" > "$RUNNER_TEMP/agent.log" 2>&1
+          mkdir -p "$RUNNER_TEMP/private"
+          timeout 840 python "$GITHUB_WORKSPACE/tools-src/tools/agent/openhands_trial.py" > "$RUNNER_TEMP/private/agent.log" 2>&1
           echo "agent exit $?"
-          mv "$RUNNER_TEMP/agent.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
-      - name: Turn the diff into a patch
+      - name: Turn the diff into a patch (key scrubbed from everything uploaded)
         id: diff
         working-directory: work
         env:
           KEY: ${{ env.TRIAL_PROVIDER == 'gemini' && secrets.GEMINI_API_KEY || secrets.GROQ_API_KEY }}
         run: |
+          out="$RUNNER_TEMP/out"
+          # The agent log holds model text and tool output: it is never uploaded (shell tools can read the
+          # parent's /proc environ, so a key could land there); it stays in private/. A short tail goes to the masked job log only.
           git add -A
-          git diff --cached --binary > "$RUNNER_TEMP/out/change.patch"
-          git diff --cached --stat > "$RUNNER_TEMP/out/stat.txt"
-          # a patch that contains the key is never kept
-          if [ -n "$KEY" ] && grep -qF "$KEY" "$RUNNER_TEMP/out/change.patch"; then : > "$RUNNER_TEMP/out/change.patch"; echo "key found in patch, dropped"; fi
-          if [ -s "$RUNNER_TEMP/out/change.patch" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
-          { echo "### OpenHands trial: issue #$TRIAL_ISSUE from ${TRIAL_BASE:0:7}"; echo '```'; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || echo "no receipt"; echo; git diff --cached --name-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || true; cat "$RUNNER_TEMP/out/stat.txt"; tail -c 6000 "$RUNNER_TEMP/out/agent.log" 2>/dev/null || true; echo "::$t::"
+          git diff --cached --binary > "$out/change.patch"
+          git diff --cached --stat > "$out/stat.txt"
+          if [ -n "$KEY" ]; then
+            b64=$(printf %s "$KEY" | base64 -w0)
+            url=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$KEY")
+            for f in "$out"/*; do
+              if grep -qF -e "$KEY" -e "$b64" -e "$url" "$f"; then echo "key form found in $(basename "$f"); dropping all outputs"; rm -f "$out"/*; break; fi
+            done
+          fi
+          if [ -s "$out/change.patch" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
+          { echo "### OpenHands trial: issue #$TRIAL_ISSUE from ${TRIAL_BASE:0:7}"; echo '```'; cat "$out/receipt.json" 2>/dev/null || echo "no receipt"; echo; git diff --cached --name-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          t=$(openssl rand -hex 16); echo "::stop-commands::$t"; cat "$out/receipt.json" 2>/dev/null || true; cat "$out/stat.txt" 2>/dev/null || true; tail -c 3000 "$RUNNER_TEMP/private/agent.log" 2>/dev/null || true; echo "::$t::"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
@@ -133,13 +138,17 @@ jobs:
         with:
           name: trial-out
           path: ${{ runner.temp }}/out
-      - name: Apply the patch (no workflow, agent-tool or protected files)
+      - name: Apply the patch and check the changed paths (game/ only)
         run: |
-          git apply --numstat "$RUNNER_TEMP/out/change.patch" | cut -f3 > "$RUNNER_TEMP/files.txt"
-          cat "$RUNNER_TEMP/files.txt"
-          if grep -E '^(\.github/|tools/agent/)|(^|/)(AGENTS|CLAUDE|GEMINI|LICENSES|LICENSE)\.md$' "$RUNNER_TEMP/files.txt"; then echo "patch touches a protected path"; exit 1; fi
           git apply "$RUNNER_TEMP/out/change.patch"
-          git diff --stat
+          git add -A
+          git diff --cached --raw -z --no-renames | tr '\0' '\n' > "$RUNNER_TEMP/raw.txt"
+          git diff --cached --name-only -z --no-renames | tr '\0' '\n' | sed '/^$/d' > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+          # only game/ content, never game/tools/ (the test scripts), no symlinks, no mode changes
+          if grep -Ev '^game/' "$RUNNER_TEMP/files.txt" | grep -q . || grep -E '^game/tools/' "$RUNNER_TEMP/files.txt" | grep -q .; then echo "patch touches a path outside the allow-list"; exit 1; fi
+          if grep -E '^:[0-7]{6} 120000|^:120000' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch adds or changes a symlink"; exit 1; fi
+          if grep -E '^:100644 100755|^:100755 100644' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
       - name: Install Godot
         run: |
           base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
@@ -183,8 +192,15 @@ jobs:
           path: ${{ runner.temp }}/out
       - name: Push the trial branch (no PR, no merge)
         run: |
-          if git apply --numstat "$RUNNER_TEMP/out/change.patch" | cut -f3 | grep -E '^(\.github/|tools/agent/)|(^|/)(AGENTS|CLAUDE|GEMINI|LICENSES|LICENSE)\.md$'; then exit 1; fi
           git apply "$RUNNER_TEMP/out/change.patch"
+          git add -A
+          git diff --cached --raw -z --no-renames | tr '\0' '\n' > "$RUNNER_TEMP/raw.txt"
+          git diff --cached --name-only -z --no-renames | tr '\0' '\n' | sed '/^$/d' > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+          # only game/ content, never game/tools/ (the test scripts), no symlinks, no mode changes
+          if grep -Ev '^game/' "$RUNNER_TEMP/files.txt" | grep -q . || grep -E '^game/tools/' "$RUNNER_TEMP/files.txt" | grep -q .; then echo "patch touches a path outside the allow-list"; exit 1; fi
+          if grep -E '^:[0-7]{6} 120000|^:120000' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch adds or changes a symlink"; exit 1; fi
+          if grep -E '^:100644 100755|^:100755 100644' "$RUNNER_TEMP/raw.txt" | grep -q .; then echo "patch changes a file mode"; exit 1; fi
           git config user.name "agent-trial[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
