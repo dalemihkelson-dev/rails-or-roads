@@ -82,6 +82,7 @@ var buses: Array = []
 var bus_mm: MultiMesh
 var street: Node3D
 var ground_mat: ShaderMaterial
+var town_list := []   # Vector4(x, z, radius, density) per area, as the ground shader gets them
 var ground_snow = 0.0
 var road_wet = 0.0
 var weather = "clear"
@@ -204,11 +205,35 @@ func _shader_mat(code: String) -> ShaderMaterial:
 	return m
 
 
+## A fetched photo texture with mipmaps (the importer leaves them off, and without them
+## fine detail shimmers into noise at a distance). Null when the build didn't fetch it.
+func _photo(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var t = load(path)
+	var img: Image = t.get_image() if t else null
+	if img == null:
+		return t
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 func _materials() -> void:
 	bld_mat = _shader_mat(Shaders.BUILDING)
+	# CC0 brick, stained concrete and roof-tile photos (Poly Haven, fetched by the build)
+	var tex_ok := true
+	for t in [["brick_tex", "brick"], ["stain_tex", "concrete"], ["tile_tex", "roof"]]:
+		var tex = _photo("res://assets/ext/%s/Diffuse.jpg" % t[1])
+		if tex:
+			bld_mat.set_shader_parameter(t[0], tex)
+		else:
+			tex_ok = false
+	bld_mat.set_shader_parameter("has_tex", 1.0 if tex_ok else 0.0)
 	road_mat = _shader_mat(Shaders.ROAD)
 	if ResourceLoader.exists("res://assets/ext/asphalt/Diffuse.jpg"):
-		road_mat.set_shader_parameter("asphalt", load("res://assets/ext/asphalt/Diffuse.jpg"))
+		road_mat.set_shader_parameter("asphalt", _photo("res://assets/ext/asphalt/Diffuse.jpg"))
 		road_mat.set_shader_parameter("has_tex", 1.0)
 	line_mat = _shader_mat(Shaders.LINE)
 	ghost_mat = _shader_mat(Shaders.LINE)
@@ -437,7 +462,7 @@ func _ground() -> void:
 	var gm = _shader_mat(Shaders.GROUND)
 	# CC0 grass texture from Poly Haven (fetched by the build) as fine detail
 	if ResourceLoader.exists("res://assets/ext/grass/Diffuse.jpg"):
-		gm.set_shader_parameter("tex", load("res://assets/ext/grass/Diffuse.jpg"))
+		gm.set_shader_parameter("tex", _photo("res://assets/ext/grass/Diffuse.jpg"))
 		gm.set_shader_parameter("has_tex", 1.0)
 	# town centres are greyer and more paved
 	var towns = []
@@ -447,6 +472,7 @@ func _ground() -> void:
 		towns.append(Vector4(c.x, c.y, sqrt(float(d.pop)) * 48.0, clampf(float(d.pop) * 0.9 + float(d.jobs) * 0.4, 0.25, 0.85)))
 	gm.set_shader_parameter("towns", towns)
 	gm.set_shader_parameter("n_towns", towns.size())
+	town_list = towns
 	ground_mat = gm
 	g.material_override = gm
 	root.add_child(g)
@@ -480,6 +506,8 @@ func _ground() -> void:
 			ic.append(Color("#7d9163"))
 	_flat_polys(lakes, wp, wc, 0.015, wt)
 	_mesh(lakes, water_mat)
+	_shores(wp, false)
+	_shores(ip, true)   # islands get beaches all round
 	_flat_polys(land, ip, ic, 0.02, it)
 	var pp = []
 	var pc = []
@@ -490,6 +518,110 @@ func _ground() -> void:
 	_mesh(land, _mat())
 
 
+## A strip where land meets water: concrete seawalls in town, sand and pebbles elsewhere,
+## so lakes don't end in a razor-sharp polygon edge.
+func _shores(polys: Array, beach_only: bool) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var surf = SurfaceTool.new()
+	surf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly: PackedVector2Array in polys:
+		if poly.size() < 3:
+			continue
+		var ring = poly.duplicate()
+		if not ring[0].is_equal_approx(ring[-1]):
+			ring.append(ring[0])
+		# surf: a strip on the water side of the shore (lakes: inside the ring, islands: outside),
+		# for shallow water and foam. Counter-clockwise rings have their inside on the left.
+		var area = 0.0
+		for i in ring.size() - 1:
+			area += ring[i].x * ring[i + 1].y - ring[i + 1].x * ring[i].y
+		var left = (area > 0.0) != beach_only
+		_surf_run(surf, ring, left, beach_only)
+		# split the ring into runs that are in town (seawall) or not (beach)
+		var run = PackedVector2Array()
+		var urban = not beach_only and _urban_at(ring[0]) > .45
+		for q in ring:
+			var u = not beach_only and _urban_at(q) > .45
+			if u != urban and run.size() > 1:
+				_shore_run(st, run, urban)
+				run = PackedVector2Array([run[-1]])
+				urban = u
+			run.append(q)
+		_shore_run(st, run, urban)
+	_mesh(st, _mat())
+	if surf_mat == null:
+		surf_mat = _shader_mat(Shaders.SURF)
+	if surf_runs == 0:
+		return   # nothing added (no rings of this kind): committing an empty SurfaceTool returns null
+	surf_runs = 0
+	var sm = surf.commit()
+	if sm and sm.get_surface_count() > 0:
+		var mi = MeshInstance3D.new()
+		mi.mesh = sm
+		mi.material_override = surf_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+
+
+var surf_mat: ShaderMaterial
+var surf_runs := 0
+const SURF_W := .25   # 25 m of shallows and breaking surf off each shore
+
+
+## The surf strip along one shore ring. COLOR.r: town seawall (1) or beach (0) per point;
+## COLOR.g: which UV.y edge is the shoreline (1: UV.y = -1).
+func _surf_run(st: SurfaceTool, ring: PackedVector2Array, left: bool, beach_only: bool) -> void:
+	var n = ring.size()
+	if n < 3:
+		return
+	var sh = PackedVector2Array()
+	sh.resize(n)
+	for i in n:
+		var d1: Vector2 = (ring[i] - ring[i - 1]).normalized() if i > 0 else (ring[1] - ring[0]).normalized()
+		var d2: Vector2 = (ring[i + 1] - ring[i]).normalized() if i < n - 1 else d1
+		var d: Vector2 = (d1 + d2).normalized()
+		if d == Vector2.ZERO:
+			d = d1
+		var nm = Vector2(-d.y, d.x)
+		var cosa = absf(nm.dot(Vector2(-d2.y, d2.x)))
+		sh[i] = ring[i] + nm * (SURF_W / 2.0) / maxf(cosa, .35) * (1.0 if left else -1.0)
+	# split into runs of town seawall and beach, the same way _shores() splits the sand and concrete
+	var run = PackedVector2Array()
+	var urban = not beach_only and _urban_at(ring[0]) > .45
+	for i in n:
+		var u = not beach_only and _urban_at(ring[i]) > .45
+		if u != urban and run.size() > 1:
+			ribbon(st, run, SURF_W, .0162, Color(1.0 if urban else 0.0, 1.0 if left else 0.0, 0.0), true)
+			surf_runs += 1
+			run = PackedVector2Array([run[-1]])
+			urban = u
+		run.append(sh[i])
+	if run.size() > 1:
+		ribbon(st, run, SURF_W, .0162, Color(1.0 if urban else 0.0, 1.0 if left else 0.0, 0.0), true)
+		surf_runs += 1
+
+
+func _shore_run(st: SurfaceTool, run: PackedVector2Array, urban: bool) -> void:
+	if run.size() < 2:
+		return
+	if urban:
+		ribbon(st, run, .035, .022, Color(0.62, 0.61, 0.58))     # concrete edge
+		ribbon(st, run, .012, .026, Color(0.48, 0.47, 0.45))     # kerb on top
+	else:
+		ribbon(st, run, .12, .021, Color(0.9, 0.84, 0.68))       # sand (above island land at .02, under parks)
+		ribbon(st, run, .03, .0215, Color(0.7, 0.66, 0.56))      # wet sand at the waterline
+
+
+## How built-up a spot is (0 countryside .. ~0.85 downtown), the same falloff the ground shader uses.
+func _urban_at(p: Vector2) -> float:
+	var u = 0.0
+	for t: Vector4 in town_list:
+		var d = p.distance_to(Vector2(t.x, t.y))
+		u = maxf(u, t.w * (1.0 - smoothstep(t.z * .35, t.z, d)))
+	return u
+
+
 func in_water(p: Vector2) -> bool:
 	for w in water_polys:
 		if w.rect.has_point(p) and Geometry2D.is_point_in_polygon(p, w.poly):
@@ -498,7 +630,8 @@ func in_water(p: Vector2) -> bool:
 
 
 ## A flat strip along a polyline (mitred joins), for roads and lines.
-static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float, col: Color) -> void:
+## uvs: UV.x = distance along the line (map units), UV.y = -1 on one edge to 1 on the other (for street lamps).
+static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float, col: Color, uvs := false) -> void:
 	var n = pts.size()
 	if n < 2:
 		return
@@ -516,13 +649,22 @@ static func ribbon(st: SurfaceTool, pts: PackedVector2Array, w: float, y: float,
 		off[i] = nm * (w / 2.0) / maxf(cosa, .35)
 	st.set_color(col)
 	st.set_normal(Vector3.UP)
+	var run = 0.0
 	for i in range(1, n):
 		var a0 = V(pts[i - 1] + off[i - 1], y)
 		var a1 = V(pts[i - 1] - off[i - 1], y)
 		var b0 = V(pts[i] + off[i], y)
 		var b1 = V(pts[i] - off[i], y)
-		for p in [a0, b0, b1, a0, b1, a1]:
+		var run2 = run + pts[i].distance_to(pts[i - 1])
+		# wound to face up (counter-clockwise seen from above), so lit materials shade them as ground
+		var uv = [Vector2(run, 1), Vector2(run2, -1), Vector2(run2, 1), Vector2(run, 1), Vector2(run, -1), Vector2(run2, -1)]
+		var k = 0
+		for p in [a0, b1, b0, a0, a1, b1]:
+			if uvs:
+				st.set_uv(uv[k])
 			st.add_vertex(p)
+			k += 1
+		run = run2
 
 
 ## A raised box-section beam along a polyline (for elevated lines).
@@ -546,11 +688,12 @@ func _roads() -> void:
 	var roads: Array = world.osm.roads.r
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# width, colour (alpha = night glow), height
-	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.55, 0.53, 0.50, 0.8), .044], [.06, Color(0.70, 0.68, 0.64, 0.25), .04]]
+	# width, colour (alpha = night glow), height (the ribbons now face up and catch sunlight, so
+	# local streets are a mid grey rather than the pale tone they had when they were lit from below)
+	var spec = [[.34, Color(0.30, 0.33, 0.36, 1.0), .05], [.26, Color(0.34, 0.37, 0.40, 1.0), .047], [.13, Color(0.45, 0.44, 0.42, 0.8), .044], [.06, Color(0.54, 0.53, 0.5, 0.25), .04]]
 	for c in roads.size():
 		for a in roads[c]:
-			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1])
+			ribbon(st, world._dec(a, 1, 10), spec[c][0], spec[c][2], spec[c][1], true)
 	_mesh(st, road_mat)
 	# sidewalks along city streets, and a yellow centre line on main streets
 	var sw = SurfaceTool.new()
@@ -1683,6 +1826,8 @@ func _update_weather(delta: float) -> void:
 	# Rain leaves a glossy film on asphalt; roads dry gradually after a shower.
 	road_wet = move_toward(road_wet, 1.0 if weather == "rain" else 0.0, delta * .22)
 	road_mat.set_shader_parameter("wet", road_wet)
+	ground_mat.set_shader_parameter("autumn", sea.autumn)
+	ground_mat.set_shader_parameter("bare", sea.bare)
 	for tm in tree_mats:
 		tm.set_shader_parameter("autumn", sea.autumn)
 		tm.set_shader_parameter("bare", sea.bare)

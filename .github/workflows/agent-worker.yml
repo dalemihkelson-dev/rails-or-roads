@@ -1,0 +1,310 @@
+name: agent-worker
+
+# Agent worker: one owner issue in, one PR out (tools/agent/README.md).
+# Starts when the repo owner adds the agent:ready label, or when agent-queue.yml dispatches it.
+# This repo is public, so Actions minutes are free; every model used is $0 (free tier or the owner's existing plan).
+# Jobs, so model-edited code never runs where a key or write token exists:
+#   generate  writer key, read-only token. One request (plus one retry if the edit did not apply); nothing is run.
+#   test      no secrets, read-only token. Godot script check + smoke test on the edited file.
+#   publish   write token, no keys. Fresh main checkout, revalidates the single allowlisted file, opens the PR.
+#   review    reviewer keys, read-only token. Two calibrated reviewers from other model makers read the diff as text.
+#   report    write token, no keys. Posts the verdict, labels the PR, then asks the queue for the next issue.
+# It never merges, releases or publishes: the owner reviews and merges.
+#
+# Owner controls (Settings > Secrets and variables > Actions):
+#   variable AGENT_STOP                 must be exactly "off" or nothing runs (missing = stopped)
+#   secret   GEMINI_API_KEY             + variable GEMINI_FREE_TIER_CONFIRMED=yes (key's project has no billing account)
+#   secret   OPENCODE_GO_API_KEY        + variable GO_USE_BALANCE_OFF=yes (owner's Go plan; Use balance OFF)
+#   secret   GROQ_API_KEY               + variable GROQ_FREE_PLAN_CONFIRMED=yes (Groq Free plan, no card)
+#   secret   OPENROUTER_API_KEY         optional; :free models only, key must be on the free tier (checked live)
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number (open, opened by the owner)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One real job at a time. Unrelated label events get their own group, so they never displace a pending job.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.event.label.name == 'agent:ready') && 'agent-worker' || format('agent-worker-noop-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  generate:
+    # Labelled by the owner with agent:ready, or dispatched (dispatch needs write access).
+    if: >-
+      vars.AGENT_STOP == 'off' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'agent:ready' && github.event.sender.login == github.repository_owner))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      issue: ${{ steps.issue.outputs.number }}
+      status: ${{ steps.gen.outputs.status }}
+      file: ${{ steps.gen.outputs.file }}
+      model: ${{ steps.gen.outputs.model }}
+      provider: ${{ steps.gen.outputs.provider }}
+      base: ${{ steps.issue.outputs.base }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_ISSUE: ${{ inputs.issue }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+        run: |
+          n="${INPUT_ISSUE:-$EVENT_ISSUE}"
+          [[ "$n" =~ ^[0-9]{1,7}$ ]] || { echo "bad issue number"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/issues/$n" > "$RUNNER_TEMP/issue.json"
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: One model request, apply the edit (nothing is run)
+        id: gen
+        env:
+          AGENT_STOP: ${{ vars.AGENT_STOP }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GO_USE_BALANCE_OFF: ${{ vars.GO_USE_BALANCE_OFF }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+        run: |
+          set +e
+          node tools/agent/run.mjs generate --issue "$RUNNER_TEMP/issue.json" --out "$RUNNER_TEMP/out"
+          set -e
+          r="$RUNNER_TEMP/out/receipt.json"
+          echo "status=$(jq -r '.status' "$r")" >> "$GITHUB_OUTPUT"
+          echo "file=$(jq -r '.file // ""' "$r")" >> "$GITHUB_OUTPUT"
+          echo "model=$(jq -r '.model // ""' "$r")" >> "$GITHUB_OUTPUT"
+          echo "provider=$(jq -r '.provider // ""' "$r")" >> "$GITHUB_OUTPUT"
+          { echo "### Agent worker: issue #${{ steps.issue.outputs.number }}"; echo; echo '```json'; cat "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: agent-out
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+
+  test:
+    needs: generate
+    if: needs.generate.outputs.status == 'edited'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.t.outputs.result }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.generate.outputs.base }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: agent-out
+          path: ${{ runner.temp }}/out
+      - name: Put the edited file in place (path rechecked)
+        env:
+          FILE: ${{ needs.generate.outputs.file }}
+        run: |
+          node tools/agent/run.mjs check-path "$FILE"
+          git ls-files --error-unmatch -- "$FILE" > /dev/null
+          cp "$RUNNER_TEMP/out/edited.txt" "$FILE"
+          git diff --stat
+      - name: Install Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Check scripts and smoke test (no secrets here)
+        id: t
+        run: |
+          set +e
+          timeout 300 godot --headless --path game --import > /dev/null 2>&1
+          XDG_DATA_HOME=$(mktemp -d) timeout 300 godot --headless --path game -s res://tools/check.gd > check.log 2>&1
+          c=$?
+          XDG_DATA_HOME=$(mktemp -d) timeout 600 godot --headless --path game -s res://tools/smoke.gd > smoke.log 2>&1
+          s=$?
+          ok=1
+          # both must exit 0 (a timeout or crash is a failure) and print their success markers
+          [ "$c" = 0 ] && [ "$s" = 0 ] || ok=0
+          grep -q "CHECK DONE, failures: 0" check.log || ok=0
+          grep -q FAILED check.log && ok=0
+          grep -q "SMOKE OK" smoke.log || ok=0
+          grep -qE "SCRIPT ERROR|Parse Error" check.log smoke.log && ok=0
+          tail -30 check.log; tail -30 smoke.log
+          if [ "$ok" = 1 ]; then echo "result=passed" >> "$GITHUB_OUTPUT"; else echo "result=failed" >> "$GITHUB_OUTPUT"; fi
+          echo "check exit $c, smoke exit $s, result ok=$ok" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [generate, test]
+    # Only edits that pass the Godot check and smoke test become PRs; failures go back to the issue.
+    if: needs.generate.outputs.status == 'edited' && needs.test.outputs.result == 'passed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.generate.outputs.base }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: agent-out
+          path: ${{ runner.temp }}/out
+      - name: Revalidate, commit, open the PR, start the full build on it
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ needs.generate.outputs.file }}
+          ISSUE: ${{ needs.generate.outputs.issue }}
+          MODEL: ${{ needs.generate.outputs.model }}
+          PROVIDER: ${{ needs.generate.outputs.provider }}
+          TESTS: ${{ needs.test.outputs.result }}
+        run: |
+          node tools/agent/run.mjs check-path "$FILE"
+          git ls-files --error-unmatch -- "$FILE" > /dev/null
+          cp "$RUNNER_TEMP/out/edited.txt" "$FILE"
+          [ "$(git status --porcelain | wc -l)" = 1 ] || { echo "expected exactly one changed file"; exit 1; }
+          branch="agent/row-$ISSUE-$GITHUB_RUN_ID"
+          title=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '.title' | tr -d '\r\n' | cut -c1-90)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          node tools/agent/run.mjs log --issue "$RUNNER_TEMP/issue.json" --file "$FILE" --provider "$PROVIDER" --model "$MODEL" --tests "$TESTS" --branch "$branch"
+          git add -- "$FILE" AI_HANDOFF.md CHANGELOG.md
+          git commit -q -m "Agent: $title (#$ISSUE)" -m "Written by $PROVIDER/$MODEL from issue #$ISSUE; tests $TESTS."
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
+          body=$(printf 'Closes #%s\n\nAgent PR (tools/agent): one file, `%s`, written by `%s/%s` (plus its AI_HANDOFF.md and CHANGELOG.md lines, taken from the issue).\n\n- Godot check + smoke on the edit: **%s**\n- Full build: dispatched on this branch (see the commit checks)\n- Review: two calibrated reviewers from other model makers (comment below)\n\nThe owner reviews and merges; agents never merge.' "$ISSUE" "$FILE" "$PROVIDER" "$MODEL" "$TESTS")
+          pr=$(jq -n --arg t "Agent: $title" --arg h "$branch" --arg b "$body" '{title:$t,head:$h,base:"main",body:$b}' \
+            | gh api "repos/$GITHUB_REPOSITORY/pulls" --input - --jq '.number')
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/labels" -f "labels[]=agent:pr" > /dev/null || true
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/dispatches" -f ref="$branch" || echo "build dispatch failed"
+          git diff HEAD~1 > "$RUNNER_TEMP/diff.txt"
+          echo "PR #$pr ($branch)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: agent-diff
+          path: ${{ runner.temp }}/diff.txt
+          retention-days: 7
+
+  review:
+    needs: [generate, test, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: agent-diff
+          path: ${{ runner.temp }}/d
+      - name: Two reviews from other model makers (the diff is read as text, never run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.generate.outputs.issue }}
+          WRITER: ${{ needs.generate.outputs.model }}
+          TESTS: ${{ needs.test.outputs.result }}
+          AGENT_STOP: ${{ vars.AGENT_STOP }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GO_USE_BALANCE_OFF: ${{ vars.GO_USE_BALANCE_OFF }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          node tools/agent/run.mjs review --issue "$RUNNER_TEMP/issue.json" --diff "$RUNNER_TEMP/d/diff.txt" --tests "$TESTS" --writer-model "$WRITER" --out "$RUNNER_TEMP/rv"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: agent-review
+          path: ${{ runner.temp }}/rv/review.json
+          retention-days: 7
+
+  report:
+    needs: [generate, test, publish, review]
+    if: always() && needs.generate.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          name: agent-review
+          path: ${{ runner.temp }}/rv
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          name: agent-out
+          path: ${{ runner.temp }}/out
+      - name: Post the outcome, label, release the queue claim, start the next job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.generate.outputs.issue }}
+          PR: ${{ needs.publish.outputs.pr }}
+          STATUS: ${{ needs.generate.outputs.status }}
+          TESTS: ${{ needs.test.outputs.result }}
+        run: |
+          R="repos/$GITHUB_REPOSITORY"
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || exit 0
+          gh api -X DELETE "$R/issues/$ISSUE/labels/agent:running" > /dev/null 2>&1 || true
+          gh api -X DELETE "$R/issues/$ISSUE/labels/agent:ready" > /dev/null 2>&1 || true
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$PR" =~ ^[0-9]+$ ]]; then
+            # the PR exists: report it whatever happened to the review (no review file = review missing)
+            mkdir -p "$RUNNER_TEMP/rv"; rv="$RUNNER_TEMP/rv/review.json"
+            [ -f "$rv" ] || { echo '{"overall":"missing","note":"the review job did not finish; the owner reviews this PR","reviewers":[]}' > "$rv"; }
+            overall=$(jq -r '.overall' "$rv")
+            body=$(jq -r --arg u "$run_url" '"### Agent review (advisory; the owner decides)\n\n**Overall: " + .overall + "**" + (if .note then "\n\n" + .note else "" end) + "\n\n" +
+              ([.reviewers[] | "- `" + .provider + "/" + .model + "` (" + .maker + "): **" + .verdict + "**: " + .summary + (if (.findings|length)>0 then "\n" + ([.findings[] | "  - " + .] | join("\n")) else "" end)] | join("\n")) +
+              (if (.advisory // [] | length) > 0 then "\n\nAdvisory (not calibrated, does not count):\n" + ([.advisory[] | "- `" + .provider + "/" + .model + "`: **" + .verdict + "**: " + .summary + (if (.findings|length)>0 then "\n" + ([.findings[] | "  - " + .] | join("\n")) else "" end)] | join("\n")) else "" end) +
+              "\n\n[run](" + $u + ")"' "$rv")
+            jq -n --arg b "$body" '{body:$b}' | gh api "$R/issues/$PR/comments" --input - > /dev/null
+            case "$overall" in accept) l=agent:review-accept;; changes) l=agent:review-changes;; *) l=agent:review-missing;; esac
+            gh api -X POST "$R/issues/$PR/labels" -f "labels[]=$l" > /dev/null || true
+            gh api -X DELETE "$R/issues/$ISSUE/labels/agent:queued" > /dev/null 2>&1 || true
+            gh api -X DELETE "$R/issues/$ISSUE/labels/agent:failed" > /dev/null 2>&1 || true
+            jq -n --arg b "Agent PR #$PR opened (tests: ${TESTS:-not run}, review: $overall). $run_url" '{body:$b}' | gh api "$R/issues/$ISSUE/comments" --input - > /dev/null
+          else
+            err=$(jq -r '.error // "a job failed before the PR"' "$RUNNER_TEMP/out/receipt.json" 2>/dev/null || echo "a job failed before the PR")
+            [ "$STATUS" = edited ] && [ "$TESTS" = failed ] && err="the edit failed the Godot check or smoke test"
+            gh api -X POST "$R/issues/$ISSUE/labels" -f "labels[]=agent:failed" > /dev/null || true
+            gh api -X DELETE "$R/issues/$ISSUE/labels/agent:queued" > /dev/null 2>&1 || true
+            jq -n --arg b "Agent run failed: $err. $run_url (fix the issue text and re-add agent:queued to retry)" '{body:$b}' | gh api "$R/issues/$ISSUE/comments" --input - > /dev/null
+          fi
+          gh api -X POST "$R/actions/workflows/agent-queue.yml/dispatches" -f ref=main > /dev/null || echo "queue dispatch failed"

@@ -38,6 +38,88 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Financial or usage impact: $0.
 - Questions for the other AI: Is "3 points" the right bar for the two forecast goals? Should the score read an average of the last three years rather than the final year? Is half the right clawback?
 - Recommended next task: human playtest of the first 15 minutes with the new panels; then upgrade systems for lines you already run (frequency, vehicles, stations) so a line is a thing you improve, not only open.
+
+## 2026-12-19 - 3D visual overhaul part 5 (tree canopy, shallows and surf)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: GROUND shader `canopy()` paints tree crowns seen from above (~7 m Voronoi domes lit from the south-west, leaf clumps, fade to the average colour far away) where `leafy` (town fringe, not the urban core, fbm patches) or `wood` (countryside woodlots) cover the ground; new uniforms `autumn`/`bare` are set from `season()` with the 3D trees. New SURF shader + `_surf_run()` in `_shores()`: a 25 m strip on the water side of every shore (lakes: inside the ring, islands: outside, picked by ring orientation) with turquoise shallows and animated breaking foam off beaches, a thin foam line along town seawalls. WATER `deep` colour darker.
+- Branch and commit: claude/project-thread-233vlu (see the PR head)
+- Pull request: 65
+- Files modified: game/map/shaders.gd, game/map/city3d.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, region_smoke.gd kestrel 30, perf.gd; look.gd views f_suburb, h_countryside, g_waterfront and b_downtown inspected by eye.
+- Test results: check.gd 0 failures; SMOKE OK 2026; REGION SMOKE kestrel OK; perf prims 4,381,528 locally (+23k for the surf strips) and 378 draw calls, inside the ~4.54M budget.
+- Known bugs or limitations: the canopy is painted on the ground, so it has no height up close (the 3D trees cover parks and streets there). Very jagged shore rings give small mitre spikes in the surf strip, as they already did in the sand strip. Foam is subtle from high cameras.
+- Financial or usage impact: $0 (no new assets; public repo CI minutes).
+- Questions for the other AI: none.
+- Recommended next task: marinas with moored boats, warmer golden-hour light, denser 3D trees near the camera; then station buildings, elevated rail clearance, airport apron, region overlay style.
+
+## 2026-12-19 - 3D visual overhaul part 4 (surface textures)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: CC0 surface textures on buildings without extra triangles. tools/fetch_assets.sh fetches Poly Haven brick_wall_001 -> ext/brick, concrete_wall_003 -> ext/concrete, roof_09 -> ext/roof. The BUILDING shader samples them as `detail()` = photo / its own 1x1 mip average, so each building keeps its palette hue: brick on reddish low and mid-rise walls (1.2 m tile), concrete stains on all walls and flat roofs (~20 m tile, brightness only), tiles on house roofs. `has_tex` = 0 keeps the old look without the fetched art. city3d `_photo(path)` rebuilds fetched photos with mipmaps (the importer leaves them off, which made grass and asphalt shimmer into noise). tools/gemini_review.py now retries read timeouts and network errors with the same back-off and reports instead of failing the advisory review (run 50448724676 failed on a timeout).
+- Branch and commit: claude/project-thread-233vlu (see the PR head)
+- Pull request: 57
+- Files modified: game/map/shaders.gd, game/map/city3d.gd, tools/fetch_assets.sh, tools/gemini_review.py, game/assets/LICENSES.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, perf.gd, look.gd views e_street, c_close_golden and f_suburb inspected by eye; simulated test of gemini_review.py with urlopen raising TimeoutError (4 attempts, exit 0, message written).
+- Test results: check.gd 0 failures; SMOKE OK 2026; perf prims 4,358,570 locally (CI 4,424,588) against a budget of about 4.54M, 376 draw calls; timeout test passed.
+- Known bugs or limitations: brick only on reddish building colours; textures are mostly visible in close views (from far away they average out by design). Gemini still scores the look 3.5/10; the remaining gaps are trees, water and street life.
+- Financial or usage impact: $0 (CC0 textures, public repo CI minutes, free Gemini tier).
+- Questions for the other AI: none.
+- Recommended next task: dense tree canopy, deep water with shoreline foam, marinas and boats, warmer golden-hour light (targets are the owner's concept images in project files rails-or-roads/overhaul-m1/concept_target_*.png; keep landmarks and names fictional).
+
+## 2026-12-19 - Agent PRs log themselves (AI_HANDOFF + CHANGELOG)
+- Date: 2026-12-19
+- AI responsible: Claude (Opus)
+- Game: Right of Way
+- Department: engineering (tools)
+- Task completed: Codex flagged agent PR 59 for missing the AGENTS.md rule 11 log lines. The publish job now runs `run.mjs log`, which adds an AI_HANDOFF.md entry (every template field) and a CHANGELOG.md line, from the issue's optional `Changelog:` line or its title (`Changelog: none` skips it). A model never writes them.
+- Branch and commit: claude/project-thread-h5mhpv, see the PR head
+- Pull request: 61
+- Files modified: tools/agent/lib.mjs, tools/agent/run.mjs, tools/agent/test/lib.test.mjs, tools/agent/README.md, .github/workflows/agent-worker.yml, AI_HANDOFF.md
+- Tests actually performed: node --test tools/agent/test/*.test.mjs; tools/ci-guard.mjs; actionlint 1.7.12; `run.mjs log` dry run on copies of the real files
+- Test results: 13/13 pass, lint clean, dry run output as expected
+- Known bugs or limitations: two agent PRs open at once both touch the top of the changelog and handoff, so the second to merge may need main merged in
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: owner review and merge; then queue the GTHA display-name jobs
+
+## 2026-12-19 - Agent job #49: original festival names
+- AI: Gemini (gemini-3.8-flash, agent worker) wrote the edit; Claude (CTO) added this entry and the changelog line after Codex asked for them.
+- Game: Right of Way. Branch: agent/row-49-50445429029 (PR 59).
+- Files: game/map/festivals.gd, CHANGELOG.md, AI_HANDOFF.md.
+- What: display name "The Ex (CNE)" -> "The Lakeside Exhibition" and one ION mention -> "the light rail". Festival ids ("cne", "oktober") and all numbers unchanged, so saves and sim keys are untouched.
+- Tests (simulated, agent test job): Godot check.gd 0 failures, smoke.gd OK.
+- Review: agent panel missing (Go allowance used up); Codex reviewed (asked for these log entries).
+- Next: remaining brand names (Caribana and others) in a later job.
+
+## 2026-12-19 - Agent job queue (PR 48) and its fallbacks (PR 58)
+- Date: 2026-12-19
+- AI responsible: Claude (Opus)
+- Game: Right of Way
+- Department: engineering
+- Task completed: Agent job queue for owner-written single-file jobs (tools/agent, agent-worker/agent-queue/agent-tools workflows; PR 48, merged). This PR adds the fallbacks the first live runs needed: a busy writer (HTTP 429/5xx/no answer) gets one more try after 20 s, then the next writer (Gemini, Go, Groq) takes the job; reviewers whose zero-spend check fails (Go weekly allowance used up) are skipped for the next maker; all requests share an 11-minute budget so the 15-minute job always writes its receipt. OpenRouter (owner's free-tier key, 50 requests a day): a writer after Gemini (free DeepSeek, then GLM, then Qwen, picked at run time from /models with price 0), so Groq stays free to review; and one advisory reviewer shown on the PR that never counts toward the verdict (not calibrated).
+- Branch and commit: claude/project-thread-h5mhpv
+- Pull request: 48 (merged), 58
+- Files modified: tools/agent/run.mjs, tools/agent/lib.mjs, tools/agent/test/lib.test.mjs, tools/agent/README.md, AI_HANDOFF.md
+- Tests actually performed: simulated only (mocked fetch): Gemini 503 twice then Groq writes; Go meter rate-limited then Groq reviews; time budget used up writes a receipt with the reason; Gemini busy then OpenRouter DeepSeek writes, Groq reviews, GLM advisory; unit tests 12/12; ci-guard OK.
+- Test results: all pass. First live runs (issues 49, 50; run 50444629454) failed on Gemini 503 "high demand" before this fix.
+- Known bugs or limitations: when Groq writes, Groq cannot also review (same maker), so until the Go plan resets those PRs get no agent verdict and need Codex or the owner. One accept alone never counts as "accept".
+- Financial or usage impact: $0 (public repo minutes; free tiers and the owner's existing Go plan).
+- Questions for the other AI: none.
+- Recommended next task: after PR 47's merge, queue the GTHA display-name jobs (tables.json, region.json, places.gd); keep sim "ev" keys unchanged.
+
+## 2026-12-19 - 3D visual overhaul part 3 (lamps, shores, ribbon winding)
+- AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (restarted from main after PR 47).
+- Files: game/map/city3d.gd, game/map/shaders.gd, CHANGELOG.md.
+- What: ribbon() can write UVs (distance along, -1..1 across) and now winds triangles to face up (they faced down, so lit materials shaded them as if lit from below); road shader draws street-lamp pools and heads from those UVs; _shores() adds beaches (islands, countryside lakes) and seawalls (in town, by the ground shader's town falloff); local street colours toned for the now-lit ribbons.
+- Tests (simulated, software renderer): check.gd 0 failures, smoke.gd OK, region_smoke kestrel 30 OK, perf.gd 4.36M prims / 376 draw calls (limit 4.54M), look.gd renders reviewed.
+- Review: needs Codex (non-Claude).
+- Next: station buildings, elevated rail clearance, lit windows that read at distance.
+
 ## 2026-12-18 - 3D visual overhaul part 2 (Gemini review asks)
 - AI: Claude (CTO). Game: Right of Way. Branch: claude/project-thread-233vlu (PR 47).
 - Files: game/map/label_declutter.gd (new), city3d.gd, shaders.gd, kit_mesh.gd, citizens.gd, street_life.gd, tools/gemini_review.py.

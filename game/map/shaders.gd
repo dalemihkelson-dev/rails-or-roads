@@ -13,6 +13,11 @@ uniform float snow = 0.0;
 uniform float late = 0.0;
 uniform float bay_w = 0.028;
 uniform vec3 sky_tint = vec3(0.55, 0.68, 0.82);
+// CC0 surface photos (Poly Haven, fetched by the build); has_tex = 0 keeps the plain look
+uniform sampler2D brick_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stain_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tile_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float has_tex = 0.0;
 // UV.x: a random number per building; UV.y: 0 house or low-rise, 0.5 mid-rise, 1 tower, -1 rooftop plant.
 // UV2.x: height of the building's roof (map units).
 varying vec3 wpos;
@@ -22,6 +27,12 @@ varying float roof_y;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n21(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+// a photo's colour relative to its own average: multiplies a building's colour without changing its hue
+vec3 detail(sampler2D t, vec2 uv) {
+	vec3 avg = textureLod(t, vec2(0.5), 12.0).rgb;
+	return clamp(texture(t, uv).rgb / max(avg, vec3(0.02)), vec3(0.0), vec3(2.2));
+}
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -68,6 +79,16 @@ void fragment() {
 		float streak = n21(vec2(along * 40.0, wpos.y * 3.0 + seed * 9.0));
 		float ao = mix(0.5, 1.0, smoothstep(0.0, 0.045, wpos.y));
 		vec3 wall = base * (0.9 + 0.12 * streak);
+		if (has_tex > 0.5) {
+			// 1 map unit = 100 m: brick photo tiles every 1.2 m, weather stains every ~20 m
+			vec2 wuv = vec2(along, wpos.y);
+			bool brick = cls < 0.75 && base.r > base.g * 1.12 && base.r > base.b * 1.2;
+			if (brick) {
+				wall *= mix(vec3(1.0), detail(brick_tex, wuv / 0.012 + seed * 7.0), 0.8);
+			}
+			float st = lum(detail(stain_tex, wuv / vec2(0.2, 0.14) + seed * 3.0));
+			wall *= mix(1.0, st, brick ? 0.25 : 0.4);
+		}
 		float win;
 		if (curtain) {
 			// glass curtain wall: thin mullions, a spandrel band at each floor
@@ -139,6 +160,14 @@ void fragment() {
 		float seam = 1.0 - 0.12 * smoothstep(0.92, 1.0, fract(dot(wpos.xz, vec2(0.7, 0.7)) * 70.0 + seed));
 		float g = n21(wpos.xz * 600.0) * 0.4 + n21(wpos.xz * 90.0) * 0.6;
 		rc *= (0.82 + 0.3 * g) * seam;
+		if (has_tex > 0.5) {
+			if (cls < 0.2 && k >= 0.3) {
+				// houses: clay or slate tiles (4 m tile photo), hue kept from the house's palette
+				rc *= mix(vec3(1.0), detail(tile_tex, wpos.xz / 0.04 + seed * 5.0), 0.8);
+			}
+			// flat roofs and all roofs from afar: weathering
+			rc *= mix(1.0, lum(detail(stain_tex, wpos.xz / 0.15 + seed * 2.0)), 0.45);
+		}
 		ALBEDO = mix(rc, vec3(0.9, 0.92, 0.95), snow * 0.92);
 		ROUGHNESS = 0.95;
 		// a few small rooftop lights (points, not whole patches of roof)
@@ -150,6 +179,45 @@ void fragment() {
 			EMISSION += vec3(1.0, 0.05, 0.02) * spot * step(0.55, sin(TIME * 2.6 + wpos.x * 3.0)) * (0.4 + night * 6.0);
 		}
 	}
+}
+"""
+
+## Surf along shores: turquoise shallows off beaches and white foam where small waves break.
+## UV.x: distance along the shore; UV.y: -1..1 across (COLOR.g says which edge is the shore).
+const SURF := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled;
+uniform float night = 0.0;
+varying float f;
+varying float urban;
+varying float along;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n21(vec2 p) { vec2 i = floor(p); vec2 q = fract(p); q = q * q * (3.0 - 2.0 * q);
+	return mix(mix(h21(i), h21(i + vec2(1, 0)), q.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), q.x), q.y); }
+void vertex() {
+	f = COLOR.g > 0.5 ? (UV.y + 1.0) * 0.5 : (1.0 - UV.y) * 0.5;
+	urban = COLOR.r;
+	along = UV.x;
+}
+void fragment() {
+	float d = f * 0.25;                          // map units from the shoreline (strip is 25 m wide)
+	float d0 = mix(0.06, 0.018, urban);          // where the sand or the seawall ends
+	float x = max(d - d0, 0.0);
+	float brk = n21(vec2(along * 90.0, 0.0)) * 0.5 + n21(vec2(along * 300.0, d * 200.0)) * 0.5;
+	// a line of foam at the water's edge, and a couple of waves rolling in behind it
+	float edge = 1.0 - smoothstep(0.004, 0.02 + 0.012 * brk, x);
+	float roll = fract(x * 14.0 + TIME * 0.05 + brk * 0.4);
+	float waves = smoothstep(0.8, 0.97, roll) * (1.0 - smoothstep(0.0, 0.14, x)) * smoothstep(0.3, 0.5, brk);
+	float foam = max(edge, waves * 0.7) * mix(1.0, 0.55, urban) * (0.75 + 0.25 * brk);
+	// shallows: lighter, greener water fading into the lake's own colour
+	float shallow = (1.0 - urban) * (1.0 - smoothstep(0.0, 0.17, x)) * 0.5;
+	vec3 sh = vec3(0.07, 0.3, 0.3);
+	ALBEDO = mix(sh, vec3(0.93, 0.95, 0.95), clamp(foam, 0.0, 1.0));
+	ALPHA = clamp(max(shallow, foam * 0.9), 0.0, 1.0) * step(d0 * 0.5, d);
+	ROUGHNESS = mix(0.15, 0.7, foam);
+	SPECULAR = 0.5;
+	EMISSION = vec3(0.02, 0.03, 0.04) * night * foam;
+	ALBEDO *= mix(1.0, 0.25, night);
 }
 """
 
@@ -178,7 +246,17 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.9, 0.55, snow), 0.16, wet);
 	SPECULAR = mix(0.3, 0.85, wet);
 	METALLIC = wet * 0.08;
-	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * 0.55;
+	// street lamps every ~35 m on both kerbs (UV.x = distance along, UV.y = -1..1 across;
+	// surfaces without UVs, like markings and sidewalks, keep the plain glow)
+	float lit = 0.55;
+	if (UV != vec2(0.0)) {
+		float sp = 0.25;
+		float a = fract(UV.x / sp + step(0.0, UV.y) * 0.5) - 0.5;   // lamps staggered side to side
+		float pool = exp(-a * a * 28.0) * smoothstep(-0.2, 1.0, abs(UV.y));
+		float head = (1.0 - smoothstep(0.015, 0.03, abs(a) * sp)) * smoothstep(0.82, 0.95, abs(UV.y));
+		lit = 0.12 + 0.9 * pool + 6.0 * head;
+	}
+	EMISSION = vec3(1.0, 0.62, 0.28) * COLOR.a * night * lit;
 }
 """
 
@@ -203,7 +281,7 @@ const WATER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform float night = 0.0;
-uniform vec3 deep : source_color = vec3(0.015, 0.09, 0.16);
+uniform vec3 deep : source_color = vec3(0.012, 0.06, 0.11);
 uniform vec3 shallow : source_color = vec3(0.04, 0.2, 0.28);
 uniform vec3 sky_col = vec3(0.55, 0.7, 0.85);
 varying vec3 wpos;
@@ -289,6 +367,9 @@ uniform int n_towns = 0;
 // paving around apartment, office and shop buildings (a mask painted by city3d.gd)
 uniform sampler2D paved : filter_linear;
 uniform vec4 paved_rect = vec4(0.0, 0.0, 0.0, 0.0);
+// seasons for the tree canopy painted on the ground (same values as the 3D trees)
+uniform float autumn = 0.0;
+uniform float bare = 0.0;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float lum(vec3 c) { return dot(c, vec3(0.333)); }
@@ -296,6 +377,37 @@ float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 float n21(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * n21(p); p *= 2.03; a *= 0.5; } return v; }
+// Tree canopy seen from above: crowns ~7 m across (1 map unit = 100 m), each lit on its
+// sun side and shaded where it meets the next. Returns rgb and the crown height (0..1) in a.
+vec4 canopy(vec2 wp) {
+	vec2 p = wp / 0.07;
+	vec2 ip = floor(p);
+	float best = 9.0;
+	vec2 bo = vec2(0.0);
+	float bh = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = ip + vec2(float(x), float(y));
+			float hx = h21(c);
+			float hy = h21(c + 17.3);
+			vec2 o = c + vec2(hx, hy) * 0.8 + 0.1 - p;
+			float r = 0.75 + 0.4 * h21(c + 5.1);
+			float d = length(o) / r;
+			if (d < best) { best = d; bo = o / r; bh = h21(c + 9.7); }
+		}
+	}
+	// a dome per crown: brighter on its sun side, dark in the gaps between crowns
+	float crown = sqrt(clamp(1.0 - best * best, 0.0, 1.0));
+	float sun = dot(-bo, normalize(vec2(-0.6, 0.8)));
+	float shade = mix(0.18, 1.0, crown) * (0.8 + 0.45 * sun * crown);
+	shade *= 0.8 + 0.4 * n21(p * 5.0 + bh * 40.0);   // clumps of leaves
+	vec3 leaf = mix(vec3(0.08, 0.16, 0.05), vec3(0.2, 0.29, 0.08), bh);
+	leaf = mix(leaf, mix(vec3(0.5, 0.22, 0.05), vec3(0.6, 0.42, 0.08), bh), autumn * step(0.25, bh));
+	leaf = mix(leaf, vec3(0.26, 0.23, 0.19), bare * 0.8);
+	// from far away single crowns would shimmer: blend to their average
+	float aa = clamp(1.4 - 1.2 * fwidth(p.x), 0.0, 1.0);
+	return vec4(leaf * mix(0.62, shade, aa), crown);
+}
 void fragment() {
 	float urban = 0.0;
 	for (int i = 0; i < n_towns; i++) {
@@ -329,6 +441,16 @@ void fragment() {
 		float a = lum(texture(tex, wpos.xz * 0.35).rgb) / avg;
 		float b = lum(texture(tex, wpos.xz * 0.043 + 0.37).rgb) / avg;
 		c *= mix(1.0, clamp(a * 0.5 + b * 0.5, 0.4, 1.8), 0.45 * (1.0 - urban * 0.6));
+	}
+	// tree cover: leafy neighbourhoods around town centres, woodlots and stream valleys out in the country
+	float leafy = town * (1.0 - smoothstep(0.3, 0.7, urban)) * smoothstep(0.4, 0.56, fbm(wpos.xz * 0.9 + 3.0));
+	float wood = (1.0 - town) * smoothstep(0.56, 0.64, fbm(wpos.xz * 0.22 + 11.0));
+	float cover = max(leafy * 0.9, wood);
+	if (cover > 0.01) {
+		vec4 cn = canopy(wpos.xz);
+		// ragged edges: crowns, not a hard outline
+		float edge = smoothstep(0.0, 0.25, cover - (1.0 - cn.a) * 0.35);
+		c = mix(c, cn.rgb, edge);
 	}
 	float paved_v = 0.0;
 	if (paved_rect.z > 0.0) {
