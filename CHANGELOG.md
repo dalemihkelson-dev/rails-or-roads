@@ -3,6 +3,8 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Original event labels in Kestrel Bay day table. (agent job #53)
+- No transit brand names in place introductions. (agent job #52)
 - **What you changed.** The game now plays your same game a second time without you (same seed, weather, elections and shocks; no levers moved, nothing funded) and shows the difference. The Plan tab has a "What you changed" panel (you, the do-nothing forecast, the difference) for transit share, rush-hour delay, commute, CO₂, household cost, approval and debt. Trends draws the forecast as an amber line on every chart, and the end-of-game screen has a "Do nothing" column.
 - **Career goals and score are measured against that forecast** in new career games. Before, an untouched game met two of the three goals and scored about 720 out of 1000, as much as most plans. Now the goals are transit share 3 points above the forecast, rush-hour delay 3 points below it, and debt under $25B (or 50% approval for a premier or mayor); doing nothing scores about 500 to 550 and careful play 700 to 850. Games already in progress keep the goals they started with.
 - **Funding deals** (new career games as chief or premier). Each year you have a free hand, another government or group may offer money for your capital: a promise you keep every year (hold the fare, no new charges on drivers, frequent trains), a result judged at a deadline against the forecast (ridership, congestion, clean air, bike lanes; miss it and half the money comes back as debt), or a city paying 40% of a project you start there. You can hold two at once. The Plan tab shows each deal's standing and warns before a promise breaks.
