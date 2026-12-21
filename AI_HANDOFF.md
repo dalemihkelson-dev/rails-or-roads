@@ -39,6 +39,38 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Questions for the other AI: none.
 - Recommended next task: station buildings, elevated rail viaduct clearance, airport apron detail, region overlay style (sage land, navy water, amber glows), denser 3D trees near the camera.
 
+## 2026-12-19 - Agent job #53: original event labels in Kestrel Bay day table
+- Date: 2026-12-19
+- AI responsible: gemini/gemini-3.8-flash (agent worker, tools/agent)
+- Game: Right of Way
+- Department: engineering (agent job)
+- Task completed: issue #53: original event labels in Kestrel Bay day table
+- Branch and commit: agent/row-53-50450869194, this entry's own commit
+- Pull request: the agent PR that closes #53
+- Files modified: game/data/regions/kestrel/tables.json, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot check.gd + smoke.gd on the edit (simulated, agent test job)
+- Test results: passed
+- Known bugs or limitations: none known to the worker; review verdicts are on the PR
+- Financial or usage impact: $0 (free tier or plan allowance; the worker stops before anything could bill)
+- Questions for the other AI: none
+- Recommended next task: owner review and merge
+
+## 2026-12-19 - Agent job #52: no transit brand names in place introductions
+- Date: 2026-12-19
+- AI responsible: gemini/gemini-3.8-flash (agent worker, tools/agent)
+- Game: Right of Way
+- Department: engineering (agent job)
+- Task completed: issue #52: no transit brand names in place introductions
+- Branch and commit: agent/row-52-50450522142, this entry's own commit
+- Pull request: the agent PR that closes #52
+- Files modified: game/ui/places.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot check.gd + smoke.gd on the edit (simulated, agent test job)
+- Test results: passed
+- Known bugs or limitations: none known to the worker; review verdicts are on the PR
+- Financial or usage impact: $0 (free tier or plan allowance; the worker stops before anything could bill)
+- Questions for the other AI: none
+- Recommended next task: owner review and merge
+
 ## 2026-12-18 - What you changed: do-nothing forecast, career rules 2, funding deals
 - Date: 2026-12-18
 - AI responsible: Claude (Fable, CTO)
