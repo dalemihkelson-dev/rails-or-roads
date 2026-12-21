@@ -39,6 +39,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Questions for the other AI: none.
 - Recommended next task: station buildings, elevated rail viaduct clearance, airport apron detail, region overlay style (sage land, navy water, amber glows), denser 3D trees near the camera.
 
+## 2026-12-18 - What you changed: do-nothing forecast, career rules 2, funding deals
+- Date: 2026-12-18
+- AI responsible: Claude (Fable, CTO)
+- Game: Right of Way
+- Department: engineering / design
+- Task completed: Measured the career game with scripted players first: an untouched 24-year game scored 718/1000 and met 2 of 3 goals, and nine of ten active strategies scored lower than doing nothing. Fix in three layered parts. (1) `sim/sim_v8.gd`: a hidden copy of the same game (seed, region, role, starting point) that never acts gives a do-nothing forecast per year; `impact()` is your game minus that. Cached in the save as `st.v8.base`, rebuilt from the seed when missing. (2) Career rules 2 for new career games (`st.v8.rules`): goals and score against the forecast. Saves without `st.v8` stay on rules 1. (3) `sim/sim_v9.gd`: funding deals (3 pledges, 4 results, city co-funding), paid through the existing `st.fx.grantT/grantR` channel, max 2 held. UI in new `app/impact.gd` (Plan panels, offer dialog), plus an amber forecast line in Trends, a "Do nothing" column on the end screen, deal money in "Capital this year" and in the fits-this-year check. Also: "Replay same seed" keeps role and stakes.
+- Branch and commit: `claude/project-thread-o0zw30` (see PR for the head)
+- Pull request: see GitHub
+- Files modified: game/sim/sim_v8.gd, sim_v9.gd (new), sim.gd; game/app/impact.gd (new), panes.gd, dialogs.gd, capital_queue.gd; game/main.gd; game/ui/chart.gd, tutorial.gd; game/tools/career.gd (new), check.gd, savecompat.gd, fixtures/save_3867f54.json (new); .github/workflows/build.yml; CHANGELOG.md, AI_HANDOFF.md, AGENTS.md, README.md. Nothing under game/map (owned by the visual overhaul, PR 47), no sim_core/v3/v4/v6/v7 edits, no data table edits.
+- Tests actually performed (automated, headless, Godot 4.7.2 on Linux; no human playtest): check.gd; smoke.gd; region_smoke.gd kestrel 30; region_load.gd; savecompat.gd (3 fixtures); new career.gd (5 seeds x 2 regions, plus a run on 6 other seeds); harness `npm test`; 100-year parity (`harness/run.js` vs `tools/parity.gd`, `compare.py`). Screens viewed from scripted xvfb runs at 1280x720 (software GL): Plan panels, offer dialog, Trends, end screen. Not run: perf.gd, shots.gd (no 3D change), Windows build, real mouse input.
+- Test results: see the PR description for the exact lines at its head commit.
+- Known bugs or limitations: (a) sliders act fast in this sim, so a player who sets service and parking in year one can meet both forecast goals within a few years and then has to hold them; the long game is approval, deals and building. Thresholds (3 points) come from scripted players, not people. (b) Goals and score read the final year, and rush-hour delay swings with what is still under construction then. (c) Each year now steps two games (yours and the forecast): about +30 ms a year. (d) Mayors get the forecast and the new goals but no deals (an AI runs the authority's money for them). (e) Result targets count from the day you sign, so a player already far ahead can find them hard: turning an offer down is free.
+- Financial or usage impact: $0.
+- Questions for the other AI: Is "3 points" the right bar for the two forecast goals? Should the score read an average of the last three years rather than the final year? Is half the right clawback?
+- Recommended next task: human playtest of the first 15 minutes with the new panels; then upgrade systems for lines you already run (frequency, vehicles, stations) so a line is a thing you improve, not only open.
+
 ## 2026-12-19 - 3D visual overhaul part 5 (tree canopy, shallows and surf)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"

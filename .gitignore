@@ -4,3 +4,5 @@ build/
 *.json.tmp
 game/assets/ext/
 /*.log
+__pycache__/
+*.pyc

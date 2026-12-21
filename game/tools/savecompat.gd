@@ -95,6 +95,10 @@ func _check_sim(name: String, path: String) -> Array:
 				errs.append("%s: round-trip %s %s != %s" % [name, k, str(sim2.st.get(k)), str(sim.st.get(k))])
 		if GameSim.region_of(copy) != GameSim.region_of(path):
 			errs.append("%s: round-trip region %s != %s" % [name, GameSim.region_of(copy), GameSim.region_of(path)])
+		# career rules and funding deals (saves from sim_v8/v9 on) survive too
+		var deal_ids := func(g) -> Array: return g.deals_active().map(func(d): return "%s %d %.6f" % [d.id, int(d.by), float(d.paid)])
+		if sim2.rules() != sim.rules() or deal_ids.call(sim2) != deal_ids.call(sim):
+			errs.append("%s: round-trip career rules or deals changed" % name)
 		for id in sim.st.proj:
 			if sim2.st.proj.get(id, {}).get("status") != sim.st.proj[id].status:
 				errs.append("%s: round-trip project %s status changed" % [name, id])
