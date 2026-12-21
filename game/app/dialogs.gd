@@ -198,8 +198,9 @@ func _new_game_dialog() -> void:
 	g.add_child(UI.label("Scenario", 14))
 	var scn = OptionButton.new()
 	var scn_keys = app.sim.SCN.keys()
+	var pick := {"rid": Region.id, "desc": null}  # the region chosen in this dialog, for scenario text
 	for k in scn_keys:
-		scn.add_item(app.sim.scn(k).label)
+		scn.add_item(_scn_for(app.sim, pick.rid, k).label)
 	g.add_child(scn)
 	g.add_child(UI.label("Starting point", 14))
 	var wi = OptionButton.new()
@@ -223,7 +224,13 @@ func _new_game_dialog() -> void:
 			for k in whatifs:
 				wi_keys.append(k)
 				wi.add_item(whatifs[k].label)
-			wi.selected = 0)
+			wi.selected = 0
+			# scenarios carry the region's own names and targets (Codex review, PR 29)
+			pick.rid = regions[i]
+			for j in scn_keys.size():
+				scn.set_item_text(j, _scn_for(app.sim, pick.rid, scn_keys[j]).label)
+			if pick.desc:
+				pick.desc.text = _scn_for(app.sim, pick.rid, scn_keys[scn.selected]).desc)
 	g.add_child(UI.label("Game length", 14))
 	var yrs = OptionButton.new()
 	var lens = [[24, true, "One career: 24 years, to 2050 (you can lose)"], [50, true, "Long career: 50 years (you can lose)"], [100, false, "Sandbox: 100 years, no goals, can't lose"]]
@@ -231,9 +238,10 @@ func _new_game_dialog() -> void:
 		yrs.add_item(ln[2])
 	g.add_child(yrs)
 	v.add_child(g)
-	var desc = UI.note(app.sim.scn(scn_keys[0]).desc)
+	var desc = UI.note(_scn_for(app.sim, pick.rid, scn_keys[0]).desc)
+	pick.desc = desc
 	v.add_child(desc)
-	scn.item_selected.connect(func(i): desc.text = app.sim.scn(scn_keys[i]).desc)
+	scn.item_selected.connect(func(i): desc.text = _scn_for(app.sim, pick.rid, scn_keys[i]).desc)
 	var h = HBoxContainer.new()
 	h.add_child(UI.button("Same seed as now", func(): seed_box.value = app.sim.st.seed))
 	h.add_child(UI.button("Start", func():
@@ -248,6 +256,7 @@ func _new_game_dialog() -> void:
 			var s2 = GameSim.new()
 			s2.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
 			s2.save_to(app.SAVE_PATH)
+			app._clear_rollback()  # the old region's yearly checkpoints must not show in the new game (Codex, PR 29)
 			var flag = FileAccess.open(app.NEW_GAME_FLAG, FileAccess.WRITE)
 			if flag:
 				flag.store_string("1")
@@ -269,6 +278,13 @@ func _new_game_dialog() -> void:
 
 
 ## Another region's starting points (tables.json WHATIF), read without switching region.
+## A scenario as region rid words it: the shared SCN entry plus that region's "scenarios"
+## override, the same merge GameSim.scn() does for the current region.
+static func _scn_for(sim, rid: String, k: String) -> Dictionary:
+	var o = Region.peek(rid).get("scenarios", {}).get(k)
+	return sim.SCN[k].merged(o, true) if o is Dictionary else sim.SCN[k]
+
+
 static func _region_whatifs(rid: String) -> Dictionary:
 	var f = FileAccess.open("res://data/regions/%s/tables.json" % rid, FileAccess.READ)
 	var j = JSON.parse_string(f.get_as_text()) if f else null

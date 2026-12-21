@@ -67,6 +67,12 @@ jobs:
           grep -q "REGION SMOKE kestrel OK" region.log
           ! grep -E "SCRIPT ERROR" region.log
 
+      - name: Loading a save from another region
+        run: |
+          XDG_DATA_HOME=$(mktemp -d) RR_TEST_PROFILE=1 timeout 200 godot --headless --path game -s res://tools/region_load.gd 2>&1 | tee region_load.log
+          grep -q "XLOAD OK" region_load.log
+          ! grep -E "SCRIPT ERROR" region_load.log
+
       - name: Old saves still load (save compatibility)
         run: |
           # refusal test in its own throwaway profile: a stand-in "player" autosave must survive

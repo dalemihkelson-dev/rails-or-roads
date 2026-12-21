@@ -29,7 +29,7 @@ func _initialize():
 	m._new_game_dialog(); await process_frame; _walk(m.modal_layer); m._close_modal(); await process_frame
 	m._paper(); await process_frame; _walk(m.modal_layer); m._close_modal(); await process_frame
 	_walk(m.loading) if m.loading else null
-	for g in ["GO", "Metrolinx", "HST", "cordon charge", "levy"]:
+	for g in ["Horseshoe Rail", "Horseshoe Transit", "HST", "cordon charge", "levy"]:
 		out.append("gloss|" + UI.gloss("the " + g + " thing"))
 	var f = FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	f.store_string("\n".join(out))

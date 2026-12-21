@@ -1,0 +1,64 @@
+name: agent-queue
+
+# Starts the next queued agent job (tools/agent/README.md): the oldest open issue that the owner opened and
+# labelled agent:queued, skipping any whose File: is already changed by an open non-agent PR (no clashes with
+# human/AI branches such as the visual overhaul) or whose Blocked-by: PR is still open.
+# Runs every 30 minutes and after each worker run. One job at a time; daily cap AGENT_QUEUE_DAILY_MAX (default 24).
+# Owner stop switch: variable AGENT_STOP must be exactly "off".
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-queue
+  cancel-in-progress: false
+
+jobs:
+  next:
+    if: vars.AGENT_STOP == 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Pick and start the next job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAILY_MAX: ${{ vars.AGENT_QUEUE_DAILY_MAX }}
+        run: |
+          R="repos/$GITHUB_REPOSITORY"
+          busy=$(gh api "$R/actions/workflows/agent-worker.yml/runs?per_page=20" --jq '[.workflow_runs[] | select(.status != "completed") | select(.event == "workflow_dispatch" or (.event == "issues"))] | length')
+          if [ "$busy" != 0 ]; then echo "A worker run is active; the next one starts when it reports." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          max="${DAILY_MAX:-24}"; [[ "$max" =~ ^[0-9]{1,3}$ ]] || max=24
+          today=$(date -u +%Y-%m-%d)
+          done_today=$(gh api "$R/actions/workflows/agent-worker.yml/runs?event=workflow_dispatch&created=%3E%3D$today&per_page=1" --jq '.total_count')
+          if [ "$done_today" -ge "$max" ]; then echo "Daily cap reached ($done_today/$max)." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          # stale claims (worker run died without reporting): clear agent:running when nothing is active
+          for n in $(gh api "$R/issues?state=open&labels=agent:running&per_page=50" --jq '.[].number'); do
+            gh api -X DELETE "$R/issues/$n/labels/agent:running" > /dev/null || true
+          done
+          gh api "$R/issues?state=open&labels=agent:queued&per_page=100&sort=created&direction=asc" > issues.json
+          echo '{}' > prs.json
+          for pr in $(gh api "$R/pulls?state=open&per_page=100" --jq '.[] | "\(.number):\(.head.ref)"'); do
+            n=${pr%%:*}; ref=${pr#*:}
+            agent=false; [[ "$ref" == agent/* ]] && agent=true
+            files=$(gh api "$R/pulls/$n/files?per_page=100" --jq '[.[].filename]')
+            jq --arg n "$n" --argjson a "$agent" --argjson f "$files" '. + {($n): {open: true, agent: $a, files: $f}}' prs.json > p.tmp && mv p.tmp prs.json
+          done
+          pick=$(node tools/agent/run.mjs pick --issues issues.json --prs prs.json)
+          echo "$pick" | jq -r '.skipped[] | "- #\(.number) skipped: \(.why)"' >> "$GITHUB_STEP_SUMMARY"
+          n=$(echo "$pick" | jq -r '.pick // empty')
+          if [ -z "$n" ]; then echo "Nothing to start." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          gh api -X POST "$R/issues/$n/labels" -f "labels[]=agent:running" > /dev/null
+          gh api -X POST "$R/actions/workflows/agent-worker.yml/dispatches" -f ref=main -f "inputs[issue]=$n"
+          echo "Started issue #$n ($((done_today + 1))/$max today)." | tee -a "$GITHUB_STEP_SUMMARY"

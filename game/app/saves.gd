@@ -92,14 +92,35 @@ func _save_as_dialog() -> void:
 
 func _peek(path: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY or not d.has("st"):
+	if typeof(d) != TYPE_DICTIONARY or typeof(d.get("st")) != TYPE_DICTIONARY:
 		return {}
 	var st: Dictionary = d.st
-	var h: Dictionary = st.hist[-1] if st.get("hist", []).size() else {}
+	if st.has("hist") and typeof(st.hist) != TYPE_ARRAY:
+		return {}
+	var hist: Array = st.get("hist", [])
+	var h: Dictionary = {}
+	if not hist.is_empty() and typeof(hist[-1]) == TYPE_DICTIONARY:
+		h = hist[-1]
 	return {"year": int(st.get("year", 0)), "seed": int(st.get("seed", 0)), "share": h.get("share", 0.0), "appr": h.get("appr", 0.0)}
 
 
 func _load_path(path: String) -> void:
+	var rid := GameSim.region_of(path)
+	if rid != Region.id:
+		# a save from another region: its tables only load with a new sim, so check it reads,
+		# make it the autosave and reload the scene (main picks the region from the autosave).
+		# The rollback checkpoints belong to the other region's game, so they go (Codex, PR 29).
+		var old := Region.id
+		Region.use(rid)
+		var s2 = GameSim.new()
+		if not s2.load_from(path):
+			Region.use(old)
+			app._toast("That save could not be read.")
+			return
+		s2.save_to(app.SAVE_PATH)
+		_clear_rollback()
+		app.get_tree().reload_current_scene()
+		return
 	if not app.sim.load_from(path):
 		app._toast("That save could not be read.")
 		return
