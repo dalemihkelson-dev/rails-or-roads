@@ -9,6 +9,7 @@ const Chart := preload("res://ui/chart.gd")
 const Places := preload("res://ui/places.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
 const Festivals := preload("res://map/festivals.gd")
+const ImpactView := preload("res://app/impact.gd")
 
 var app
 
@@ -50,7 +51,7 @@ func _kpis() -> void:
 				share = minf(share, have / b)
 	var cap_note := ("%d building" % building if building else "to spend on new lines") + ((", %d waiting" % wait_n) if wait_n else "") + ((", %d%% funded" % roundi(share * 100)) if share < 1.0 else "")
 	if fin.has("free"):
-		it.insert(4, ["Capital this year", UI.money(fin.free + fin.fedT + fin.fedR), 0.0, true, cap_note])
+		it.insert(4, ["Capital this year", UI.money(fin.free + fin.fedT + fin.fedR + app.sim.deal_income("t") + app.sim.deal_income("r")), 0.0, true, cap_note])
 	var more: bool = bool(app.settings._prefs().get("kpi_more", false))
 	var core := ["Population", "Avg commute", "Transit share", "Rush-hour delay", "Capital this year", "Authority debt", "Approval"]
 	for row in it:
@@ -75,7 +76,7 @@ func _kpis() -> void:
 		s.set_content_margin_all(8)
 		pc.add_theme_stylebox_override("panel", s)
 		if row[0] == "Capital this year":
-			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants. If your projects need more than this, each gets the same share (\"70% funded\"), so all of them run slower and cost a bit more."
+			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants and any funding deals. If your projects need more than this, each gets the same share (\"70% funded\"), so all of them run slower and cost a bit more."
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
 	_why_line()
@@ -165,6 +166,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 		s0.add_child(UI.button("End-of-game summary", app._report))
 		v.add_child(UI.card(s0))
 	_role_card(v)
+	app.impact_view.cards(v)
 	_whats_on(v)
 	_chal_card(v)
 	# ambition
@@ -303,7 +305,11 @@ func _role_card(v: VBoxContainer) -> void:
 	sec.add_child(UI.note(goals[app.sim.role_kind()]))
 	if app.sim.stakes():
 		var sc = app.sim.score()
-		sec.add_child(UI.label("⭐ Score %d / 1000   ·   riders %d · commutes %d · money %d · approval %d" % [sc.total, sc.riders, sc.commute, sc.money, sc.votes], 15, UI.HEAD_INK, true))
+		var sl = UI.label("⭐ Score %d / 1000   ·   riders %d · %s %d · money %d · approval %d" % [sc.total, sc.riders, "traffic" if sc.has("traffic") else "commutes", sc.commute, sc.money, sc.votes], 15, UI.HEAD_INK, true)
+		if sc.has("traffic"):
+			sl.tooltip_text = "Riders (up to 300) and traffic (up to 200) score what you changed against the do-nothing forecast: doing nothing earns 100 and 70. Money and approval are up to 250 each."
+			sl.mouse_filter = Control.MOUSE_FILTER_PASS
+		sec.add_child(sl)
 		for gl in app.sim.goals():
 			sec.add_child(UI.label("%s %s  (now %s)" % ["✅" if gl.met else "⬜", gl.text, gl.now], 14, UI.GOOD if gl.met else UI.INK, true))
 		sec.add_child(UI.note({"chief": Region.f("You lose your job if approval drops below 38%% at the {leader_title}'s review every four years, or if debt passes $%dB.") % roundi(app.sim.BROKE_DEBT),
@@ -571,6 +577,14 @@ func _trends_pane(v: VBoxContainer) -> void:
 	var ys = []
 	for h in st.hist:
 		ys.append(h.y)
+	# the do-nothing forecast, year by year, as an amber line
+	var base: Array = []
+	if app.sim.impact().ok:
+		base = st.v8.base.slice(0, st.hist.size())
+		var fl = HBoxContainer.new()
+		fl.add_child(UI.swatch(ImpactView.FORECAST))
+		fl.add_child(UI.label("Amber: the do-nothing forecast (this game without you)", 12, UI.MUT))
+		v.add_child(fl)
 	var g = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 10)
@@ -588,6 +602,8 @@ func _trends_pane(v: VBoxContainer) -> void:
 				if h.has(key):
 					ov.append(_sval(h, key, mul))
 			cmp.append({"label": runs[i].label, "values": ov})
+		if base.size() == st.hist.size() and base.size() > 1 and base[0].has(key):
+			cmp.append({"label": "Do-nothing forecast", "values": base.map(func(b): return _sval(b, key, mul)), "color": ImpactView.FORECAST})
 		var ch: Control = Chart.new()
 		ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var dec: int = s[2]

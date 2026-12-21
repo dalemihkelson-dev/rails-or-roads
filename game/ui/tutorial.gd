@@ -160,7 +160,8 @@ func _next_goal() -> String:
 				break
 	if goal == "":
 		return ""
-	return "\n\nYour next goal: %s. Also keep approval above 38%%." % goal
+	var fc := "\n\nThe do-nothing forecast is this same game played without you. The Plan tab shows how far ahead of it you are." if goal.contains("do-nothing forecast") else ""
+	return "\n\nYour next goal: %s. Also keep approval above 38%%.%s" % [goal, fc]
 
 
 func _manual_next() -> void:

@@ -43,12 +43,14 @@ const Settings := preload("res://app/settings.gd")
 const Dialogs := preload("res://app/dialogs.gd")
 const Panes := preload("res://app/panes.gd")
 const CapitalQueue := preload("res://app/capital_queue.gd")
+const ImpactView := preload("res://app/impact.gd")
 var saves = Saves.new(self)
 var paper = Paper.new(self)
 var drawing = Drawing.new(self)
 var settings = Settings.new(self)
 var dialogs = Dialogs.new(self)
 var pane_views = Panes.new(self)
+var impact_view = ImpactView.new(self)
 var sim: GameSim
 var tutorial: Control
 var map: SubViewportContainer
@@ -610,6 +612,11 @@ func _do_step(last: bool) -> bool:
 		_save_run()
 		if not lost_vote:
 			_report()
+		go_on = false
+	# a funding offer that arrived this year (it waits in the Plan tab if something else is up)
+	if go_on and impact_view.offer_fresh():
+		set_speed(0)
+		impact_view.offer_dialog()
 		go_on = false
 	if last or not go_on:
 		_flash_toasts()
