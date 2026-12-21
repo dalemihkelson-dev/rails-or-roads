@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- **Visual overhaul, part 6: golden hour and harbours.** Late-afternoon light turns warm and golden as the sun drops below about 30 degrees, with gently warm shade. Parks and islands are mown lawn with mowing stripes and groves of trees. Town waterfronts have marinas: timber pontoons with sailboats, motorboats and fishing boats moored along them (Kenney's free CC0 watercraft kit). Harbour labels no longer use real names (Island Airport, Harbour Ferry Terminal, Island Park).
 - Original event labels in Kestrel Bay day table. (agent job #53)
 - No transit brand names in place introductions. (agent job #52)
 - **What you changed.** The game now plays your same game a second time without you (same seed, weather, elections and shocks; no levers moved, nothing funded) and shows the difference. The Plan tab has a "What you changed" panel (you, the do-nothing forecast, the difference) for transit share, rush-hour delay, commute, CO₂, household cost, approval and debt. Trends draws the forecast as an amber line on every chart, and the end-of-game screen has a "Do nothing" column.

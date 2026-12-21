@@ -370,6 +370,8 @@ uniform vec4 paved_rect = vec4(0.0, 0.0, 0.0, 0.0);
 // seasons for the tree canopy painted on the ground (same values as the 3D trees)
 uniform float autumn = 0.0;
 uniform float bare = 0.0;
+// 1 for park polygons (same shader, own material): mown lawn with groves of trees
+uniform float park = 0.0;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float lum(vec3 c) { return dot(c, vec3(0.333)); }
@@ -436,6 +438,12 @@ void fragment() {
 	vec3 land = mix(mix(field, base_col, 0.45), lawn, town);
 	land *= 0.88 + 0.24 * fbm(wpos.xz * 0.08);
 	vec3 c = mix(land, town_col * (0.9 + 0.2 * fbm(wpos.xz * 2.0)), smoothstep(0.3, 0.85, urban));
+	if (park > 0.5) {
+		// mown stripes about 4 m wide, a little greener than lawns around houses
+		float stripe = 0.94 + 0.06 * step(0.5, fract(dot(wpos.xz, vec2(0.6, 0.8)) * 25.0));
+		c = vec3(0.1, 0.2, 0.05) * stripe * (0.9 + 0.2 * fbm(wpos.xz * 3.0));   // linear (about #5a7c3e)
+		urban = 0.0;
+	}
 	if (has_tex > 0.5) {
 		float avg = max(lum(textureLod(tex, vec2(0.5), 12.0).rgb), 0.05);
 		float a = lum(texture(tex, wpos.xz * 0.35).rgb) / avg;
@@ -446,6 +454,9 @@ void fragment() {
 	float leafy = town * (1.0 - smoothstep(0.3, 0.7, urban)) * smoothstep(0.4, 0.56, fbm(wpos.xz * 0.9 + 3.0));
 	float wood = (1.0 - town) * smoothstep(0.56, 0.64, fbm(wpos.xz * 0.22 + 11.0));
 	float cover = max(leafy * 0.9, wood);
+	if (park > 0.5) {
+		cover = smoothstep(0.45, 0.62, fbm(wpos.xz * 2.2 + 5.0));   // groves 20-40 m across, open lawns between
+	}
 	if (cover > 0.01) {
 		vec4 cn = canopy(wpos.xz);
 		// ragged edges: crowns, not a hard outline

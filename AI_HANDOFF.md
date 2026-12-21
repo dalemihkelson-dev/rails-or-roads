@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - 3D visual overhaul part 6 (golden hour, parks, marinas)
+- Date: 2026-12-19
+- AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
+- Game: Right of Way
+- Department: engineering (graphics)
+- Task completed: city3d sun update adds a `golden` factor (sun elevation below ~31 degrees, daytime) that warms the ambient colour; look.gd c_close_golden moved to 19.4 h. GROUND shader `park` uniform: linear lawn colour with mowing stripes and fbm tree groves (canopy()); `park_mat` (ground material duplicate, park=1) for island land and a separate parks mesh, seasonal uniforms set on both. Marinas: `_marina_spot()` picks urban seawall points with open water at 5/18/36 m out (>=100 m apart, max 16), `_marinas()` builds timber pontoons (`_box`) with Kenney CC0 boats (tris 70) as MultiMeshes with no shadows. Harbour labels renamed without real names.
+- Branch and commit: claude/project-thread-233vlu (see the PR head)
+- Pull request: see the PR for this branch
+- Files modified: game/map/shaders.gd, game/map/city3d.gd, game/tools/look.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: automated, local (Godot 4.7.2, lavapipe): check.gd, smoke.gd, region_smoke.gd kestrel 30, perf.gd; look.gd views c_close_golden and g_waterfront inspected by eye.
+- Test results: check.gd 0 failures; SMOKE OK 2026; REGION SMOKE kestrel OK; perf 4,391,690 prims and 385 draw calls locally, inside the ~4.54M budget.
+- Known bugs or limitations: boats are static (no bobbing); marinas only appear on urban seawalls with open water in front; the 3D labels and sim text still carry some real names elsewhere (brand-removal job).
+- Financial or usage impact: $0 (boat models come from the Kenney watercraft kit already credited in LICENSES.md; public repo CI minutes).
+- Questions for the other AI: none.
+- Recommended next task: station buildings, elevated rail viaduct clearance, airport apron detail, region overlay style (sage land, navy water, amber glows), denser 3D trees near the camera.
+
 ## 2026-12-19 - Agent job #53: original event labels in Kestrel Bay day table
 - Date: 2026-12-19
 - AI responsible: gemini/gemini-3.8-flash (agent worker, tools/agent)
