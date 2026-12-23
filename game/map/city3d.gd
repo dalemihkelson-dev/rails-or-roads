@@ -1107,6 +1107,15 @@ func season() -> Dictionary:
 
 # ---------------------------------------------------------------- simulation layers
 const LINE_Y := {"subway": .07, "lrt": .42, "go": .30, "up": .34, "brt": .065, "streetcar": .06, "hsr": .55}
+const ELEV_Y := .48
+
+
+func _line_y(l: Dictionary) -> float:
+	if sim and sim.has_method("line_draw_type") and sim.line_draw_type(l) == "elev":
+		return ELEV_Y
+	return float(LINE_Y.get(l.kind, .2))
+
+
 const LINE_W3 := {"subway": .2, "lrt": .16, "go": .15, "up": .13, "brt": .13, "streetcar": .09, "hsr": .18}
 const RAIL := ["subway", "lrt", "go", "up", "hsr"]
 
@@ -1141,7 +1150,7 @@ func refresh() -> void:
 		var pts = PackedVector2Array()
 		for q in l.pts:
 			pts.append(World.P(q[0], q[1]))
-		var y: float = LINE_Y.get(l.kind, .2)
+		var y: float = _line_y(l)
 		var w: float = LINE_W3.get(l.kind, .16)
 		var col = Color(l.color)
 		if s == "open":
@@ -1261,9 +1270,11 @@ func _add_trains(out: Array, l: Dictionary, pts: PackedVector2Array, y: float, _
 		L += p3[i - 1].distance_to(p3[i])
 	if L < .5:
 		return
-	var n = clampi(int(L / 18.0), 1, 6)
+	var vis: Dictionary = sim.line_vis(l) if sim and sim.has_method("line_vis") else {"trains": 1.0, "cars": 1.0}
+	var cap := 10 if float(vis.trains) > 1.01 else 6
+	var n = clampi(int(L / 18.0 * float(vis.trains)), 1, cap)
 	var kmh: float = {"subway": 60.0, "lrt": 40.0, "go": 90.0, "up": 80.0, "hsr": 220.0}.get(l.kind, 60.0)
-	var ncar: int = {"subway": 6, "lrt": 3, "go": 10, "up": 3, "hsr": 8}.get(l.kind, 4)
+	var ncar: int = maxi(2, roundi(float({"subway": 6, "lrt": 3, "go": 10, "up": 3, "hsr": 8}.get(l.kind, 4)) * float(vis.cars)))
 	for k in n:
 		out.append({"pts": p3, "len": L, "u": float(k) / n * 2.0, "speed": kmh, "name": l.name, "kind": l.kind, "cars": ncar, "col": Color(l.color), "gap": float(TRAIN_MODELS.get(l.kind, TRAIN_MODELS.subway)[2]) + .008})
 

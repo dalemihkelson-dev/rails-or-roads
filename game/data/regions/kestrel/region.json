@@ -23,7 +23,9 @@
   "fare_systems": "Kestrel Transit, regional rail and the town buses",
   "hsr": "Intercity rail",
   "hsr_desc": "No intercity high-speed rail is planned here yet.",
-  "airport": "Kestrel Airport"
+  "airport": "Kestrel Airport",
+  "hwy_tolls": "the Ring Road and motorways",
+  "main_hwy": "Motorway 1"
  },
  "start": {
   "prov_party": "COM",

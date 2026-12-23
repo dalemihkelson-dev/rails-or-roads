@@ -248,7 +248,7 @@ func _plan_pane(v: VBoxContainer) -> void:
 	v.add_child(UI.card(evs))
 	var rt = UI.section("Revenue tools")
 	rt.add_child(UI.note(("The %s government blocks some tools." % app.sim.PROV_PARTIES[st.prov.party].name) if bans.size() and not st.sandbox else Region.f("{state} allows all tools.")))
-	var tl = [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on 400-series highways", 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
+	var tl = [["fuel", "Regional fuel tax", 0, 30, 1, func(x): return "%d¢/L" % roundi(x)], ["toll", "Tolls on %s" % Region.n("hwy_tolls"), 0, .2, .01, func(x): return "$%s/km" % JS.fixed_str(x, 2)],
 		["cordon", "Downtown congestion charge", 0, 25, 1, func(x): return "$%d/day" % roundi(x)], ["park", "Commercial parking levy", 0, 1500, 50, func(x): return "$%d/space/yr" % roundi(x)],
 		["hst", "Regional sales tax", 0, 2, .25, func(x): return "%s pts" % JS.fixed_str(x, 2)], ["reg", "Vehicle registration tax", 0, 300, 10, func(x): return "$%d/yr" % roundi(x)],
 		["dc", "Transit development charge", 0, 40, 1, func(x): return "$%dk/home" % roundi(x)], ["lvc", "Land value capture near stations", 0, 50, 5, func(x): return "%d%%" % roundi(x)]]
@@ -453,6 +453,31 @@ func _proj_card(p: Dictionary) -> Control:
 	elif s.status == "open":
 		var op = s.get("opened")
 		meta.append("Opened %s%s" % [str(op) if op else "before 2026", (" · %d yrs late" % (op - s.official)) if (s.get("official") and op and op > s.official) else ""])
+		if l and l.kind != "bus" and l.kind != "hsr":
+			var crowd: Dictionary = app.sim.line_crowd(p.id)
+			if crowd.size():
+				meta.append("%sk riders/day" % JS.fixed_str(crowd.riders / 1000.0, 0 if crowd.riders >= 10000 else 1))
+				meta.append(crowd.status)
+			var owned: Array = app.sim.line_upgrades_of(l)
+			if owned.size():
+				var names := []
+				for key in owned:
+					names.append(app.sim.UPGRADES[key].n)
+				v.add_child(UI.note("Upgrades: " + ", ".join(PackedStringArray(names))))
+			if not app.sim.st.get("over"):
+				v.add_child(UI.note("Upgrade this open line instead of building a new one. Each upgrade has an upfront cost and a yearly running cost."))
+				for key in app.sim.UPGRADES:
+					if owned.has(key):
+						continue
+					var u: Dictionary = app.sim.UPGRADES[key]
+					var cost: float = app.sim.upgrade_cost(l, key)
+					var ox: float = app.sim.upgrade_opex(l, key)
+					var row = HBoxContainer.new()
+					var lab = UI.label("%s · %s now, %s/yr. %s" % [u.n, UI.money(cost), UI.money(ox), u.blurb], 13, UI.INK, true)
+					lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					row.add_child(lab)
+					row.add_child(UI.button("Upgrade", app._upgrade_line.bind(p.id, key)))
+					v.add_child(row)
 	else:
 		meta.append("Cancelled")
 	v.add_child(UI.label(" · ".join(PackedStringArray(meta)), 13, UI.MUT, true))
@@ -707,10 +732,33 @@ func _whats_on(v: VBoxContainer) -> void:
 
 
 # ================================================================ v6: challenges
+## Best stars used to be stored by bare challenge id, so Kestrel's "barrie" shared
+## Golden Horseshoe stars. Keys are now "<region>:<id>"; old bare keys migrate to gtha.
+func _star_key(id: String) -> String:
+	return Region.id + ":" + id
+
+
+func _region_stars() -> Dictionary:
+	var stars: Dictionary = app._prefs().get("stars", {})
+	var out := {}
+	var changed := false
+	for k in stars:
+		var key := str(k)
+		if key.contains(":"):
+			out[key] = stars[k]
+		else:
+			var nk := "gtha:" + key
+			out[nk] = maxi(int(out.get(nk, 0)), int(stars[k]))
+			changed = true
+	if changed:
+		app._pref_set("stars", out)
+	return out
+
+
 func _chal_card(v: VBoxContainer) -> void:
 	app.sim.v6Ensure()
 	var C = app.sim.st.v6.chal
-	var stars: Dictionary = app._prefs().get("stars", {})
+	var stars: Dictionary = _region_stars()
 	if C:
 		var d = app.sim.chalById(C.id)
 		var sec = UI.section("%s Challenge: %s" % [d[1], d[2]])
@@ -729,7 +777,7 @@ func _chal_card(v: VBoxContainer) -> void:
 	sec.add_child(UI.note("Optional. Pick one now and earn up to three stars. Your best stars are kept on this computer."))
 	var g = HFlowContainer.new()
 	for x in app.sim.challenges():
-		var best: int = int(stars.get(x[0], 0))
+		var best: int = int(stars.get(_star_key(x[0]), 0))
 		var b = UI.button("%s %s%s" % [x[1], x[2], (" " + "★".repeat(best)) if best else ""], func(): app.sim.pickChallenge(x[0]); app._save(); app.render_pane())
 		b.tooltip_text = "%s by %d" % [x[3], x[4]]
 		g.add_child(b)
@@ -743,9 +791,10 @@ func _chal_notify() -> void:
 	if C and C.get("toast"):
 		C.toast = 0
 		var d = app.sim.chalById(C.id)
-		var stars: Dictionary = app._prefs().get("stars", {})
-		if int(stars.get(C.id, 0)) < C.stars:
-			stars[C.id] = C.stars
+		var stars: Dictionary = _region_stars()
+		var sk: String = _star_key(C.id)
+		if int(stars.get(sk, 0)) < C.stars:
+			stars[sk] = C.stars
 			app._pref_set("stars", stars)
 		app._toast("%s Challenge complete — %s" % ["⭐".repeat(C.stars), d[2]])
 		app.audio.play("chime")

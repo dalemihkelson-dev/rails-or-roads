@@ -26,11 +26,10 @@ func _election_popup() -> void:
 	if app.sim.st.over:
 		v.add_child(UI.note("Only %d%% approved of you, and you needed %d%%. Your time in office is over. Let's see what you left behind." % [roundi(r.appr), roundi(app.sim.WIN_APPR)]))
 		v.add_child(UI.button("See how it went", func():
-			app._close_modal()
-			_report()))
+			app._after_election()))
 	else:
-		v.add_child(UI.note(("Voters gave you another four years with %d%% approval. Make them count." if r.won else "Only %d%% approved of you. Your party holds on in a minority, so you keep governing, but the next four years have to be better.") % roundi(r.appr)))
-		v.add_child(UI.button("Back to work", func(): app._close_modal()))
+		v.add_child(UI.note(("Voters gave you another four years with %d%% approval. Make them count." if r.won else "Only %d%% approved of you. The next four years have to be better.") % roundi(r.appr)))
+		v.add_child(UI.button("Back to work", func(): app._after_election()))
 	app.audio.play("fanfare" if r.won else "bell")
 	app._modal(v)
 
