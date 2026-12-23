@@ -111,6 +111,7 @@ func _ready() -> void:
 	Region.use(GameSim.region_of(SAVE_PATH))
 	sim = GameSim.new()
 	var fresh := not sim.load_from(SAVE_PATH)
+	_queued_event = false
 	if fresh:
 		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
 	# New game in another region saves and reloads: treat that start like a fresh game (2D, tutorial)

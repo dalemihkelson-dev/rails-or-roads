@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-23 - Review fixes: drawn-line risk, Kestrel names, queued events
+- Date: 2026-12-23
+- AI responsible: Grok (cloud agent)
+- Game: Right of Way
+- Department: engineering
+- Task completed: Review of PR 70. Drawn-line delay risk is stamped before Start building; the career pilot line keeps risk 0. Remaining Kestrel leaks (401 crash quote, Horseshoe Rail blackout text, 905 transit) are localized. Loading a save or starting a new game clears a queued event flag.
+- Branch and commit: cursor/open-line-upgrades-9f06 (see PR head)
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/70
+- Files modified: game/sim/sim_v6.gd, game/sim/sim_v10.gd, game/data/regions/kestrel/region.json, game/app/saves.gd, game/app/dialogs.gd, game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, harness npm test, 10-year parity.gd vs reference, perf.gd
+- Test results: CHECK 0 failures; SMOKE OK (drawn risk subway 0.6, elev 0.95, pilot 0.0); CAREER OK; REGION SMOKE kestrel OK; SAVECOMPAT OK; harness npm test OK; 10-year parity all values match within 1e-6; PERF draw_calls 393 prims 4,391,576 inside budget.
+- Known bugs or limitations: none new
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: re-review PR 70
+
 ## 2026-12-23 - Open-line upgrades, subway/elevated balance, six play bugs
 - Date: 2026-12-23
 - AI responsible: Grok (cloud agent)

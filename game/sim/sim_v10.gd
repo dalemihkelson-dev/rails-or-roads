@@ -86,10 +86,18 @@ func forecastLine(type: String, pts: Array) -> Dictionary:
 	return {"perDay": ridersOn(l, n1, m1), "newTrips": R.jround(d * 2e6), "zones": l.zs, "share": sh}
 
 
-func addCustomLine(type: String, pts: Array, name: String, color: String, build: bool) -> String:
-	var id = super(type, pts, name, color, build)
+func drawnRisk(type: String) -> float:
+	var t: Dictionary = LKIND_PLAY.get(type, LKIND[type])
+	return float(t.get("risk", super(type)))
+
+
+func prepareCustomLine(id: String, type: String) -> void:
 	_stamp_drawn(id, type)
-	return id
+
+
+func addCustomLine(type: String, pts: Array, name: String, color: String, build: bool) -> String:
+	# v6 stamps draw/weight/risk before startProject; v7 may then set the pilot risk to 0.
+	return super(type, pts, name, color, build)
 
 
 func network() -> Dictionary:

@@ -263,6 +263,7 @@ func _new_game_dialog() -> void:
 			app.get_tree().reload_current_scene()
 			return
 		app.sim.newGame(int(seed_box.value), 2026 + int(lens[yrs.selected][0]), {"scn": scn_keys[scn.selected], "wi": wi_keys[wi.selected], "role": rl})
+		app._queued_event = false
 		app._clear_rollback()
 		app._undo_clear()
 		app._close_modal()

@@ -124,6 +124,7 @@ func _load_path(path: String) -> void:
 	if not app.sim.load_from(path):
 		app._toast("That save could not be read.")
 		return
+	app._queued_event = false
 	app._close_modal()
 	app.set_speed(0)
 	app.sel_zone = -1

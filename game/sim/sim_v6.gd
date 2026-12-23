@@ -143,17 +143,29 @@ func registerGen(g: Dictionary) -> void:
 			l.zs = uniq(l.zs)
 
 
+## Browser-parity delay risk. Desktop v10 overrides this with the play table.
+func drawnRisk(type: String) -> float:
+	return 1.1 if type == "subway" else .8
+
+
+## Called after the drawn line is registered and before Start building, so later
+## layers can stamp type, weight and risk before construction rolls the dice.
+func prepareCustomLine(_id: String, _type: String) -> void:
+	pass
+
+
 func addCustomLine(type: String, pts: Array, name: String, color: String, build: bool) -> String:
 	var t: Dictionary = LKIND[type]
 	var c = customCost(type, pts)
 	var y: int = st.year
 	var id = "gu%d_%d" % [st.gen.size(), y]
-	var g = {"p": {"id": id, "name": name, "side": "t", "by": "you", "cost": c.cost, "yrs": c.yrs, "opex": c.opex, "risk": 1.1 if type == "subway" else .8, "line": id,
+	var g = {"p": {"id": id, "name": name, "side": "t", "by": "you", "cost": c.cost, "yrs": c.yrs, "opex": c.opex, "risk": drawnRisk(type), "line": id,
 			"desc": "Your own %s: %d km, %d stations." % [String(t.n).to_lower(), R.jround(c.L), pts.size()], "gen": 1, "custom": 1},
 		"line": {"id": id, "name": name, "kind": t.k, "color": color, "status": "proposed", "pts": pts, "proj": id, "custom": 1, "w": t.w, "stns": pts.size()}}
 	st.gen.append(g)
 	registerGen(g)
 	st.proj[id] = {"status": "proposed", "spent": 0.0, "by": null}
+	prepareCustomLine(id, type)
 	if build:
 		startProject(id, "you")
 	return id
