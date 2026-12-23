@@ -68,6 +68,8 @@ var money_box: VBoxContainer
 var tip: PanelContainer
 var tip_label: Label
 var banner: Label
+var obj_panel: PanelContainer
+var obj_box: VBoxContainer
 var toast_box: VBoxContainer
 var modal_layer: Control
 var metric_btn: OptionButton
@@ -198,6 +200,18 @@ func _build_layout() -> void:
 	tip.visible = false
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mapwrap.add_child(tip)
+	obj_panel = PanelContainer.new()
+	obj_panel.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .88)))
+	obj_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	obj_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	obj_panel.position = Vector2(12, -12)
+	obj_panel.custom_minimum_size.x = 260
+	obj_box = VBoxContainer.new()
+	obj_box.add_theme_constant_override("separation", 4)
+	obj_panel.add_child(obj_box)
+	obj_panel.visible = false
+	obj_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	mapwrap.add_child(obj_panel)
 	person_card = PanelContainer.new()
 	person_card.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .92)))
 	person_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -698,8 +712,66 @@ func render() -> void:
 		city3d.refresh()
 	_update_clock()
 	_kpis()
+	_objectives()
 	_refresh_maps()
 	render_pane()
+
+
+## Up to three active goals on the map, so the player can see what they are playing for.
+func _objectives() -> void:
+	if obj_box == null:
+		return
+	for c in obj_box.get_children():
+		obj_box.remove_child(c)
+		c.queue_free()
+	var rows: Array = []
+	if sim.stakes():
+		for g in sim.goals():
+			rows.append({"t": String(g.text), "p": float(g.p), "met": bool(g.met)})
+	sim.v6Ensure()
+	var C = sim.st.get("v6", {}).get("chal")
+	if C and not C.get("done"):
+		var d: Array = sim.chalById(C.id)
+		if d.size():
+			rows.append({"t": "%s: %s (by %d)" % [d[2], d[3], d[4]], "p": 1.0 if sim.chalTest(C.id) else 0.15, "met": sim.chalTest(C.id)})
+	sim.v5Ensure()
+	var amb = sim.st.get("v5", {}).get("amb")
+	if amb:
+		var ad = sim.ambById(amb.id)
+		var h: Dictionary = sim.st.hist[-1]
+		var h_from: Dictionary = sim.st.hist[0]
+		for x in sim.st.hist:
+			if x.y == amb.from:
+				h_from = x
+		var v0: float = sim.ambValue(amb.id, h_from)
+		var vv: float = sim.ambValue(amb.id, h)
+		var den: float = float(amb.goal) - v0
+		var prog: float = clampf((vv - v0) / (den if absf(den) > 1e-9 else 1e-9), 0, 1)
+		rows.append({"t": "Ambition: %s (by %d)" % [ad[2], amb.by], "p": prog, "met": prog >= 1.0})
+	if rows.is_empty():
+		obj_panel.visible = false
+		return
+	obj_panel.visible = not photo
+	var collapsed: bool = bool(settings._prefs().get("goals_collapsed", false))
+	var hd = HBoxContainer.new()
+	var title = UI.label("Your goals", 13, UI.MUT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(title)
+	hd.add_child(UI.button("▸" if collapsed else "▾", func():
+		settings._pref_set("goals_collapsed", not collapsed)
+		_objectives()))
+	obj_box.add_child(hd)
+	if collapsed:
+		return
+	for i in mini(3, rows.size()):
+		var row: Dictionary = rows[i]
+		obj_box.add_child(UI.label(("✓ " if row.met else "• ") + row.t, 12, UI.GOOD if row.met else UI.INK, true))
+		var pb = ProgressBar.new()
+		pb.max_value = 100
+		pb.value = clampf(row.p, 0, 1) * 100.0
+		pb.show_percentage = false
+		pb.custom_minimum_size.y = 8
+		obj_box.add_child(pb)
 
 
 var unlock_seen = {}
@@ -933,7 +1005,8 @@ func _modal(content: Control, width := 620.0) -> PanelContainer:
 	s.shadow_color = Color(0, 0, 0, .25)
 	s.shadow_size = 18
 	p.add_theme_stylebox_override("panel", s)
-	p.custom_minimum_size.x = width
+	var vw: Vector2 = get_viewport().get_visible_rect().size
+	p.custom_minimum_size.x = minf(width, maxf(280.0, vw.x - 32.0))
 	p.add_child(content)
 	center.add_child(p)
 	return p

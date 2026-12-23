@@ -31,7 +31,7 @@ func _pref_set(k: String, v) -> void:
 const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 
 
-const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": .8, "music": .5, "effects": .8, "rollback": true, "quality": 2, "daynight": true, "start_3d": true}
+const DEFAULTS := {"fullscreen": false, "window": 1, "ui_scale": 1.0, "master": .8, "music": .5, "effects": .8, "rollback": true, "quality": 2, "daynight": true, "start_3d": true, "cvd": false}
 
 
 func _settings() -> Dictionary:
@@ -82,6 +82,7 @@ func _apply_settings() -> void:
 	Audio.set_volume("Master", s.master)
 	Audio.set_volume("Music", s.music)
 	Audio.set_volume("Effects", s.effects)
+	UI.apply_palette(bool(s.cvd))
 	app.get_tree().root.content_scale_factor = float(s.ui_scale)
 	if OS.has_feature("web") and not _prefs().get("settings", {}).has("ui_scale"):
 		# in a browser tab, shrink the interface to fit until the player picks a size
@@ -153,6 +154,16 @@ func _settings_dialog() -> void:
 	s3.button_pressed = s.start_3d
 	s3.toggled.connect(func(on): _set_setting("start_3d", on))
 	v.add_child(s3)
+	v.add_child(UI.hsep())
+	v.add_child(UI.label("Accessibility", 16, UI.MUT))
+	var cvd = CheckBox.new()
+	cvd.text = "Colour-blind safe map and status colours"
+	cvd.tooltip_text = "Uses a blue–yellow–vermillion scale instead of green–amber–red, so map colours and good/bad labels stay distinct."
+	cvd.button_pressed = bool(s.cvd)
+	cvd.toggled.connect(func(on):
+		_set_setting("cvd", on)
+		app.render())
+	v.add_child(cvd)
 	_setting_slider(v, "Text and panel size", "ui_scale", .75, 1.6, .05, func(x): return "%d%%" % roundi(x * 100))
 	v.add_child(UI.hsep())
 	v.add_child(UI.label("Sound", 16, UI.MUT))
@@ -174,14 +185,24 @@ func _settings_dialog() -> void:
 	v.add_child(UI.button("Replay tutorial", func():
 		app._close_modal()
 		app.tutorial.start()))
+	# the extra accessibility row made this taller than a 720-high window
+	var sc = ScrollContainer.new()
+	var vh: float = app.get_viewport().get_visible_rect().size.y
+	sc.custom_minimum_size = Vector2(520, minf(420.0, maxf(240.0, vh - 200.0)))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	var wrap = VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 10)
+	wrap.add_child(sc)
 	var row = HBoxContainer.new()
 	row.add_child(UI.button("Open save folder", func(): OS.shell_open(ProjectSettings.globalize_path("user://"))))
 	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
 	row.add_child(UI.button("Done", app._close_modal))
-	v.add_child(row)
-	app._modal(v, 560)
+	wrap.add_child(row)
+	app._modal(wrap, 560)
 
 
 func _setting_slider(v: VBoxContainer, label: String, key: String, lo: float, hi: float, stp: float, fmt: Callable) -> void:

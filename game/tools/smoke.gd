@@ -426,6 +426,79 @@ func _run() -> void:
 		print("SMOKE FAIL second region: Kestrel didn't play 5 years, or its save region or title is wrong")
 		quit(1)
 		return
+	# proposed transit cards forecast riders without changing the save state
+	m.sim.newGame(7, 2050, {"role": {"kind": "chief", "stakes": true}})
+	m.render()
+	var snap_st := JSON.stringify(m.sim.st)
+	var pid_fc := ""
+	for p in m.sim.PJ:
+		if p.side == "t" and m.sim.st.proj[p.id].status == "proposed" and m.sim.LINE_BY_PROJ.has(p.id):
+			pid_fc = p.id
+			break
+	var fc: Dictionary = m.sim.forecastProject(pid_fc) if pid_fc != "" else {}
+	var after := JSON.stringify(m.sim.st)
+	print("smoke: forecast ", pid_fc, " ", fc, " state same ", snap_st == after)
+	if pid_fc == "" or fc.is_empty() or int(fc.get("perDay", 0)) <= 0 or snap_st != after or m.sim.st.proj[pid_fc].status != "proposed":
+		print("SMOKE FAIL forecastProject changed state or returned no riders")
+		quit(1)
+		return
+	m.tabs.current_tab = 1
+	m.render_pane()
+	var proj_txt := ""
+	var walk = [m.panes["proj"]]
+	while walk.size():
+		var node = walk.pop_back()
+		if node is Label:
+			proj_txt += node.text + "\n"
+		walk.append_array(node.get_children())
+	if not ("riders/day" in proj_txt and "Value " in proj_txt):
+		print("SMOKE FAIL projects pane missing rider forecast")
+		quit(1)
+		return
+	m.settings._pref_set("proj_by_line", true)
+	m.render_pane()
+	var line_txt := ""
+	walk = [m.panes["proj"]]
+	while walk.size():
+		var node2 = walk.pop_back()
+		if node2 is Label:
+			line_txt += node2.text + "\n"
+		walk.append_array(node2.get_children())
+	m.settings._pref_set("proj_by_line", false)
+	if not ("By line" in line_txt and "riders/day" in line_txt):
+		print("SMOKE FAIL lines overview: ", line_txt.substr(0, 240))
+		quit(1)
+		return
+	m.settings._pref_set("goals_collapsed", false)
+	m._objectives()
+	if m.obj_panel == null or not m.obj_panel.visible or m.obj_box.get_child_count() < 2:
+		print("SMOKE FAIL objectives panel missing on a career game")
+		quit(1)
+		return
+	m.settings._pref_set("goals_collapsed", true)
+	m._objectives()
+	if m.obj_box.get_child_count() != 1:
+		print("SMOKE FAIL objectives panel did not collapse")
+		quit(1)
+		return
+	m.settings._pref_set("goals_collapsed", false)
+	m._objectives()
+	if m.obj_panel == null or not m.obj_panel.visible or m.obj_box.get_child_count() < 2:
+		print("SMOKE FAIL objectives panel missing on a career game")
+		quit(1)
+		return
+	UI.apply_palette(false)
+	var d0: Color = UI.scale(0.0)
+	var d1: Color = UI.scale(1.0)
+	UI.apply_palette(true)
+	var c0: Color = UI.scale(0.0)
+	var c1: Color = UI.scale(1.0)
+	UI.apply_palette(false)
+	if d0.is_equal_approx(c0) or c0.is_equal_approx(c1) or d0.is_equal_approx(d1):
+		print("SMOKE FAIL colour-blind palette ends are not distinct")
+		quit(1)
+		return
+	print("smoke: polish forecast, lines, goals, palette OK")
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
