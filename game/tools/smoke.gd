@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path game -s res://tools/smoke.gd
 
 const Region = preload("res://ui/region.gd")
+const GameSim := preload("res://sim/sim.gd")
 
 
 func _wait(n: int) -> void:
@@ -426,7 +427,44 @@ func _run() -> void:
 		print("SMOKE FAIL second region: Kestrel didn't play 5 years, or its save region or title is wrong")
 		quit(1)
 		return
+	# Start building must roll delay/cost with the desktop risk table, and the career
+	# pilot line must keep risk 0 after that stamp.
+	var rs := GameSim.new()
+	rs.newGame(2026, 2030)
+	var sid: String = rs.addCustomLine("subway", [[-79.43, 43.64], [-79.42, 43.66], [-79.41, 43.68]], "Risk tunnel", "#00838f", true)
+	var eid: String = rs.addCustomLine("elev", [[-79.40, 43.64], [-79.39, 43.66], [-79.38, 43.68]], "Risk deck", "#6a3d9a", true)
+	var risk_ok := is_equal_approx(float(rs.PI[sid].risk), 0.60) and is_equal_approx(float(rs.PI[eid].risk), 0.95)
+	risk_ok = risk_ok and _start_used_risk(rs, sid, 0.60) and _start_used_risk(rs, eid, 0.95)
+	risk_ok = risk_ok and not _start_used_risk(rs, sid, 1.1) and not _start_used_risk(rs, eid, 0.8)
+	var sub_risk: float = float(rs.PI[sid].risk)
+	var elev_risk: float = float(rs.PI[eid].risk)
+	rs.newGame(7, 2050, {"role": {"kind": "chief", "stakes": true}})
+	var ppid: String = rs.addCustomLine("brt", [[-79.43, 43.64], [-79.435, 43.66], [-79.44, 43.68]], "Pilot busway", "#c62828", true)
+	risk_ok = risk_ok and is_equal_approx(float(rs.PI[ppid].risk), 0.0) and rs.st.role.get("pilot") == ppid
+	print("smoke: drawn risk subway ", sub_risk, " elev ", elev_risk, " pilot ", rs.PI[ppid].risk)
+	if not risk_ok:
+		print("SMOKE FAIL drawn-line risk: Start building or the pilot line used the wrong delay risk")
+		quit(1)
+		return
+	# Kestrel local replacements for leftover Toronto-area lines
+	Region.use("kestrel")
+	var ktxt := Region.local("Rear-ended on the 401. Insurance went up again.") + " " + Region.local("subways and electric Horseshoe Rail trains stall") + " " + Region.local("905 transit workers strike")
+	Region.use("gtha")
+	var gtxt := Region.local("Rear-ended on the 401. Insurance went up again.")
+	if ktxt.find("401") >= 0 or ktxt.find("Horseshoe") >= 0 or ktxt.find("905") >= 0 or gtxt.find("401") < 0:
+		print("SMOKE FAIL Kestrel still leaks Toronto-area names, or Golden Horseshoe text changed")
+		quit(1)
+		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
 	print("SMOKE OK ", m.sim.st.year)
 	quit()
+
+
+func _start_used_risk(sim, id: String, risk: float) -> bool:
+	var p: Dictionary = sim.PI[id]
+	var s: Dictionary = sim.st.proj[id]
+	var r = sim.Rg([sim.st.seed, "start", id, s.start])
+	var rf: float = 1.0 - .6 * float(sim.st.reform)
+	var expect: float = float(p.cost) * (1.0 + (.32 if p.side == "t" else .18) * risk * (.2 + 1.6 * r.n()) * rf) * (float(sim.st.glob.mat) if sim.st.get("glob") else 1.0)
+	return is_equal_approx(float(s["true"]), expect)

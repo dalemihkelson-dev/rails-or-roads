@@ -23,6 +23,38 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-23 - Review fixes: drawn-line risk, Kestrel names, queued events
+- Date: 2026-12-23
+- AI responsible: Grok (cloud agent)
+- Game: Right of Way
+- Department: engineering
+- Task completed: Review of PR 70. Drawn-line delay risk is stamped before Start building; the career pilot line keeps risk 0. Remaining Kestrel leaks (401 crash quote, Horseshoe Rail blackout text, 905 transit) are localized. Loading a save or starting a new game clears a queued event flag.
+- Branch and commit: cursor/open-line-upgrades-9f06 (see PR head)
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/70
+- Files modified: game/sim/sim_v6.gd, game/sim/sim_v10.gd, game/data/regions/kestrel/region.json, game/app/saves.gd, game/app/dialogs.gd, game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, harness npm test, 10-year parity.gd vs reference, perf.gd
+- Test results: CHECK 0 failures; SMOKE OK (drawn risk subway 0.6, elev 0.95, pilot 0.0); CAREER OK; REGION SMOKE kestrel OK; SAVECOMPAT OK; harness npm test OK; 10-year parity all values match within 1e-6; PERF draw_calls 393 prims 4,391,576 inside budget.
+- Known bugs or limitations: none new
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: re-review PR 70
+
+## 2026-12-23 - Open-line upgrades, subway/elevated balance, six play bugs
+- Date: 2026-12-23
+- AI responsible: Grok (cloud agent)
+- Game: Right of Way
+- Department: engineering / design
+- Task completed: Desktop v10 layer for open-line upgrades (frequency, capacity, station access) with riders/day and crowding on Projects cards, 2D/3D visuals, and save defaults. Drawn elevated lines keep `draw: elev` so 3D renders a raised deck. Subway vs elevated costs and niches rebalanced in the desktop drawing table only. Fixed election-loss news, election popup vs same-year event, Kestrel regional text leaks, and challenge stars colliding across regions.
+- Branch and commit: cursor/open-line-upgrades-9f06 @ 6c4681074847b29a387518f6cf26669500d7e8d1
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/70
+- Files modified: game/sim/sim_v10.gd, game/sim/sim.gd, game/sim/sim_v7.gd, game/sim/sim_core.gd, game/app/panes.gd, game/app/dialogs.gd, game/app/drawing.gd, game/app/paper.gd, game/main.gd, game/map/city3d.gd, game/map/world.gd, game/map/citizens.gd, game/data/regions/*/region.json, game/tools/check.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, harness npm test, 10-year parity.gd vs reference, perf.gd, scripted bug/upgrade verification, xvfb screenshots.
+- Test results: CHECK 0 failures; SMOKE OK; CAREER OK; REGION SMOKE kestrel OK; SAVECOMPAT OK; harness npm test OK; 10-year parity all values match within 1e-6; PERF draw_calls 393 prims 4,391,576 inside budget.
+- Known bugs or limitations: Upgrades and the new drawing costs are desktop-only (v10). The default yearly run still matches the browser reference. Old saves without `draw` treat custom lines with weight 0.95 as elevated. Challenge stars earned before this change migrate to Golden Horseshoe.
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: review the upgrade prices in a live career, then the open forecast-check PR if still wanted.
+
 ## 2026-12-19 - 3D visual overhaul part 6 (golden hour, parks, marinas)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"

@@ -73,6 +73,7 @@ var modal_layer: Control
 var metric_btn: OptionButton
 var sel_zone = -1
 var debounce = 0.0
+var _queued_event := false
 var loading: Label
 var mapwrap: Control
 var city3d: SubViewportContainer
@@ -110,6 +111,7 @@ func _ready() -> void:
 	Region.use(GameSim.region_of(SAVE_PATH))
 	sim = GameSim.new()
 	var fresh := not sim.load_from(SAVE_PATH)
+	_queued_event = false
 	if fresh:
 		sim.newGame(2026, 2050, {"role": {"kind": "chief", "stakes": true}})
 	# New game in another region saves and reloads: treat that start like a fresh game (2D, tutorial)
@@ -586,23 +588,23 @@ func _do_step(last: bool) -> bool:
 	var go_on = true
 	_after_year()
 	var lost_vote = false
+	var showed_election = false
 	if sim.st.get("role", {}).get("pending"):
 		set_speed(0)
 		lost_vote = sim.st.over
 		_election_popup()
+		showed_election = true
 		go_on = false
 	var v5 = sim.st.get("v5")
 	if v5 and v5.ev:
-		set_speed(0)
-		audio.play("bell")
-		if not city3d.built:
-			pass  # the 3D city has not been opened yet; nothing to animate
-		elif v5.ev.id == "storm":
-			city3d.set_weather("snow", 60)
-		elif v5.ev.id in ["heat", "gardiner", "bridge"]:
-			city3d.set_weather("rain" if v5.ev.id != "heat" else "clear", 30)
-		_event_dialog()
-		go_on = false
+		if sim.st.over:
+			# A finished career never opens a decision over the end of the game.
+			sim.resolveEv(int(v5.ev.def), true)
+		elif showed_election:
+			_queued_event = true
+		else:
+			_show_event()
+			go_on = false
 	elif sim.st.alert and sim.st.autoPause and speed > 0:
 		set_speed(0)
 		_banner("Paused: " + str(sim.st.alert))
@@ -785,6 +787,17 @@ func _refresh_money() -> void:
 	money_box.add_child(UI.note(Region.f("Plus borrowing %s, federal transit %s and federal roads %s. Your capital this year: transit %s, roads %s. {state} separately spends %s through {agency} and its highway program.") % [UI.money(f.borrow), UI.money(f.fedT), UI.money(f.fedR), UI.money(f.free * sp + f.fedT), UI.money(f.free * (1 - sp) + f.fedR), UI.money(f.provCap)]))
 
 
+func _upgrade_line(pid: String, key: String) -> void:
+	if not sim.can_upgrade(pid, key):
+		return
+	_undo_push("Upgrade " + sim.PI[pid].name)
+	if sim.buy_upgrade(pid, key):
+		_toast("Upgraded %s: %s." % [sim.PI[pid].name, sim.UPGRADES[key].n], true)
+		if city3d.built:
+			city3d.refresh()
+		render()
+
+
 ## Fund a project from the Projects tab, and say what it cost and when it should open.
 ## extra_borrow: more yearly borrowing taken on together with the project (one undo step).
 func _fund(id: String, by: String, extra_borrow := 0.0) -> void:
@@ -946,6 +959,33 @@ func _close_modal() -> void:
 
 func _event_dialog() -> void:
 	dialogs._event_dialog()
+
+
+func _show_event() -> void:
+	var v5 = sim.st.get("v5")
+	if not v5 or not v5.ev or sim.st.over:
+		return
+	set_speed(0)
+	audio.play("bell")
+	if not city3d.built:
+		pass  # the 3D city has not been opened yet; nothing to animate
+	elif v5.ev.id == "storm":
+		city3d.set_weather("snow", 60)
+	elif v5.ev.id in ["heat", "gardiner", "bridge"]:
+		city3d.set_weather("rain" if v5.ev.id != "heat" else "clear", 30)
+	_event_dialog()
+
+
+## After the election popup: show a same-year event, or the end report if the vote ended the career.
+func _after_election() -> void:
+	_close_modal()
+	if sim.st.over:
+		_queued_event = false
+		_report()
+		return
+	if _queued_event:
+		_queued_event = false
+		_show_event()
 
 
 func _banner(t: String) -> void:

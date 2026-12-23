@@ -122,6 +122,10 @@ func _draw_panel() -> void:
 		g.add_child(ga)
 		g.add_child(UI.label("%s · %s" % [grade[0], grade[1]], 14, grade[2]))
 		v.add_child(g)
+		if app.draft_line.type == "subway":
+			v.add_child(UI.note("Tunnel: highest capacity, extra downtown crowding relief, fewer weather and land delays. Costs more and takes longer than an elevated deck."))
+		elif app.draft_line.type == "elev":
+			v.add_child(UI.note("Elevated deck: cheaper and faster to open, visible on pylons. Less capacity than a tunnel, and surface construction slips more often."))
 		var txt = ""
 		if f and f.newTrips:
 			txt += "About %sk of those are new transit trips. " % JS.fixed_str(f.newTrips / 1000.0, 1 if f.newTrips < 10000 else 0)

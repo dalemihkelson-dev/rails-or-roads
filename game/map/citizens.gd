@@ -4,6 +4,7 @@ const Harbour := preload("res://map/harbour.gd")
 const VehicleMeshes := preload("res://map/vehicle_meshes.gd")
 const JS := preload("res://sim/js.gd")
 const GameSim := preload("res://sim/sim.gd")
+const Region := preload("res://ui/region.gd")
 ## Every car, boat and walker you see is a person with a home, a job or school,
 ## and a plan for the day. They leave home, walk, cycle, drive, catch a bus or a
 ## train, go to work, shops, schools, clinics, parks and marinas, take boats out
@@ -904,7 +905,7 @@ func _policy_push(pa: Vector2, pb: Vector2, d: float) -> float:
 	if toll > 0 and d > 40:
 		push += clampf(toll * 1.5, .05, .3)
 		if pol_note == "":
-			pol_note = ["Highway tolls went up. Taking the Horseshoe Rail instead.", "Skipping the tolls today, the train is easier."][rng.randi() % 2]
+			pol_note = ["Highway tolls went up. Taking %s instead." % Region.n("commuter"), "Skipping the tolls today, the train is easier."][rng.randi() % 2]
 	var fare = float(pol.get("fare", 3.3))
 	if fare < 3.0:
 		push += clampf((3.3 - fare) * .12, 0, .3)

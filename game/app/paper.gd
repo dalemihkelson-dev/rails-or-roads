@@ -204,7 +204,7 @@ func _street_news(a: Dictionary, b: Dictionary) -> void:
 	elif absf(b.cordon - a.cordon) >= 1:
 		lines.append("🚦 Downtown charge now $%d a day: %s cars in the core." % [roundi(b.cordon), "fewer" if b.cordon > a.cordon else "more"])
 	if b.toll > 0 and a.toll <= 0:
-		lines.append("🛣 Highway tolls start: blue gantries over the 400-series highways. Long trips shift to Horseshoe Rail trains.")
+		lines.append("🛣 Highway tolls start: blue gantries over %s. Long trips shift to %s trains." % [Region.n("hwy_tolls"), Region.n("commuter")])
 	elif b.toll <= 0 and a.toll > 0:
 		lines.append("🛣 Highway tolls are gone: the gantries came down and the highways fill up again.")
 	if b.lanes > a.lanes:
@@ -219,9 +219,10 @@ func _street_news(a: Dictionary, b: Dictionary) -> void:
 		app._toast(t)
 
 
-const CHATTER := {
-	"car": ["Stuck on the 401 again. Forty minutes to go six kilometres.", "Gas went up again. Thinking about the train.", "Found parking downtown! Only $28.", "Highway's moving today, for once."],
-	"transit": ["The new line saves me 15 minutes each way!", "Packed train again this morning.", "Reading a whole book a week on the Horseshoe Rail.", "Bus came on time. Small miracles."],
+func _chatter_lines() -> Dictionary:
+	return {
+	"car": ["Stuck on %s again. Forty minutes to go six kilometres." % Region.n("main_hwy"), "Gas went up again. Thinking about the train.", "Found parking downtown! Only $28.", "Highway's moving today, for once."],
+	"transit": ["The new line saves me 15 minutes each way!", "Packed train again this morning.", "Reading a whole book a week on %s." % Region.n("commuter"), "Bus came on time. Small miracles."],
 	"walk": ["Walked to the bakery and the library this morning.", "The new sidewalks are great.", "Love being able to walk to school."],
 	"bike": ["Protected bike lanes all the way to work now!", "Biked past a two-kilometre traffic jam.", "Need more bike parking at the station."],
 	"wfh": ["Working from home, the café downstairs knows my order.", "Three days at home, two downtown."],
@@ -238,7 +239,8 @@ func _chatter() -> void:
 	if a.log.size() and randf() < .5:
 		txt = a.log[0].txt
 	else:
-		var opts: Array = CHATTER.get(a.mode, CHATTER.car)
+		var chatter: Dictionary = _chatter_lines()
+		var opts: Array = chatter.get(a.mode, chatter.car)
 		txt = opts[randi() % opts.size()]
 	app.city3d.say(int(a.h), "%s: %s" % [a.n.split(" ")[0], txt])
 

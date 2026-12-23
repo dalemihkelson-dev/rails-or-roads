@@ -1283,7 +1283,7 @@ func genProject(by: String, side: String) -> String:
 				kind = "brt" if r.n() < .6 else "lrt"
 			var rate: float = {"subway": 1.0, "lrt": .28, "brt": .045, "go": .06}[kind]
 			var yrs: int = {"subway": 11, "lrt": 8, "brt": 4, "go": 6}[kind]
-			var suffix: String = {"subway": "subway", "lrt": "LRT", "brt": "BRT", "go": "Horseshoe Rail line"}[kind]
+			var suffix: String = {"subway": "subway", "lrt": "LRT", "brt": "BRT", "go": Region.n("commuter") + " line"}[kind]
 			var col: String = {"subway": "#00838f", "lrt": "#2b8a86", "brt": "#7a4b2a", "go": "#5b6e7a"}[kind]
 			var nmx = "%s–%s %s" % [nm.call(i), nm.call(j), suffix]
 			g = {"p": {"id": id, "name": nmx, "side": "t", "by": by, "cost": R.fixed(L * rate, 2), "yrs": yrs, "opex": R.fixed(L * rate * .012, 3), "risk": 1.1 if kind == "subway" else .8, "line": id, "desc": "A new %s idea from %s, about %d km." % [suffix, byName(by), R.jround(L)], "gen": 1},
