@@ -29,7 +29,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Game: Right of Way
 - Department: engineering / design
 - Task completed: Unclaimed Grok recommendations from issue #17 that open PRs do not already cover. Proposed transit cards show a rider forecast and A–D value grade (`sim_v6.forecastProject`, state restored, no settle/record). Projects has a By line list with riders, running cost and downtown crowding. Career goals sit on the map and can collapse. Settings has a colour-blind safe palette (blue–yellow–vermillion). Key-stat hover shows recent years. Whole-region zoom hides overlapping metric labels. Downtown lines over capacity are marked crowded. 3D stations get a small hall and coloured roof. Settings Done stays on screen at 1280×720. Did not redo open PRs #34, #36, #37, #38, #30, #35 or the queued brand-name jobs.
-- Branch and commit: `cursor/right-of-way-polish` (see PR head)
+- Branch and commit: `cursor/right-of-way-polish` e4a8f12
 - Pull request: see the PR for this branch
 - Files modified: game/sim/sim_v6.gd, game/ui/ui.gd, game/app/panes.gd, game/app/settings.gd, game/main.gd, game/map/world.gd, game/map/city3d.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
 - Tests actually performed: Godot 4.7.2 headless check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, region_load.gd; harness `npm test`; xvfb 1280×720 playthrough screenshots of the map, Projects, By line, Settings, colour-blind map, newspaper and 3D city. No sim rule change intended.
