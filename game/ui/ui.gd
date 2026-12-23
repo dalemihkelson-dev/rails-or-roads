@@ -13,10 +13,13 @@ const BG := Color("#0b1014")
 const HEAD := Color(0.04, 0.06, 0.08, 0.97)
 const HEAD_INK := Color("#f2f5f7")
 const RED := Color("#da251d")
-const GOOD := Color("#2e9e5b")
-const WARN := Color("#d9941e")
-const BAD := Color("#d63a2a")
+static var GOOD := Color("#2e9e5b")
+static var WARN := Color("#d9941e")
+static var BAD := Color("#d63a2a")
 const BLUE := Color("#5aa9e6")
+## "default" is the original green–amber–red scale. "cvd" is a blue–yellow–vermillion
+## scale that stays distinct for the common red-green colour-vision deficiencies.
+static var palette := "default"
 
 
 static func make_theme() -> Theme:
@@ -232,10 +235,31 @@ static func dollars(v: float) -> String:
 	return "$" + thousands(v)
 
 
-## Green → amber → red for t in 0..1.
+## Apply the default or colour-blind-safe status colours. Call after loading settings.
+static func apply_palette(cvd: bool) -> void:
+	palette = "cvd" if cvd else "default"
+	if cvd:
+		GOOD = Color("#0072b2")
+		WARN = Color("#e69f00")
+		BAD = Color("#d55e00")
+	else:
+		GOOD = Color("#2e9e5b")
+		WARN = Color("#d9941e")
+		BAD = Color("#d63a2a")
+
+
+## Low → mid → high for t in 0..1. Default is green → amber → red.
 static func scale(t: float) -> Color:
 	t = clampf(t, 0, 1)
-	var a = Color(46 / 255.0, 158 / 255.0, 91 / 255.0)
-	var b = Color(217 / 255.0, 148 / 255.0, 30 / 255.0)
-	var c = Color(214 / 255.0, 58 / 255.0, 42 / 255.0)
+	var a: Color
+	var b: Color
+	var c: Color
+	if palette == "cvd":
+		a = Color("#0072b2")
+		b = Color("#f0e442")
+		c = Color("#d55e00")
+	else:
+		a = Color(46 / 255.0, 158 / 255.0, 91 / 255.0)
+		b = Color(217 / 255.0, 148 / 255.0, 30 / 255.0)
+		c = Color(214 / 255.0, 58 / 255.0, 42 / 255.0)
 	return a.lerp(b, t * 2) if t < .5 else b.lerp(c, (t - .5) * 2)

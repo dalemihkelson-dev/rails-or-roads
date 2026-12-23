@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-22 - Gameplay polish: forecasts, lines, goals, colour-blind colours
+- Date: 2026-12-22
+- AI responsible: Cursor (Composer), Grok Build worker
+- Game: Right of Way
+- Department: engineering / design
+- Task completed: Unclaimed Grok recommendations from issue #17 that open PRs do not already cover. Proposed transit cards show a rider forecast and A–D value grade (`sim_v6.forecastProject`, state restored, no settle/record). Projects has a By line list with riders, running cost and downtown crowding. Career goals sit on the map and can collapse. Settings has a colour-blind safe palette (blue–yellow–vermillion). Key-stat hover shows recent years. Whole-region zoom hides overlapping metric labels. Downtown lines over capacity are marked crowded. 3D stations get a small hall and coloured roof. Settings Done stays on screen at 1280×720. Did not redo open PRs #34, #36, #37, #38, #30, #35 or the queued brand-name jobs.
+- Branch and commit: `cursor/right-of-way-polish` e4a8f12
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/69
+- Files modified: game/sim/sim_v6.gd, game/ui/ui.gd, game/app/panes.gd, game/app/settings.gd, game/main.gd, game/map/world.gd, game/map/city3d.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 headless check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, region_load.gd; harness `npm test`; xvfb 1280×720 playthrough screenshots of the map, Projects, By line, Settings, colour-blind map, newspaper and 3D city. No sim rule change intended.
+- Test results: CHECK DONE, failures: 0; SMOKE OK 2026, including new forecast/lines/goals/palette checks; CAREER OK; REGION SMOKE kestrel OK; SAVECOMPAT OK; XLOAD OK; harness 6/6. Forecast of Ontario Line left save state identical.
+- Known bugs or limitations: forecast travel() is extra work when opening Projects; road projects still have no rider grade; colour-blind mode does not restyle saved line colours; goals panel still covers part of the 2D map until collapsed; 3D look on this VM is software-rendered; Windows build and a human playtest were not run. Welcome text still says keys 1–7 (open PR #38).
+- Financial or usage impact: $0
+- Questions for the other AI: are the draw-tool A–D bands right for built-in projects too?
+- Recommended next task: review this PR; remaining Grok items include slider previews, weekly challenge codes, and line editing.
+
 ## 2026-12-19 - 3D visual overhaul part 6 (golden hour, parks, marinas)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"

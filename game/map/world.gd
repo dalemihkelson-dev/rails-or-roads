@@ -480,11 +480,18 @@ func _draw_transit(c: Node2D) -> void:
 		for q in l.pts:
 			pts.append(P(q[0], q[1]))
 		var col = Color(l.color)
+		var crowded: bool = s == "open" and l.kind != "bus" and float(sim.st.get("crowd", 1.0)) > 1.0 and l.get("zs", []).has(0)
 		if s == "open" and l.kind != "bus":
 			c.draw_polyline(pts, PAL.land, px(w + 2.6), true)
+		if crowded:
+			# extra outline so crowding is not colour alone
+			c.draw_polyline(pts, UI.BAD, px(w + 5.2), true)
 		if s != "open":
 			col.a = .85 if s == "building" else .55
 		_dashed(c, pts, col, px(w), s != "open" or l.kind == "hsr", 7 if s == "building" else (10 if l.kind == "hsr" else 2))
+		if crowded and zl >= 0.8:
+			var mid: Vector2 = pts[int(pts.size() / 2.0)]
+			_text(c, mid - Vector2(0, px(10)), "crowded", 11, UI.BAD)
 		if (l.kind == "subway" or l.kind == "lrt") and s == "open" and zl >= 1.2:
 			var r = px(3.0 if zl > 2 else 2.2)
 			for q in pts:
@@ -528,7 +535,9 @@ func _draw_labels(c: Node2D) -> void:
 			var d = sim.ZD[i]
 			var p = P(d.lo, d.la)
 			_text(c, p - Vector2(0, px(8)), sim.zname(i), 14 if zl > 1 else 12, PAL.ink)
-			_text(c, p + Vector2(0, px(8)), zone_metric(i).label, 12, PAL.ink2)
+			# metric numbers overlap names at the whole-region zoom; show them once the player zooms in
+			if zl >= 1.05:
+				_text(c, p + Vector2(0, px(8)), zone_metric(i).label, 12, PAL.ink2)
 	# stations when zoomed in
 	if zl >= 4:
 		for s in stations:

@@ -3,6 +3,10 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- **Projects show a rider forecast.** Proposed transit cards now estimate riders a day, new trips and an A–D value grade, the same way the draw tool already does. A **By line** view lists open and building lines with riders, running cost and a downtown crowding flag.
+- **Your goals stay on the map.** Career goals, the chosen challenge and an ambition sit in a small panel on the map, with progress bars.
+- **Colour-blind safe colours.** Settings can switch the map scale and good/bad labels from green–amber–red to blue–yellow–vermillion. Downtown lines that are over capacity are marked "crowded" on the 2D map.
+- Hover a key stat to see its recent years and a five-year average. At the whole-region zoom the map keeps area names and hides the metric numbers that were overlapping them. Stations in the 3D city have a small hall and a coloured roof. Dialogs shrink to fit a narrow window.
 - **Visual overhaul, part 6: golden hour and harbours.** Late-afternoon light turns warm and golden as the sun drops below about 30 degrees, with gently warm shade. Parks and islands are mown lawn with mowing stripes and groves of trees. Town waterfronts have marinas: timber pontoons with sailboats, motorboats and fishing boats moored along them (Kenney's free CC0 watercraft kit). Harbour labels no longer use real names (Island Airport, Harbour Ferry Terminal, Island Park).
 - Original event labels in Kestrel Bay day table. (agent job #53)
 - No transit brand names in place introductions. (agent job #52)
