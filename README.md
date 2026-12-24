@@ -8,6 +8,14 @@ Right of Way is a desktop city-building and transport-planning game built with t
 
 Every push to `main` builds a Windows `.exe` (see the Releases page, "latest").
 
+## Map data
+
+The Greater Golden Horseshoe map (`game/data/regions/gtha/osm.json` and `osm_tris.json`) and the browser reference are drawn from OpenStreetMap.
+
+Map data from OpenStreetMap, © OpenStreetMap contributors. The data is available under the [Open Database License](https://www.openstreetmap.org/copyright).
+
+Other third-party credits are in `game/assets/LICENSES.md`.
+
 ## Desktop developer checks
 
 Install Godot 4.7.2 and run these from the repository root:

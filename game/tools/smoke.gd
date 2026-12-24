@@ -428,5 +428,47 @@ func _run() -> void:
 		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
+	# OpenStreetMap credit: on the map, on the welcome screen, under Game > Data licences and in photo mode;
+	# off in a made-up region. The licences file carries the same words.
+	var CR = load("res://ui/credits.gd")
+	var ctext = m.map_credit.get_node("Text")
+	var lic := FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	var credit_ok: bool = m.map_credit.is_visible_in_tree() and ctext.get_parsed_text() == CR.SHORT and CR.URL in ctext.text \
+			and CR.LONG in lic and CR.ODBL in lic and CR.URL in lic
+	m._welcome()
+	await _wait(2)
+	var hello := _all_text(m.modal_layer)
+	m._close_modal()
+	await _wait(2)
+	m._menu(10)
+	await _wait(2)
+	var notice := _all_text(m.modal_layer)
+	m._close_modal()
+	credit_ok = credit_ok and CR.LONG in hello and CR.ODBL in hello and CR.LONG in notice and CR.ODBL in notice and CR.URL in notice
+	await m._photo_mode(true)
+	await _wait(2)
+	var in_photo: bool = m.map_credit.is_visible_in_tree()
+	await m._photo_mode(false)
+	Region.use("kestrel")
+	m._update_map_credit()
+	var off_kestrel: bool = not m.map_credit.visible
+	Region.use("gtha")
+	m._update_map_credit()
+	print("smoke: osm credit map/welcome/licences ", credit_ok, ", photo mode ", in_photo, ", off in Kestrel ", off_kestrel, ", back on ", m.map_credit.visible)
+	if not (credit_ok and in_photo and off_kestrel and m.map_credit.visible):
+		print("SMOKE FAIL osm credit: missing, wrong or shown for a made-up region")
+		quit(1)
+		return
 	print("SMOKE OK ", m.sim.st.year)
 	quit()
+
+
+func _all_text(n: Node) -> String:
+	var s := ""
+	if n is Label:
+		s += n.text + "\n"
+	elif n is RichTextLabel:
+		s += n.get_parsed_text() + "\n"
+	for c in n.get_children():
+		s += _all_text(c)
+	return s

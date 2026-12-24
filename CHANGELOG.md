@@ -3,6 +3,7 @@
 User-visible changes to Right of Way, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- **The map credits OpenStreetMap.** The Greater Golden Horseshoe map is drawn from OpenStreetMap data. The bottom-left corner of the map now says "Map data © OpenStreetMap contributors" and opens openstreetmap.org/copyright (it stays in photo mode pictures), and the welcome screen and Game > Data licences say the data is available under the Open Database License. Kestrel Bay is made up, so it shows no credit.
 - **Visual overhaul, part 6: golden hour and harbours.** Late-afternoon light turns warm and golden as the sun drops below about 30 degrees, with gently warm shade. Parks and islands are mown lawn with mowing stripes and groves of trees. Town waterfronts have marinas: timber pontoons with sailboats, motorboats and fishing boats moored along them (Kenney's free CC0 watercraft kit). Harbour labels no longer use real names (Island Airport, Harbour Ferry Terminal, Island Park).
 - Original event labels in Kestrel Bay day table. (agent job #53)
 - No transit brand names in place introductions. (agent job #52)
