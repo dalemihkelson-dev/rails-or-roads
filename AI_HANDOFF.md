@@ -30,11 +30,11 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Department: engineering (licensing)
 - Task completed: the desktop game now credits OpenStreetMap. Ports the unmerged December 6 fix (PR #35, cursor/osm-odbl-attribution-e929) onto current main. The credit follows the region, so Kestrel Bay shows none.
 - Branch and commit: claude/osm-credit-179812385823370, e7e510d plus this entry
-- Pull request: none yet; opening one starts the Gemini art review, so it waits for the owner
+- Pull request: see the PR for this branch
 - Files modified: game/ui/credits.gd (new), game/ui/region.gd, game/main.gd, game/app/dialogs.gd, game/data/regions/gtha/region.json, game/assets/LICENSES.md, game/export_presets.cfg, game/tools/check.gd, game/tools/smoke.gd, reference/rails-or-roads.html, README.md, CHANGELOG.md, docs/region-packs.md
 - Tests actually performed: build.yml started by hand on e7e510d (run 51608645257): check.gd, smoke.gd (with a new credit check), region_smoke.gd, region_load.gd, savecompat.gd, career.gd. Locally: harness npm test and tools/ci-guard.mjs. One 3D screenshot inspected by eye.
-- Test results: all of the above passed. The frame budget and export steps of that run had not finished when this was written; read the run for them.
-- Known bugs or limitations: the December 8 "latest" download was built before this and has no credit in the game. The welcome screen and 2D map were checked by script, not by eye. No independent review yet.
+- Test results: all of the above passed. So did the frame budget, the browser match test and the Windows and web exports in that run.
+- Known bugs or limitations: the December 8 "latest" download was built before this and has no credit in the game. The welcome screen and 2D map were checked by script, not by eye. No independent review: the owner approved the merge on 2026-12-24.
 - Financial or usage impact: $0
 - Questions for the other AI: none
 - Recommended next task: none
