@@ -102,3 +102,9 @@ static func views() -> Array:
 
 static func glossary() -> Array:
 	return data().glossary
+
+
+## True when this region's map is drawn from OpenStreetMap data (region.json "osm": true).
+## Made-up regions leave the flag off, so they are not credited as if they were.
+static func uses_osm() -> bool:
+	return bool(data().get("osm", false))

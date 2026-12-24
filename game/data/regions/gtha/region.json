@@ -1,5 +1,6 @@
 {
  "id": "gtha",
+ "osm": true,
  "title": "Greater Golden Horseshoe, Ontario (real map)",
  "names": {
   "core_city": "Toronto",
