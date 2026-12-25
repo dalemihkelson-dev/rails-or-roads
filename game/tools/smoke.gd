@@ -263,6 +263,8 @@ func _run() -> void:
 			elif small == "" and p.cost < 5.0:
 				small = p.id
 	m._fund(big, "you")
+	var original: Dictionary = CQ.forecast(m.sim, "you", "t")
+	var state_before: Dictionary = m.sim.st.duplicate(true)
 	m._fund_click(small, "you")
 	var dlg := []
 	var stack = [m.modal_layer]
@@ -272,7 +274,23 @@ func _run() -> void:
 			dlg.append(n.text)
 		stack.append_array(n.get_children())
 	m._close_modal()
-	var hypo: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": small, "cost": m.sim.PI[small].cost, "yrs": m.sim.PI[small].yrs})[small]
+	var proposed: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": small, "cost": m.sim.PI[small].cost, "yrs": m.sim.PI[small].yrs})
+	var hypo: Dictionary = proposed[small]
+	var expected := "%s · %d → %d (+6 years)" % [m.sim.PI[big].name, original[big].open, proposed[big].open]
+	if expected not in " ".join(dlg) or m.sim.st != state_before:
+		print("SMOKE FAIL funding preview should show ", expected, " and leave state unchanged: ", dlg)
+		quit(1)
+		return
+	# A project that loses its forecast date used to disappear from the average.
+	var dates := {big: {"open": 2051}, small: {"open": -1}}
+	var lost := {big: {"open": -1}, small: {"open": -1}}
+	var late := {big: {"open": 2052}, small: {"open": -1}}
+	var missing: PackedStringArray = CQ.delay_lines(m.sim, dates, lost)
+	var crossing: PackedStringArray = CQ.delay_lines(m.sim, dates, late)
+	if missing.size() != 1 or "no forecast date" not in missing[0] or crossing.size() != 1 or "(+1 year) · after game end" not in crossing[0] or not CQ.delay_lines(m.sim, dates, dates).is_empty():
+		print("SMOKE FAIL forecast boundaries ", missing, crossing)
+		quit(1)
+		return
 	m._fund(small, "you")
 	var reply: String = m.toast_box.get_child(m.toast_box.get_child_count() - 1).text
 	var fq = CQ.forecast(m.sim, "you", "t")

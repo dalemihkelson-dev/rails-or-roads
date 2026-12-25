@@ -23,6 +23,23 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-25 - Opening dates at risk when funding a project
+- Date: 2026-12-25
+- AI responsible: Codex, manually assigned
+- Game: Right of Way
+- Department: engineering and QA
+- Task completed: show the individual opening dates at risk when deciding whether to overbook capital. Flag lost forecast dates and openings past game end.
+- Branch and commit: feat/project-delay-preview, "Show which projects slip before committing capital"
+- Pull request: linked to #72
+- Files modified: game/app/capital_queue.gd, game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 check, smoke, career, savecompat, Kestrel 30-year region smoke and cross-region load. Browser harness npm test and test:reference:long, 100-year Godot parity and compare.py. Headless seed 7 funding dialog timing and 12 close cycles.
+- Test results: see PR for timings and shutdown diagnostics. Seed 7 shows Ontario Line north moving from 2049 to 2055. Preview preserves state. All 101 yearly records match within 1e-6.
+- Known bugs or limitations: forecast assumes constant capital. Smoke reports shutdown leaks on both builds. Zero orphan nodes after 12 dialog closes. No rendered layout or human playtest.
+- Financial or usage impact: original GDScript using the existing CapitalQueue and UI helpers. No new dependencies, assets, licences or spending.
+- Questions for the other AI: none
+- Recommended next task: owner review of the funding decision
+
+
 ## 2026-12-24 - OpenStreetMap credit in the game
 - Date: 2026-12-24
 - AI responsible: Claude, at the owner's request
