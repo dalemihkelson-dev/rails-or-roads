@@ -831,18 +831,26 @@ func _fund_click(id: String, by: String) -> void:
 		return
 	var before := CapitalQueue.forecast(sim, by, p.side)
 	var after := CapitalQueue.forecast(sim, by, p.side, extra)
-	var slip := 0.0
-	var n := 0
-	for k in before:
-		if before[k].open > 0 and after.has(k) and after[k].open > 0:
-			slip += after[k].open - before[k].open
-			n += 1
 	var share: float = after[id].share
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UI.heading("Your capital is fully booked", 22))
 	v.add_child(UI.label("Your %s projects get %s a year (your capital after the Plan split and bike lanes). With %s they would ask for %s a year. Every project would get %d%% of what it needs, so each runs slower and costs a bit more." % ["transit" if p.side == "t" else "road", UI.money(have), p.name, UI.money(want), roundi(share * 100)], 15, UI.INK, true))
-	v.add_child(UI.note("If you fund it anyway: it %s%s." % [CapitalQueue.opens_text(sim, after[id].open, "opens").replace("no opening date", "has no opening date"), (", and your other projects slip about %.1f years on average" % (slip / n)) if n and slip > 0 else ""]))
+	var opening := CapitalQueue.when_text(sim, after[id].open)
+	v.add_child(UI.note("Fund anyway · Estimated opening for %s: %s." % [p.name, opening]))
+	var delays := CapitalQueue.delay_lines(sim, before, after)
+	if not delays.is_empty():
+		v.add_child(UI.label("Delayed without more funding (%d)" % delays.size(), 15, UI.WARN))
+		var details := UI.label("\n".join(delays), 14, UI.INK, true)
+		if delays.size() > 2:
+			var scroll := ScrollContainer.new()
+			scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			scroll.custom_minimum_size.y = 90
+			details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scroll.add_child(details)
+			v.add_child(scroll)
+		else:
+			v.add_child(details)
 	var sp: float = sim.st.pol.split / 100.0
 	var part: float = sp if p.side == "t" else 1.0 - sp
 	var f: Dictionary = sim.st.last.get("fin", {}) if sim.st.get("last") else {}
