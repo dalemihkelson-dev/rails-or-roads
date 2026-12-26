@@ -2,6 +2,24 @@
 
 Right of Way is a Godot 4.7.2 desktop city and transport-planning sim. The repo also keeps a browser build in `reference/` as the parity baseline for the simulation.
 
+## Look here first: the tools we already have
+
+Before you write a test, a checker or a helper, look whether one of these already does it. Use it when it helps with the change in hand, otherwise carry on in the simplest way that works. Check in proportion: a changed label does not need them all. They run on this computer, need no AI service and cost nothing.
+
+| You changed | Run | Takes |
+|---|---|---|
+| Any script | `tools/check.gd` | 2 s |
+| Screens, buttons, the 3D city | `tools/smoke.gd` | 35 s |
+| Money, projects, goals, forecasts | `tools/career.gd` | 50 s |
+| Saves, or anything that is saved | `tools/savecompat.gd` with `RR_TEST_PROFILE=1` and an empty `XDG_DATA_HOME` | 15 s |
+| The simulation | `tools/parity.gd -- 2026 100 <out.json>`, `harness/run.js` for the browser side, then `harness/compare.py` | 10 s |
+| A region | `tools/region_smoke.gd -- kestrel 30`, `tools/region_load.gd` | 1 s |
+| Models, light, draw distance | `tools/perf.gd` (needs a display), `tools/look.gd` for the same views before and after | 3 min |
+
+The `.gd` tools start like the ones under Tests: `godot --headless --path game -s res://tools/<name>.gd`. The first lines of each file say more.
+
+Assistants work here when the owner asks. The roles, work queues and session routines written further down come from the former studio setup and are no longer in force; the testing, safety and release rules still are.
+
 ## Roles
 - **ChatGPT = President / coordinator.** Sets priorities, writes specs, assigns tasks, reviews, talks to the owner.
 - **Claude = CTO.** Implements, tests, audits, reviews.

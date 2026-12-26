@@ -23,6 +23,14 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-25 - Existing tools listed in AGENTS.md
+- AI responsible: Claude, asked by the owner. Game: Right of Way. Department: docs.
+- Task completed: a short table of the test tools that already exist, so nobody writes them again; a note that the former studio roles are no longer in force.
+- Branch: `docs/toolkit-first`. Files modified: AGENTS.md, AI_HANDOFF.md. No game file.
+- Tests actually performed on main 5267401, Godot 4.7.2, offline: check, smoke, career, savecompat, region_smoke kestrel 30, region_load, parity 2026 for 100 years with compare.py and its 6 tests, perf in software rendering. All pass.
+- Not tested: look in this round, Windows, a real graphics card.
+- Cost: $0.
+
 ## 2026-12-25 - Opening dates at risk when funding a project
 - Date: 2026-12-25
 - AI responsible: Codex, manually assigned
