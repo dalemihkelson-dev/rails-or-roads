@@ -23,7 +23,9 @@
   "fare_systems": "Kestrel Transit, regional rail and the town buses",
   "hsr": "Intercity rail",
   "hsr_desc": "No intercity high-speed rail is planned here yet.",
-  "airport": "Kestrel Airport"
+  "airport": "Kestrel Airport",
+  "hwy_tolls": "the Ring Road and motorways",
+  "main_hwy": "Motorway 1"
  },
  "start": {
   "prov_party": "COM",
@@ -209,7 +211,10 @@
   "on the Humber": "on the Ash River",
   "the Martin Goodman Trail": "the bay boardwalk",
   "the 501 Queen": "the Harbour Line",
-  "take the Airport Express": "take the airport shuttle"
+  "take the Airport Express": "take the airport shuttle",
+  "Rear-ended on the 401.": "Rear-ended on Motorway 1.",
+  "electric Horseshoe Rail trains": "electric regional rail trains",
+  "905 transit": "town buses"
  },
  "festivals": [
   [

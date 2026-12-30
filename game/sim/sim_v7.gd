@@ -138,7 +138,12 @@ func elections(y: int) -> void:
 func _result(y: int, won: bool, where: String, appr: float) -> void:
 	st.role.results.append({"y": y, "won": won, "where": where, "appr": appr})
 	st.role.pending = {"y": y, "won": won, "where": where, "appr": appr}
-	news(("Election night in %s: voters give you another term (%d%% approval)." if won else "Election night in %s: you lose (%d%% approval). Your party clings on in a minority, so you keep governing for now.") % [where, roundi(appr)])
+	if won:
+		news("Election night in %s: voters give you another term (%d%% approval)." % [where, roundi(appr)])
+	elif stakes():
+		news("Election night in %s: you lose (%d%% approval). The voters have sent you home." % [where, roundi(appr)])
+	else:
+		news("Election night in %s: you lose (%d%% approval). This game has no stakes, so you stay in office." % [where, roundi(appr)])
 
 
 # ================================================================ goals, score, and losing

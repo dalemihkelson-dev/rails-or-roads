@@ -476,6 +476,11 @@ func _draw_transit(c: Node2D) -> void:
 		if l.kind == "bus" and (not show_buses or zl > 3.3):
 			continue
 		var w: float = LINE_W.get(l.kind, 2.0) * zk
+		var vis: Dictionary = sim.line_vis(l) if sim.has_method("line_vis") else {}
+		if vis.get("draw", "") == "elev":
+			w *= 1.18
+		if vis.get("upgraded", false):
+			w *= 1.12
 		var pts = PackedVector2Array()
 		for q in l.pts:
 			pts.append(P(q[0], q[1]))
@@ -485,6 +490,10 @@ func _draw_transit(c: Node2D) -> void:
 		if s != "open":
 			col.a = .85 if s == "building" else .55
 		_dashed(c, pts, col, px(w), s != "open" or l.kind == "hsr", 7 if s == "building" else (10 if l.kind == "hsr" else 2))
+		if vis.get("draw", "") == "elev" and s == "open":
+			c.draw_polyline(pts, Color(col.r, col.g, col.b, .45), px(w + 3.4), true)
+		if vis.get("upgraded", false) and s == "open":
+			c.draw_polyline(pts, Color(1, 1, 1, .35), px(maxf(1.2, w * .35)), true)
 		if (l.kind == "subway" or l.kind == "lrt") and s == "open" and zl >= 1.2:
 			var r = px(3.0 if zl > 2 else 2.2)
 			for q in pts:
@@ -560,9 +569,11 @@ func _make_vehicles() -> void:
 		var pts = PackedVector2Array()
 		for q in l.pts:
 			pts.append(P(q[0], q[1]))
-		var n = 3 if l.kind == "subway" else 2
+		var vis: Dictionary = sim.line_vis(l) if sim.has_method("line_vis") else {"trains": 1.0, "cars": 1.0}
+		var n = maxi(2, roundi((3 if l.kind == "subway" else 2) * float(vis.get("trains", 1.0))))
+		var rad: float = 2.6 * float(vis.get("cars", 1.0))
 		for k in n:
-			vehicles.append({"pts": pts, "len": _len(pts), "u": rng.randf(), "v": (.010 if l.kind == "go" else .016) * (1 if k % 2 == 0 else -1), "col": Color(l.color), "r": 2.6})
+			vehicles.append({"pts": pts, "len": _len(pts), "u": rng.randf(), "v": (.010 if l.kind == "go" else .016) * (1 if k % 2 == 0 else -1), "col": Color(l.color), "r": rad})
 	var share = 0.0
 	if sim.st.hist.size():
 		share = sim.st.hist[-1].share

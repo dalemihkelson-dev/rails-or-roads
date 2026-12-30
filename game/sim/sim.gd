@@ -1,5 +1,5 @@
 class_name GameSim
-extends "res://sim/sim_v9.gd"
+extends "res://sim/sim_v10.gd"
 ## The complete simulation. Create one with GameSim.new(), then newGame(seed,
 ## horizon) and step() once per year. All state lives in `st`.
 
@@ -20,6 +20,7 @@ func load_data(d: Dictionary) -> void:
 	HOSP = d.get("hosp", HOSP)
 	for g in st.get("gen", []):
 		registerGen(g)
+	v10Ensure()
 
 
 func save_to(path: String) -> void:
