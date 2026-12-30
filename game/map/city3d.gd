@@ -1209,12 +1209,14 @@ func _pylon(st: SurfaceTool, p: Vector2, y: float) -> void:
 
 
 func _station(st: SurfaceTool, p: Vector2, y: float, col: Color) -> void:
-	# a platform box with a canopy in the line's colour
+	# platform, a small hall, and a roof in the line's colour
 	var hx = .16
 	var hz = .16
 	var top = y + .05
 	var pts = PackedVector2Array([p + Vector2(-hx, -hz), p + Vector2(hx, -hz), p + Vector2(hx, hz), p + Vector2(-hx, hz)])
 	_extrude(st, pts, PackedInt32Array([0, 1, 2, 0, 2, 3]), top - maxf(0, y - .02), Color("#e9ecef"), col, maxf(0, y - .02))
+	_box(st, p + Vector2(.02, .14), Vector2.RIGHT, .20, .10, .09, y, Color("#d5dbe0"))
+	_box(st, p + Vector2(.02, .14), Vector2.RIGHT, .22, .12, .025, y + .09, col)
 
 
 func _crane(p: Vector3, ang: float) -> void:

@@ -128,6 +128,50 @@ func forecastLine(type: String, pts: Array) -> Dictionary:
 	return {"perDay": ridersOn(l, n1, m1), "newTrips": R.jround(d * 2e6), "zones": l.zs, "share": sh}
 
 
+## Cost per yearly rider, same bands as the draw tool: A great value … D very expensive.
+static func value_grade(cost_b: float, riders: int) -> Array:
+	var cpk: float = cost_b * 1e9 / maxf(1.0, float(riders) * 300.0 * 30.0)
+	if cpk < 4:
+		return ["A", "Great value"]
+	if cpk < 9:
+		return ["B", "Solid"]
+	if cpk < 18:
+		return ["C", "Pricey"]
+	return ["D", "Very expensive per rider"]
+
+
+## Rider forecast for a built-in (or custom) project that is not open yet.
+## Temporarily marks the project open, reads the model, then restores status.
+## Does not call settle() or record(), so yearly results stay the same.
+func forecastProject(id: String, m0: Dictionary = {}) -> Dictionary:
+	var l = LINE_BY_PROJ.get(id)
+	if not l or not st.get("last") or not st.proj.has(id):
+		return {}
+	var s: Dictionary = st.proj[id]
+	if s.status == "open" or s.status == "cancelled":
+		return {}
+	var zs: Array = l.get("zs", [])
+	if zs.is_empty() and l.get("pts"):
+		var built = []
+		for p in l.pts:
+			built.append(nearest(p))
+		zs = uniq(built)
+	var probe = l.duplicate()
+	probe.zs = zs
+	var keep: String = s.status
+	s.status = "open"
+	var n1 = network()
+	var m1 = travel(n1)
+	s.status = keep
+	if m0.is_empty():
+		m0 = travel(network())
+	var d = maxf(0.0, float(m1.rides) - float(m0.rides))
+	var riders: int = ridersOn(probe, n1, m1)
+	var p: Dictionary = PI.get(id, {})
+	var grade: Array = value_grade(float(p.get("cost", 0.0)), riders)
+	return {"perDay": riders, "newTrips": R.jround(d * 2e6), "zones": zs, "grade": grade[0], "gradeText": grade[1]}
+
+
 func lineRidersNow(id: String) -> int:
 	var l = LINE_BY_PROJ.get(id)
 	if not l or not st.get("last") or not st.last.get("net") or st.proj[id].status != "open":

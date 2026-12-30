@@ -77,6 +77,8 @@ func _kpis() -> void:
 		pc.add_theme_stylebox_override("panel", s)
 		if row[0] == "Capital this year":
 			pc.tooltip_text = "Money you can put into new lines and roads this year: your free budget plus federal grants and any funding deals. If your projects need more than this, each gets the same share (\"70% funded\"), so all of them run slower and cost a bit more."
+		else:
+			pc.tooltip_text = _kpi_tip(row[0])
 		pc.add_child(v)
 		app.kpi_box.add_child(pc)
 	_why_line()
@@ -86,6 +88,48 @@ func _kpis() -> void:
 	tb.tooltip_text = "Show %s numbers about the region" % ("only the key" if more else "all 12")
 	tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	app.kpi_box.add_child(tb)
+
+
+## Last years of one key stat, plus a five-year average. Observation only.
+func _kpi_tip(name: String) -> String:
+	var keys := {
+		"Population": "pop", "Avg commute": "avgT", "Transit share": "share", "Rush-hour delay": "tti",
+		"Transport CO₂": "co2", "Walk & bike": "act", "Household transport": "hhCost", "Avg home price": "homePrice",
+		"Farmland paved": "farm", "Road deaths": "deaths", "Authority debt": "debt", "Approval": "appr",
+	}
+	var key: String = str(keys.get(name, ""))
+	if key == "" or app.sim.st.hist.is_empty():
+		return ""
+	var hist: Array = app.sim.st.hist
+	var start: int = maxi(0, hist.size() - 8)
+	var bits: PackedStringArray = []
+	var sum := 0.0
+	var n5 := 0
+	for i in range(start, hist.size()):
+		var h: Dictionary = hist[i]
+		var val: float = float(h.get(key, 0.0))
+		if key == "share" or key == "act":
+			bits.append("%d: %s%%" % [int(h.y), JS.fixed_str(val * 100.0, 1)])
+		elif key == "tti":
+			bits.append("%d: +%d%%" % [int(h.y), roundi((val - 1.0) * 100.0)])
+		elif key == "debt":
+			bits.append("%d: %s" % [int(h.y), UI.money(val)])
+		elif key == "appr" or key == "deaths" or key == "farm":
+			bits.append("%d: %s" % [int(h.y), str(roundi(val))])
+		else:
+			bits.append("%d: %s" % [int(h.y), JS.fixed_str(val, 1 if key != "pop" else 2)])
+		if i >= hist.size() - 5:
+			var add := val
+			if key == "share" or key == "act":
+				add = val * 100.0
+			elif key == "tti":
+				add = (val - 1.0) * 100.0
+			sum += add
+			n5 += 1
+	var avg := ""
+	if n5:
+		avg = " · 5-year average %s" % JS.fixed_str(sum / n5, 1)
+	return "%s over recent years: %s%s" % [name, ", ".join(bits), avg]
 
 
 ## "What changed" under the stats when approval or rush-hour delay gets worse. Reads only the two
@@ -436,6 +480,16 @@ func _proj_card(p: Dictionary) -> Control:
 		meta.append("%d yrs planned" % int(p.yrs))
 		if p.get("opex"):
 			meta.append("Runs %s/yr" % UI.money(p.opex))
+		if p.side == "t" and l:
+			var m0: Dictionary = app.get_meta("fc_m0", {})
+			var fc: Dictionary = app.sim.forecastProject(p.id, m0)
+			if fc.size():
+				var riders: int = int(fc.perDay)
+				var grade_col: Color = UI.GOOD if String(fc.grade) in ["A", "B"] else (UI.WARN if String(fc.grade) == "C" else UI.BAD)
+				v.add_child(UI.label("Forecast ≈ %sk riders/day · %sk new trips · Value %s · %s" % [
+					JS.fixed_str(riders / 1000.0, 0 if riders >= 10000 else 1),
+					JS.fixed_str(float(fc.newTrips) / 1000.0, 1 if int(fc.newTrips) < 10000 else 0),
+					fc.grade, fc.gradeText], 13, grade_col, true))
 		var srcs = app.sim.fund_sources(p.id)
 		if srcs.size():
 			for src in srcs:
@@ -471,6 +525,18 @@ func _proj_card(p: Dictionary) -> Control:
 
 func _proj_pane(v: VBoxContainer) -> void:
 	var st: Dictionary = app.sim.st
+	var by_line: bool = bool(app.settings._prefs().get("proj_by_line", false))
+	var tog = HBoxContainer.new()
+	tog.add_child(UI.button("By line" if not by_line else "By project", func():
+		app.settings._pref_set("proj_by_line", not by_line)
+		app.render_pane()))
+	tog.get_child(0).tooltip_text = "Switch between project cards and a list of every transit line"
+	v.add_child(tog)
+	if by_line:
+		_lines_overview(v)
+		return
+	if st.get("last"):
+		app.set_meta("fc_m0", app.sim.travel(app.sim.network()))
 	var groups = [
 		["Transit you can fund", "", func(p): return p.side == "t" and st.proj[p.id].status == "proposed" and p.by != "fed"],
 		["Roads you can fund", "", func(p): return p.side == "r" and st.proj[p.id].status == "proposed"],
@@ -512,6 +578,67 @@ func _proj_pane(v: VBoxContainer) -> void:
 				n += 1
 		if n == 0:
 			v.add_child(UI.note("None right now."))
+	if app.has_meta("fc_m0"):
+		app.remove_meta("fc_m0")
+
+
+## Every transit line with riders, running cost and a downtown crowding flag.
+func _lines_overview(v: VBoxContainer) -> void:
+	v.add_child(UI.heading("By line", 19))
+	v.add_child(UI.note("Open and building transit lines. Click a row to fly the map there. Crowded means the line serves downtown while downtown trains are over capacity."))
+	var st: Dictionary = app.sim.st
+	var rows: Array = []
+	for l in app.sim.LINES:
+		if l.kind == "bus":
+			continue
+		var s: String = app.sim.pstatus(l.proj) if l.get("proj") else String(l.get("status", ""))
+		if s != "open" and s != "building":
+			continue
+		var riders := 0
+		if s == "open" and st.get("last") and st.last.get("net"):
+			riders = app.sim.ridersOn(l, st.last.net, st.last.m)
+		var p: Dictionary = app.sim.PI.get(l.get("proj", ""), {})
+		var opex: float = float(p.get("opex", 0.0))
+		var cpr := 0.0
+		if riders > 0 and opex > 0.0:
+			cpr = opex * 1e9 / (float(riders) * 300.0)
+		var crowded: bool = s == "open" and float(st.get("crowd", 1.0)) > 1.0 and l.get("zs", []).has(0)
+		rows.append({"l": l, "s": s, "riders": riders, "opex": opex, "cpr": cpr, "crowded": crowded, "name": String(l.get("name", p.get("name", l.id)))})
+	rows.sort_custom(func(a, b):
+		if a.s != b.s:
+			return a.s == "open"
+		return a.riders > b.riders)
+	if rows.is_empty():
+		v.add_child(UI.note("No transit lines are open or building yet."))
+		return
+	for row in rows:
+		var l: Dictionary = row.l
+		var box = VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		var top = HBoxContainer.new()
+		top.add_child(UI.swatch(Color(l.color), 14))
+		var nm = UI.label(row.name, 15, UI.INK, true)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(nm)
+		top.add_child(UI.label("Open" if row.s == "open" else "Building", 12, UI.GOOD if row.s == "open" else UI.WARN))
+		box.add_child(top)
+		var bits: Array = []
+		if row.s == "open":
+			bits.append("%sk riders/day" % JS.fixed_str(row.riders / 1000.0, 0 if row.riders >= 10000 else 1))
+		if row.opex > 0.0:
+			bits.append("runs %s/yr" % UI.money(row.opex))
+		if row.cpr > 0.0:
+			bits.append("$%s per rider" % JS.fixed_str(row.cpr, 2))
+		if row.crowded:
+			bits.append("crowded downtown")
+		box.add_child(UI.label(" · ".join(PackedStringArray(bits)) if bits.size() else "No rider count yet", 13, UI.BAD if row.crowded else UI.MUT, true))
+		var card = UI.card(box)
+		card.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and l.get("pts") and l.pts.size():
+				var mid: Array = l.pts[int(l.pts.size() / 2.0)]
+				app.map.fly_to(app.map.world.P(mid[0], mid[1]), 12))
+		card.tooltip_text = "Click to show it on the map"
+		v.add_child(card)
 
 
 # ================================================================ players
