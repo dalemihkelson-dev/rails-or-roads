@@ -39,6 +39,47 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Questions for the other AI: are the draw-tool A–D bands right for built-in projects too?
 - Recommended next task: review this PR; remaining Grok items include slider previews, weekly challenge codes, and line editing.
 
+## 2026-12-25 - Existing tools listed in AGENTS.md
+- AI responsible: Claude, asked by the owner. Game: Right of Way. Department: docs.
+- Task completed: a short table of the test tools that already exist, so nobody writes them again; a note that the former studio roles are no longer in force.
+- Branch: `docs/toolkit-first`. Files modified: AGENTS.md, AI_HANDOFF.md. No game file.
+- Tests actually performed on main 5267401, Godot 4.7.2, offline: check, smoke, career, savecompat, region_smoke kestrel 30, region_load, parity 2026 for 100 years with compare.py and its 6 tests, perf in software rendering. All pass.
+- Not tested: look in this round, Windows, a real graphics card.
+- Cost: $0.
+
+## 2026-12-25 - Opening dates at risk when funding a project
+- Date: 2026-12-25
+- AI responsible: Codex, manually assigned
+- Game: Right of Way
+- Department: engineering and QA
+- Task completed: show the individual opening dates at risk when deciding whether to overbook capital. Flag lost forecast dates and openings past game end.
+- Branch and commit: feat/project-delay-preview, "Show which projects slip before committing capital"
+- Pull request: linked to #72
+- Files modified: game/app/capital_queue.gd, game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: Godot 4.7.2 check, smoke, career, savecompat, Kestrel 30-year region smoke and cross-region load. Browser harness npm test and test:reference:long, 100-year Godot parity and compare.py. Headless seed 7 funding dialog timing and 12 close cycles.
+- Test results: see PR for timings and shutdown diagnostics. Seed 7 shows Ontario Line north moving from 2049 to 2055. Preview preserves state. All 101 yearly records match within 1e-6.
+- Known bugs or limitations: forecast assumes constant capital. Smoke reports shutdown leaks on both builds. Zero orphan nodes after 12 dialog closes. No rendered layout or human playtest.
+- Financial or usage impact: original GDScript using the existing CapitalQueue and UI helpers. No new dependencies, assets, licences or spending.
+- Questions for the other AI: none
+- Recommended next task: owner review of the funding decision
+
+
+## 2026-12-24 - OpenStreetMap credit in the game
+- Date: 2026-12-24
+- AI responsible: Claude, at the owner's request
+- Game: Right of Way
+- Department: engineering (licensing)
+- Task completed: the desktop game now credits OpenStreetMap. Ports the unmerged December 6 fix (PR #35, cursor/osm-odbl-attribution-e929) onto current main. The credit follows the region, so Kestrel Bay shows none.
+- Branch and commit: claude/osm-credit-179812385823370, e7e510d plus this entry
+- Pull request: see the PR for this branch
+- Files modified: game/ui/credits.gd (new), game/ui/region.gd, game/main.gd, game/app/dialogs.gd, game/data/regions/gtha/region.json, game/assets/LICENSES.md, game/export_presets.cfg, game/tools/check.gd, game/tools/smoke.gd, reference/rails-or-roads.html, README.md, CHANGELOG.md, docs/region-packs.md
+- Tests actually performed: build.yml started by hand on e7e510d (run 51608645257): check.gd, smoke.gd (with a new credit check), region_smoke.gd, region_load.gd, savecompat.gd, career.gd. Locally: harness npm test and tools/ci-guard.mjs. One 3D screenshot inspected by eye.
+- Test results: all of the above passed. So did the frame budget, the browser match test and the Windows and web exports in that run.
+- Known bugs or limitations: the December 8 "latest" download was built before this and has no credit in the game. The welcome screen and 2D map were checked by script, not by eye. No independent review: the owner approved the merge on 2026-12-24.
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: none
+
 ## 2026-12-19 - 3D visual overhaul part 6 (golden hour, parks, marinas)
 - Date: 2026-12-19
 - AI responsible: Claude (CTO), thread "Make Right of Way look stunning"
