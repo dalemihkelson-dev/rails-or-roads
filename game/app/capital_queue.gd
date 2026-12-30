@@ -159,3 +159,24 @@ static func booked(sim, by: String, side: String, extra := {}) -> float:
 	if extra.size():
 		total += extra.cost / extra.yrs * 1.15
 	return total
+
+
+## Compare the two forecasts already calculated for the funding decision.
+## An unknown opening (-1) matters when a previously dated project loses its date.
+static func delay_lines(sim, before: Dictionary, after: Dictionary) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for id in before:
+		var old_year: int = before[id].open
+		if old_year <= 0 or not after.has(id):
+			continue
+		var new_year: int = after[id].open
+		if new_year > 0 and new_year <= old_year:
+			continue
+		var change := "no forecast date within %d years" % HORIZON
+		if new_year > 0:
+			var years := new_year - old_year
+			change = "%d (+%d %s)" % [new_year, years, "year" if years == 1 else "years"]
+			if new_year > int(sim.st.horizon) + 1:
+				change += " · after game end"
+		lines.append("%s · %d → %s" % [sim.PI[id].name, old_year, change])
+	return lines

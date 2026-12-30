@@ -1,4 +1,16 @@
-# Third-party art
+# Third-party notices
+
+## Map data: OpenStreetMap
+
+Map data from OpenStreetMap, © OpenStreetMap contributors.
+The data is available under the Open Database License.
+https://www.openstreetmap.org/copyright
+
+The Greater Golden Horseshoe region (`gtha`) is drawn from OpenStreetMap: `data/regions/gtha/osm.json` (roads, rail, water, parks, rivers, buildings, stations and their names) and `data/regions/gtha/osm_tris.json` (water triangles made from it). Its `region.json` sets `"osm": true`, which turns the credit on in the game. Kestrel Bay is made up and has no OpenStreetMap data, so it leaves the flag off.
+
+Players see the credit in the bottom-left corner of the map (2D, 3D and photo mode), on the welcome screen, and under Game > Data licences. The wording follows the OpenStreetMap Foundation attribution guidelines: https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+## Art and fonts
 
 The build fetches these free assets into `assets/ext/` (see `tools/fetch_assets.sh`).
 The game runs without them and falls back to its own simple shapes and the built-in font.

@@ -264,6 +264,8 @@ func _run() -> void:
 			elif small == "" and p.cost < 5.0:
 				small = p.id
 	m._fund(big, "you")
+	var original: Dictionary = CQ.forecast(m.sim, "you", "t")
+	var state_before: Dictionary = m.sim.st.duplicate(true)
 	m._fund_click(small, "you")
 	var dlg := []
 	var stack = [m.modal_layer]
@@ -273,7 +275,23 @@ func _run() -> void:
 			dlg.append(n.text)
 		stack.append_array(n.get_children())
 	m._close_modal()
-	var hypo: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": small, "cost": m.sim.PI[small].cost, "yrs": m.sim.PI[small].yrs})[small]
+	var proposed: Dictionary = CQ.forecast(m.sim, "you", "t", {"id": small, "cost": m.sim.PI[small].cost, "yrs": m.sim.PI[small].yrs})
+	var hypo: Dictionary = proposed[small]
+	var expected := "%s · %d → %d (+6 years)" % [m.sim.PI[big].name, original[big].open, proposed[big].open]
+	if expected not in " ".join(dlg) or m.sim.st != state_before:
+		print("SMOKE FAIL funding preview should show ", expected, " and leave state unchanged: ", dlg)
+		quit(1)
+		return
+	# A project that loses its forecast date used to disappear from the average.
+	var dates := {big: {"open": 2051}, small: {"open": -1}}
+	var lost := {big: {"open": -1}, small: {"open": -1}}
+	var late := {big: {"open": 2052}, small: {"open": -1}}
+	var missing: PackedStringArray = CQ.delay_lines(m.sim, dates, lost)
+	var crossing: PackedStringArray = CQ.delay_lines(m.sim, dates, late)
+	if missing.size() != 1 or "no forecast date" not in missing[0] or crossing.size() != 1 or "(+1 year) · after game end" not in crossing[0] or not CQ.delay_lines(m.sim, dates, dates).is_empty():
+		print("SMOKE FAIL forecast boundaries ", missing, crossing)
+		quit(1)
+		return
 	m._fund(small, "you")
 	var reply: String = m.toast_box.get_child(m.toast_box.get_child_count() - 1).text
 	var fq = CQ.forecast(m.sim, "you", "t")
@@ -457,6 +475,37 @@ func _run() -> void:
 		return
 	m.sim.newGame(11, 2126, {})
 	m.render()
+	# OpenStreetMap credit: on the map, on the welcome screen, under Game > Data licences and in photo mode;
+	# off in a made-up region. The licences file carries the same words.
+	var CR = load("res://ui/credits.gd")
+	var ctext = m.map_credit.get_node("Text")
+	var lic := FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	var credit_ok: bool = m.map_credit.is_visible_in_tree() and ctext.get_parsed_text() == CR.SHORT and CR.URL in ctext.text \
+			and CR.LONG in lic and CR.ODBL in lic and CR.URL in lic
+	m._welcome()
+	await _wait(2)
+	var hello := _all_text(m.modal_layer)
+	m._close_modal()
+	await _wait(2)
+	m._menu(10)
+	await _wait(2)
+	var notice := _all_text(m.modal_layer)
+	m._close_modal()
+	credit_ok = credit_ok and CR.LONG in hello and CR.ODBL in hello and CR.LONG in notice and CR.ODBL in notice and CR.URL in notice
+	await m._photo_mode(true)
+	await _wait(2)
+	var in_photo: bool = m.map_credit.is_visible_in_tree()
+	await m._photo_mode(false)
+	Region.use("kestrel")
+	m._update_map_credit()
+	var off_kestrel: bool = not m.map_credit.visible
+	Region.use("gtha")
+	m._update_map_credit()
+	print("smoke: osm credit map/welcome/licences ", credit_ok, ", photo mode ", in_photo, ", off in Kestrel ", off_kestrel, ", back on ", m.map_credit.visible)
+	if not (credit_ok and in_photo and off_kestrel and m.map_credit.visible):
+		print("SMOKE FAIL osm credit: missing, wrong or shown for a made-up region")
+		quit(1)
+		return
 	print("SMOKE OK ", m.sim.st.year)
 	quit()
 
@@ -468,3 +517,14 @@ func _start_used_risk(sim, id: String, risk: float) -> bool:
 	var rf: float = 1.0 - .6 * float(sim.st.reform)
 	var expect: float = float(p.cost) * (1.0 + (.32 if p.side == "t" else .18) * risk * (.2 + 1.6 * r.n()) * rf) * (float(sim.st.glob.mat) if sim.st.get("glob") else 1.0)
 	return is_equal_approx(float(s["true"]), expect)
+
+
+func _all_text(n: Node) -> String:
+	var s := ""
+	if n is Label:
+		s += n.text + "\n"
+	elif n is RichTextLabel:
+		s += n.get_parsed_text() + "\n"
+	for c in n.get_children():
+		s += _all_text(c)
+	return s
