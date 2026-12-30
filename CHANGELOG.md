@@ -4,7 +4,7 @@ User-visible changes to Right of Way, newest first. Summarised from `git log` on
 
 ## Unreleased
 - **Projects show a rider forecast.** Proposed transit cards now estimate riders a day, new trips and an A–D value grade, the same way the draw tool already does. A **By line** view lists open and building lines with riders, running cost and a downtown crowding flag.
-- **Your goals stay on the map.** Career goals, the chosen challenge and an ambition sit in a small panel on the map, with progress bars.
+- **Your goals stay on the map.** Career goals, the chosen challenge and an ambition sit in a small panel on the map, with progress bars. The panel sits above the OpenStreetMap credit, and place introductions sit above the panel.
 - **Colour-blind safe colours.** Settings can switch the map scale and good/bad labels from green–amber–red to blue–yellow–vermillion. Downtown lines that are over capacity are marked "crowded" on the 2D map.
 - Hover a key stat to see its recent years and a five-year average. At the whole-region zoom the map keeps area names and hides the metric numbers that were overlapping them. Stations in the 3D city have a small hall and a coloured roof. Dialogs shrink to fit a narrow window.
 - **See which openings are at risk.** When funding a proposal would overbook your capital, the confirmation lists the projects it would delay, their estimated opening years before and after, and any openings pushed past game end or beyond the forecast.

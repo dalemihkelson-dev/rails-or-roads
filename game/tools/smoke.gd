@@ -460,6 +460,15 @@ func _run() -> void:
 		print("SMOKE FAIL forecastProject changed state or returned no riders")
 		quit(1)
 		return
+	for _i in 3:
+		m.sim.forecastProject(pid_fc)
+	for p2 in m.sim.PJ:
+		if p2.side == "t" and m.sim.st.proj[p2.id].status == "proposed" and m.sim.LINE_BY_PROJ.has(p2.id):
+			m.sim.forecastProject(p2.id)
+	if JSON.stringify(m.sim.st) != snap_st:
+		print("SMOKE FAIL repeated forecasts changed the save state")
+		quit(1)
+		return
 	m.tabs.current_tab = 1
 	m.render_pane()
 	var proj_txt := ""
@@ -491,6 +500,16 @@ func _run() -> void:
 	m._objectives()
 	if m.obj_panel == null or not m.obj_panel.visible or m.obj_box.get_child_count() < 2:
 		print("SMOKE FAIL objectives panel missing on a career game")
+		quit(1)
+		return
+	await _wait(3)
+	m._place_corner_hud()
+	if m.obj_panel.get_combined_minimum_size().y < 24.0 or m.obj_panel.offset_bottom > -36.0:
+		print("SMOKE FAIL goals panel covers the map credit")
+		quit(1)
+		return
+	if m.toast_box.offset_bottom > m.obj_panel.offset_top - 4.0:
+		print("SMOKE FAIL notices still sit under the goals panel")
 		quit(1)
 		return
 	m.settings._pref_set("goals_collapsed", true)

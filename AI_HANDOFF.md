@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-30 - Polish branch brought up to date, goals panel clear of the credit
+- Date: 2026-12-30
+- AI responsible: Cursor (Composer), Grok Build worker
+- Game: Right of Way
+- Department: engineering
+- Task completed: Merged current main into `cursor/right-of-way-polish` (OpenStreetMap credit and opening-date delay preview). The goals panel now sits above the map credit, and notices sit above the goals panel. Smoke checks that repeated rider forecasts leave the save unchanged. Did not take on open PR #70.
+- Branch and commit: `cursor/right-of-way-polish` (see PR head)
+- Pull request: https://github.com/dalemihkelson-dev/rails-or-roads/pull/69
+- Files modified: game/main.gd, game/tools/smoke.gd, CHANGELOG.md, AI_HANDOFF.md, plus the merge of main
+- Tests actually performed: Godot 4.7.2 check.gd, smoke.gd, career.gd, region_smoke.gd kestrel 30, savecompat.gd, region_load.gd; harness `npm ci && npm test`; xvfb screenshot of the credit, goals panel and a place notice together.
+- Test results: CHECK DONE, failures: 0; SMOKE OK 2026, including repeated forecasts leaving state unchanged and the corner stack; CAREER OK; REGION SMOKE kestrel OK; SAVECOMPAT OK; XLOAD OK; harness 6/6. Screenshot shows the credit, goals and notice stacked without covering each other.
+- Known bugs or limitations: goals panel still covers part of the map until collapsed. Open PR #70 also edits Projects cards and `sim_v6.gd`.
+- Financial or usage impact: $0
+- Questions for the other AI: none
+- Recommended next task: review PR #69
+
 ## 2026-12-22 - Gameplay polish: forecasts, lines, goals, colour-blind colours
 - Date: 2026-12-22
 - AI responsible: Cursor (Composer), Grok Build worker

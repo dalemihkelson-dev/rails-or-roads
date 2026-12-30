@@ -213,6 +213,7 @@ func _build_layout() -> void:
 	obj_panel.add_child(obj_box)
 	obj_panel.visible = false
 	obj_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	obj_panel.resized.connect(_place_corner_hud)
 	mapwrap.add_child(obj_panel)
 	person_card = PanelContainer.new()
 	person_card.add_theme_stylebox_override("panel", UI.card_style(Color(0.07, 0.1, 0.13, .92)))
@@ -240,6 +241,7 @@ func _build_layout() -> void:
 	toast_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	toast_box.position = Vector2(12, -44)  # above the map credit, so notices never cover it
 	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast_box.resized.connect(_place_corner_hud)
 	mapwrap.add_child(toast_box)
 	map_credit = Credits.corner()
 	mapwrap.add_child(map_credit)
@@ -714,6 +716,38 @@ func _unhandled_input(e: InputEvent) -> void:
 ## The OpenStreetMap credit shows only for regions drawn from its data (the region can change on load or New game).
 func _update_map_credit() -> void:
 	map_credit.visible = Credits.uses_osm()
+	_place_corner_hud()
+
+
+var _placing_corner := false
+
+
+## Keep a bottom-left control's bottom edge `gap` pixels above the map bottom.
+## Setting `position` after layout moves the control to the top instead.
+func _pin_bottom_left(c: Control, x: float, gap: float) -> void:
+	if c == null:
+		return
+	var fitted: Vector2 = c.get_combined_minimum_size()
+	if fitted.y < 1.0:
+		return
+	c.offset_left = x
+	c.offset_right = x + maxf(c.size.x, fitted.x)
+	c.offset_bottom = -gap
+	c.offset_top = -gap - fitted.y
+
+
+## Bottom-left stack: map credit, then goals, then notices. Each stays clickable.
+func _place_corner_hud() -> void:
+	if _placing_corner:
+		return
+	_placing_corner = true
+	var gap := 44.0 if map_credit != null and map_credit.visible else 12.0
+	_pin_bottom_left(obj_panel, 12.0, gap)
+	var lift := gap
+	if obj_panel != null and obj_panel.visible and obj_panel.get_combined_minimum_size().y >= 24.0:
+		lift = gap + obj_panel.get_combined_minimum_size().y + 8.0
+	_pin_bottom_left(toast_box, 12.0, lift)
+	_placing_corner = false
 
 
 func render() -> void:
@@ -762,8 +796,11 @@ func _objectives() -> void:
 		rows.append({"t": "Ambition: %s (by %d)" % [ad[2], amb.by], "p": prog, "met": prog >= 1.0})
 	if rows.is_empty():
 		obj_panel.visible = false
+		_place_corner_hud()
 		return
 	obj_panel.visible = not photo
+	_place_corner_hud()
+	call_deferred("_place_corner_hud")
 	var collapsed: bool = bool(settings._prefs().get("goals_collapsed", false))
 	var hd = HBoxContainer.new()
 	var title = UI.label("Your goals", 13, UI.MUT)
